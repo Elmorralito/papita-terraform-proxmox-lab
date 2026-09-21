@@ -120,7 +120,7 @@ jobs:
           echo "client fixture run ok"
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ inputs.source_repository || github.repository }}
           ref: ${{ inputs.source_ref || github.sha }}
@@ -190,7 +190,7 @@ jobs:
           print("manifest ok")
           PY
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ inputs.terraform_version }}
           terraform_wrapper: false

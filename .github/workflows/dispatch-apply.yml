@@ -80,7 +80,7 @@ jobs:
       guest_kind: ${{ steps.out.outputs.guest_kind }}
     steps:
       - name: Checkout hub (registry)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install PyYAML
         run: python3 -m pip install --user pyyaml
