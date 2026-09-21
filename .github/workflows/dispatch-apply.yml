@@ -6,7 +6,7 @@
 #     (from client papita-after-plan.yml — payload can be client_id + sha only)
 #   - workflow_dispatch (operator; repository optional when client_id is registered)
 #
-# Registry: connectors/clients.registry.yaml (clone_vmid, repository, apply_manage)
+# Registry: connectors/clients.registry.yaml (clone_vmid | ostemplate, repository, apply_manage)
 
 name: dispatch-apply
 
@@ -48,7 +48,12 @@ on:
         required: false
         default: ""
       clone_vmid:
-        description: Override template VMID (empty → registry)
+        description: Override QEMU template VMID (empty → registry)
+        type: string
+        required: false
+        default: ""
+      ostemplate:
+        description: Override LXC vztmpl volume id (empty → registry)
         type: string
         required: false
         default: ""
@@ -65,9 +70,12 @@ jobs:
       env_name: ${{ steps.out.outputs.env_name }}
       ref: ${{ steps.out.outputs.ref }}
       working_directory: ${{ steps.out.outputs.working_directory }}
+      manifest: ${{ steps.out.outputs.manifest }}
       command: ${{ steps.out.outputs.command }}
       manage: ${{ steps.out.outputs.manage }}
       clone_vmid: ${{ steps.out.outputs.clone_vmid }}
+      ostemplate: ${{ steps.out.outputs.ostemplate }}
+      guest_kind: ${{ steps.out.outputs.guest_kind }}
     steps:
       - name: Checkout hub (registry)
         uses: actions/checkout@v4
@@ -89,6 +97,7 @@ jobs:
           DISP_WD: ${{ github.event.client_payload.working_directory }}
           DISP_MANAGE: ${{ github.event.client_payload.manage }}
           DISP_CLONE: ${{ github.event.client_payload.clone_vmid }}
+          DISP_OSTEMPLATE: ${{ github.event.client_payload.ostemplate }}
           WD_REPO: ${{ inputs.repository }}
           WD_CLIENT: ${{ inputs.client_id }}
           WD_ENV: ${{ inputs.env_name }}
@@ -97,6 +106,7 @@ jobs:
           WD_CMD: ${{ inputs.command }}
           WD_MANAGE: ${{ inputs.manage }}
           WD_CLONE: ${{ inputs.clone_vmid }}
+          WD_OSTEMPLATE: ${{ inputs.ostemplate }}
         run: |
           set -euo pipefail
           export PATH="$HOME/.local/bin:$PATH"
@@ -116,6 +126,7 @@ jobs:
               cmd = "apply" if os.environ.get("EVENT_TYPE") == "papita-iac-apply" else "plan"
               manage = os.environ.get("DISP_MANAGE") or ""
               clone = os.environ.get("DISP_CLONE") or ""
+              ostemplate = os.environ.get("DISP_OSTEMPLATE") or ""
           else:
               client = os.environ.get("WD_CLIENT") or ""
               repo = os.environ.get("WD_REPO") or ""
@@ -125,6 +136,7 @@ jobs:
               cmd = os.environ.get("WD_CMD") or "plan"
               manage = os.environ.get("WD_MANAGE") or ""
               clone = os.environ.get("WD_CLONE") or ""
+              ostemplate = os.environ.get("WD_OSTEMPLATE") or ""
 
           if not client:
               print("::error::client_id required", file=sys.stderr)
@@ -140,7 +152,10 @@ jobs:
           repo = repo or entry["repository"]
           env_name = env_name or entry.get("env") or "lab"
           wd = wd or entry.get("working_directory") or "infra"
+          manifest = entry.get("manifest") or ".papita/iac.yaml"
+          guest_kind = (entry.get("guest_kind") or "qemu").lower()
           clone = str(clone or entry.get("clone_vmid") or "")
+          ostemplate = str(ostemplate or entry.get("ostemplate") or "")
 
           def as_bool(v, default=False):
               if v is None or v == "":
@@ -152,14 +167,23 @@ jobs:
           if cmd == "apply":
               manage_b = as_bool(manage, default=as_bool(entry.get("apply_manage"), True))
           else:
-              manage_b = as_bool(manage, default=False)
+              # Live plan shows create/diff when apply_manage is intended.
+              manage_b = as_bool(manage, default=as_bool(entry.get("apply_manage"), False))
 
-          if cmd == "apply" and manage_b and not clone:
-              print(
-                  "::error::apply+manage requires clone_vmid in connectors/clients.registry.yaml (or input). Create a Proxmox QEMU template first — see docs/INTEGRATION.md.",
-                  file=sys.stderr,
-              )
-              sys.exit(1)
+          if cmd == "apply" and manage_b:
+              if guest_kind == "lxc":
+                  if not ostemplate:
+                      print(
+                          "::error::apply+manage (lxc) requires ostemplate in connectors/clients.registry.yaml (or input).",
+                          file=sys.stderr,
+                      )
+                      sys.exit(1)
+              elif not clone:
+                  print(
+                      "::error::apply+manage (qemu) requires clone_vmid in connectors/clients.registry.yaml (or input). Create a Proxmox QEMU template first — see docs/INTEGRATION.md.",
+                      file=sys.stderr,
+                  )
+                  sys.exit(1)
 
           lines = {
               "repository": repo,
@@ -167,14 +191,17 @@ jobs:
               "env_name": env_name,
               "ref": ref,
               "working_directory": wd,
+              "manifest": manifest,
               "command": cmd,
               "manage": "true" if manage_b else "false",
               "clone_vmid": clone,
+              "ostemplate": ostemplate,
+              "guest_kind": guest_kind,
           }
           for k, v in lines.items():
               print(f"{k}={v}")
           print(
-              f"Resolved: {cmd} {client}@{repo}@{ref} manage={lines['manage']} clone_vmid={clone or '-'}",
+              f"Resolved: {cmd} {client}@{repo}@{ref} kind={guest_kind} manage={lines['manage']} clone={clone or '-'} ostemplate={ostemplate or '-'}",
               file=sys.stderr,
           )
           PY
@@ -187,12 +214,15 @@ jobs:
       client_id: ${{ needs.resolve.outputs.client_id }}
       env_name: ${{ needs.resolve.outputs.env_name }}
       working_directory: ${{ needs.resolve.outputs.working_directory }}
+      manifest: ${{ needs.resolve.outputs.manifest }}
       command: plan
       use_fixture: false
       source_repository: ${{ needs.resolve.outputs.repository }}
       source_ref: ${{ needs.resolve.outputs.ref }}
       manage: ${{ needs.resolve.outputs.manage == 'true' }}
       clone_vmid: ${{ needs.resolve.outputs.clone_vmid }}
+      ostemplate: ${{ needs.resolve.outputs.ostemplate }}
+      guest_kind: ${{ needs.resolve.outputs.guest_kind }}
     secrets: inherit
 
   iac-apply:
@@ -204,10 +234,13 @@ jobs:
       client_id: ${{ needs.resolve.outputs.client_id }}
       env_name: ${{ needs.resolve.outputs.env_name }}
       working_directory: ${{ needs.resolve.outputs.working_directory }}
+      manifest: ${{ needs.resolve.outputs.manifest }}
       command: apply
       use_fixture: false
       source_repository: ${{ needs.resolve.outputs.repository }}
       source_ref: ${{ needs.resolve.outputs.ref }}
       manage: ${{ needs.resolve.outputs.manage == 'true' }}
       clone_vmid: ${{ needs.resolve.outputs.clone_vmid }}
+      ostemplate: ${{ needs.resolve.outputs.ostemplate }}
+      guest_kind: ${{ needs.resolve.outputs.guest_kind }}
     secrets: inherit

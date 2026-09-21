@@ -1,6 +1,6 @@
 # Reusable IaC connector.
 # Clients: fixture validate/plan only (ubuntu-latest).
-# Live MinIO/Proxmox plan+apply: hub only via dispatch-apply.yml (papita-lab).
+# Live MinIO/Proxmox plan+apply: hub only via dispatch-apply.yml / terraform.yml (papita-lab).
 
 name: reusable-iac
 
@@ -18,6 +18,11 @@ on:
         type: string
         required: false
         default: infra
+      manifest:
+        description: Path to .papita/iac.yaml (hub in-repo spokes use examples/.../.papita/iac.yaml)
+        type: string
+        required: false
+        default: ".papita/iac.yaml"
       command:
         description: validate | plan | apply
         type: string
@@ -47,10 +52,20 @@ on:
         required: false
         default: false
       clone_vmid:
-        description: Template VMID for full clone when manage=true
+        description: QEMU template VMID when manage=true (guest_kind=qemu)
         type: string
         required: false
         default: ""
+      ostemplate:
+        description: LXC vztmpl volume id when manage=true (guest_kind=lxc)
+        type: string
+        required: false
+        default: ""
+      guest_kind:
+        description: qemu | lxc — selects clone_vmid vs ostemplate requirement
+        type: string
+        required: false
+        default: qemu
       terraform_version:
         type: string
         required: false
@@ -61,6 +76,8 @@ on:
       MINIO_SECRET_KEY:
         required: false
       PROXMOX_VE_API_TOKEN:
+        required: false
+      PROXMOX_VE_ENDPOINT:
         required: false
       # Optional: PAT with contents:read on this hub (client vendoring alternative).
       PAPITA_HUB_TOKEN:
@@ -120,7 +137,7 @@ jobs:
             echo "infra=examples/consumer-app/infra" >> "$GITHUB_OUTPUT"
             echo "schema=connectors/iac.schema.json" >> "$GITHUB_OUTPUT"
           else
-            echo "manifest=.papita/iac.yaml" >> "$GITHUB_OUTPUT"
+            echo "manifest=${{ inputs.manifest }}" >> "$GITHUB_OUTPUT"
             echo "infra=${{ inputs.working_directory }}" >> "$GITHUB_OUTPUT"
             if [[ -f .papita/iac.schema.json ]]; then
               echo "schema=.papita/iac.schema.json" >> "$GITHUB_OUTPUT"
@@ -193,6 +210,9 @@ jobs:
           if [[ -n "${{ inputs.clone_vmid }}" ]]; then
             echo "TF_VAR_clone_vmid=${{ inputs.clone_vmid }}" >> "$GITHUB_ENV"
           fi
+          if [[ -n "${{ inputs.ostemplate }}" ]]; then
+            echo "TF_VAR_ostemplate=${{ inputs.ostemplate }}" >> "$GITHUB_ENV"
+          fi
 
       - name: Terraform init
         working-directory: ${{ steps.paths.outputs.infra }}
@@ -202,10 +222,12 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "${{ inputs.use_fixture }}" == "true" ]]; then
-            terraform init -input=false -backend=false
+            rm -f backend.generated.tf backend.hcl
+            terraform init -input=false -backend=false -reconfigure
           else
             test -f backend.hcl || cp backend.hcl.example backend.hcl
-            terraform init -input=false -backend-config=backend.hcl
+            printf '%s\n' 'terraform {' '  backend "s3" {}' '}' > backend.generated.tf
+            terraform init -input=false -reconfigure -backend-config=backend.hcl
           fi
 
       - name: Terraform validate
@@ -219,7 +241,30 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
           PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
-        run: terraform plan -input=false -no-color -out=tfplan
+          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PROXMOX_VE_INSECURE: "true"
+          TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+          TF_VAR_proxmox_endpoint: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          # Exit 0 = no changes, 2 = changes — both OK for plan gate. Only fail on error.
+          set +e
+          terraform plan -input=false -no-color -detailed-exitcode -out=tfplan
+          code=$?
+          set -e
+          if [[ "$code" -eq 1 ]]; then
+            exit 1
+          fi
+          echo "plan_exit_code=$code (0=no-diff, 2=diff; both pass for plan)"
+          terraform show -no-color tfplan | tee "$GITHUB_WORKSPACE/${{ inputs.client_id }}.plan.txt"
+
+      - name: Upload plan artifact
+        if: ${{ inputs.command == 'plan' || inputs.command == 'apply' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-${{ inputs.client_id }}-${{ inputs.command }}-plan
+          path: ${{ inputs.client_id }}.plan.txt
+          if-no-files-found: warn
 
       - name: Block apply on GitHub-hosted runners
         if: ${{ inputs.command == 'apply' }}
@@ -232,9 +277,17 @@ jobs:
           fi
           test -n "${{ secrets.PROXMOX_VE_API_TOKEN }}"
           test -n "${{ secrets.MINIO_ACCESS_KEY }}"
-          if [[ "${{ inputs.manage }}" == "true" && -z "${{ inputs.clone_vmid }}" ]]; then
-            echo "::error::manage=true requires clone_vmid (template VMID)."
-            exit 1
+          KIND="${{ inputs.guest_kind }}"
+          if [[ "${{ inputs.manage }}" == "true" ]]; then
+            if [[ "$KIND" == "lxc" ]]; then
+              if [[ -z "${{ inputs.ostemplate }}" ]]; then
+                echo "::error::manage=true (lxc) requires ostemplate (PVE vztmpl volume id)."
+                exit 1
+              fi
+            elif [[ -z "${{ inputs.clone_vmid }}" ]]; then
+              echo "::error::manage=true (qemu) requires clone_vmid (template VMID)."
+              exit 1
+            fi
           fi
 
       - name: Terraform apply
@@ -244,6 +297,10 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
           PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PROXMOX_VE_INSECURE: "true"
           TF_VAR_use_fixture: "false"
           TF_VAR_use_remote_state: "true"
+          TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+          TF_VAR_proxmox_endpoint: ${{ secrets.PROXMOX_VE_ENDPOINT }}
         run: terraform apply -input=false -auto-approve tfplan
