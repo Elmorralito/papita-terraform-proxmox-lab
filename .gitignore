@@ -57,8 +57,7 @@ terraform.rc
 .venv/
 __pycache__/
 *.py[cod]
-.venv/
-uv.lock
 .ruff_cache/
 .pytest_cache/
 .coverage
+# Keep uv.lock committed for reproducible CI / supply-chain checks

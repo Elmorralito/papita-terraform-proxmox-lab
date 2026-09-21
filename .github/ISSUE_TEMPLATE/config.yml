@@ -1,0 +1,12 @@
+---
+blank_issues_enabled: true
+contact_links:
+  - name: Integration contract
+    url: https://github.com/Elmorralito/papita-terraform-proxmox-lab/blob/main/docs/INTEGRATION.md
+    about: Spoke contracts, MCP reconcile, and consumer guidance.
+  - name: State / backend notes
+    url: https://github.com/Elmorralito/papita-terraform-proxmox-lab/blob/main/docs/STATE.md
+    about: Local → S3/MinIO state migration and secrets handling.
+  - name: Companion ops repo
+    url: https://github.com/Elmorralito/papita-proxmox-lab
+    about: Node bootstrap, HA, and NFS attach (out of scope for this Terraform root).
