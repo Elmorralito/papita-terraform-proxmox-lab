@@ -6,22 +6,27 @@ Declarative **infrastructure backbone** for Proxmox cluster `pvecm-oldtimers`. O
 
 | Path                              | Role                                         |
 | --------------------------------- | -------------------------------------------- |
-| `modules/cluster-facts`           | ARCHITECTURE-encoded facts (no resources)    |
-| `envs/lab`                        | Lab root: provider pin, state, spoke outputs |
-| `examples/consumer-app`           | Spoke reading `spoke_contract`               |
-| `docs/INTEGRATION.md`             | Contracts + MCP reconcile                    |
-| `docs/STATE.md`                   | Local → S3/MinIO migration                   |
-| `.github/workflows/terraform.yml` | fmt / validate / plan                        |
+| `modules/cluster-facts`           | ARCHITECTURE-encoded facts                   |
+| `modules/qemu-guest`              | Guest module (`manage=true` clones template) |
+| `envs/lab`                        | Hub root + MinIO remote state                |
+| `connectors/`                     | `.papita` schema + client caller template    |
+| `examples/consumer-app`           | Sample client (fixture plan)                 |
+| `examples/client-save-ma-money`   | Pilot scaffold                               |
+| `docs/INTEGRATION.md`             | Spoke contract + onboarding                  |
+| `docs/STATE.md`                   | MinIO state                                  |
+| `docs/RUNNER.md`                  | Self-hosted `papita-lab` runner              |
+| `docs/ARCHITECTURE-INTEGRATOR.md` | Integrator design                            |
+| `docs/ROADMAP-INTEGRATOR.md`      | Phased plan                                  |
+| `docs/CI.md`                      | PR plan gate vs future apply-on-main         |
+| `.github/workflows/`              | Hub CI + reusable-iac + smoke                |
 
 ## Quick start
 
 ```bash
-make fmt validate plan apply
-make consumer-plan
+make fmt validate plan
+make schema-check consumer-plan smm-plan
 ```
 
-MVP manages **no guests** (pfSense 100 / Fedora 101 are inventory-only). Commit **`envs/lab/.terraform.lock.hcl`**.
+Secrets for MinIO: `source .secrets/minio-tf.env` (gitignored). Runner: [docs/RUNNER.md](docs/RUNNER.md).
 
-## Facts source
-
-Encoded from `papita-proxmox-lab/docs/ARCHITECTURE.md` (snapshot **2026-09-19**). Re-confirm with proxmox-ve + truenas MCP after Tailscale/`mcp.json` restore, then set `live_reconciled=true`.
+MVP does **not** recreate guests 100/101. Live VM create needs `manage=true`, `clone_vmid`, and a valid Proxmox API token.

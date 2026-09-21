@@ -1,50 +1,39 @@
 # State management for papita-terraform-proxmox-lab
 
-## Current (MVP)
+## Current
 
-| Item     | Value                                   |
-| -------- | --------------------------------------- |
-| Backend  | `local` → `envs/lab/terraform.tfstate`  |
-| Locking  | Process-local only (no DynamoDB/Consul) |
-| Git      | `*.tfstate` ignored — never commit      |
-| Lockfile | Commit `envs/lab/.terraform.lock.hcl`   |
+| Item        | Value                                                         |
+| ----------- | ------------------------------------------------------------- |
+| Backend     | MinIO S3 API (`backend "s3" {}` in `envs/lab`)                |
+| Endpoint    | Tailscale `http://100.64.0.61:9000` (LAN `172.16.0.99:9000`) |
+| Bucket      | `papita-tfstate`                                              |
+| Hub key     | `proxmox-lab/lab/terraform.tfstate`                           |
+| Client keys | `clients/<client_id>/<env>/terraform.tfstate`                 |
+| Lockfile    | Commit `envs/lab/.terraform.lock.hcl`                         |
+| Git         | never commit `*.tfstate`, `backend.hcl`, `.secrets/`          |
 
-Local state is OK while only this workstation writes outputs. **Do not** point other repos at a laptop path for production spokes.
+## Credentials
 
-## Target (multi-spoke hub) — MinIO on QDevice
+| Identity      | Role                                                   |
+| ------------- | ------------------------------------------------------ |
+| `papita-tf`   | Terraform / CI — bucket-scoped policy `papita-tfstate` |
+| `raspi_admin` | MinIO root breakglass only — do not use in Terraform   |
 
-Live MinIO (installed on `172.16.0.99` / Tailscale `100.64.0.61`, beside `corosync-qnetd`):
-
-| Item            | Value                                                               |
-| --------------- | ------------------------------------------------------------------- |
-| API             | `:9000`                                                             |
-| Console         | `:9001`                                                             |
-| Bucket          | `papita-tfstate`                                                    |
-| Creds (install) | `raspi_admin` / `raspi_admin` — **rotate ASAP**; prefer `AWS_*` env |
-
-1. Copy `envs/lab/backend.hcl.example` → `envs/lab/backend.hcl` (gitignored).
-2. Change `envs/lab/backend.tf` to:
-
-```hcl
-terraform {
-  backend "s3" {}
-}
-```
-
-3. Migrate:
+Local keys (gitignored): `.secrets/minio-tf.env`
 
 ```bash
+set -a && source .secrets/minio-tf.env && set +a
 cd envs/lab
-export AWS_ACCESS_KEY_ID=raspi_admin
-export AWS_SECRET_ACCESS_KEY=raspi_admin
-terraform init -migrate-state -backend-config=backend.hcl
+cp backend.hcl.example backend.hcl   # if needed
+terraform init -reconfigure -backend-config=backend.hcl
+terraform plan
 ```
 
-4. Spokes use the same bucket/key prefix pattern (see `examples/consumer-app`).
+Add the same values as GitHub Actions secrets `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY`.
 
 ## Security
 
-- No tokens in state for MVP (facts only). After guest modules: treat state as secret.
-- Prefer env-based credentials for S3 (`AWS_*`) over keys inside `backend.hcl`.
-- Rotate MinIO root away from the install password; restrict API to lab LAN / Tailscale.
-- Encrypt bucket at rest if/when you move off SD-card MinIO.
+- Prefer `AWS_*` env over keys in `backend.hcl`.
+- Rotate MinIO root away from the install password when convenient.
+- Restrict API to lab LAN / Tailscale; runner docs: [RUNNER.md](./RUNNER.md).
+- After guest modules: treat state as secret (may contain sensitive attrs).
