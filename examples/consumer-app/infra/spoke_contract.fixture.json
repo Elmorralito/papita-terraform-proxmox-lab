@@ -2,24 +2,52 @@
   "contract_version": "1",
   "cluster_name": "pvecm-oldtimers",
   "entry_node": "pve-001",
-  "default_bridge": "vmbr0",
-  "ha_group": "papita-ha",
-  "ha_disk_storage": "truenas-nfs-main",
-  "live_reconciled": false,
-  "storage_ids": {
-    "main": "truenas-nfs-main",
-    "media": "truenas-nfs-media",
-    "logs": "truenas-nfs-logs"
-  },
-  "vmid_bands": {
-    "infra": { "min": 100, "max": 199 },
-    "apps": { "min": 200, "max": 899 },
-    "temp": { "min": 900, "max": 999 }
-  },
   "nodes": {
     "pve-001": { "ring0_addr": "172.16.0.101", "role": "entry" },
     "pve-002": { "ring0_addr": "172.16.0.102", "role": "member" },
     "pve-003": { "ring0_addr": "172.16.0.103", "role": "member" },
     "pve-004": { "ring0_addr": "172.16.0.104", "role": "member" }
-  }
+  },
+  "network": {
+    "lan_cidr": "172.16.0.0/16",
+    "lan_gateway": "172.16.0.1",
+    "wan_cidr": "192.168.78.0/24",
+    "tailscale_cidr": "100.64.0.0/10",
+    "bridges": {
+      "lan": { "name": "vmbr0", "role": "cluster_lan_management_corosync" },
+      "wan": { "name": "vmbr1", "role": "upstream_toward_isp" }
+    }
+  },
+  "storage_ids": {
+    "main": "truenas-nfs-main",
+    "media": "truenas-nfs-media",
+    "logs": "truenas-nfs-logs"
+  },
+  "storage_local": {
+    "local-lvm": {
+      "type": "lvmthin",
+      "content": "images,rootdir",
+      "shared": false
+    },
+    "local": {
+      "type": "dir",
+      "path": "/var/lib/vz",
+      "content": "iso,vztmpl,import,backup",
+      "shared": false
+    }
+  },
+  "qdevice": {
+    "host": "172.16.0.99",
+    "service": "corosync-qnetd",
+    "note": "Not TrueNAS; external quorum only."
+  },
+  "ha_group": "papita-ha",
+  "ha_disk_storage": "truenas-nfs-main",
+  "default_bridge": "vmbr0",
+  "vmid_bands": {
+    "infra": { "min": 100, "max": 199 },
+    "apps": { "min": 200, "max": 899 },
+    "temp": { "min": 900, "max": 999 }
+  },
+  "live_reconciled": false
 }

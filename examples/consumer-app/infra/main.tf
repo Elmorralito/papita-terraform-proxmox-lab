@@ -17,7 +17,12 @@ data "terraform_remote_state" "papita_lab" {
 
 locals {
   fixture = jsondecode(file("${path.module}/spoke_contract.fixture.json"))
-  lab     = var.use_fixture || !var.use_remote_state ? local.fixture : data.terraform_remote_state.papita_lab[0].outputs.spoke_contract
+  # jsonencode/decode keeps fixture vs remote object types aligned for Terraform.
+  lab = jsondecode(
+    var.use_fixture || !var.use_remote_state
+    ? jsonencode(local.fixture)
+    : jsonencode(data.terraform_remote_state.papita_lab[0].outputs.spoke_contract)
+  )
 
   storage_map = {
     main      = local.lab.storage_ids.main
