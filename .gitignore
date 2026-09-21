@@ -21,6 +21,9 @@ crash.*.log
 # Remote backend config with secrets/endpoints (use backend.hcl.example)
 backend.hcl
 **/backend.hcl
+# CI-only local backend override (generated in Actions; never commit)
+**/ci_backend_override.tf
+*.tfstate.ci
 
 # Ignore override files as they are usually used to override resources locally and so
 # are not checked in
