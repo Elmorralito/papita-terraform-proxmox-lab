@@ -53,10 +53,11 @@ For connecting client app repos (e.g. save-ma-money, Piggies) via reusable workf
 
 ### Phase 1 onboarding (client)
 
-1. Add `.papita/iac.yaml` (validate against hub `connectors/iac.schema.json`).
+1. Add `.papita/iac.yaml` and vendor hub `connectors/iac.schema.json` → `.papita/iac.schema.json` (private hub; raw GitHub URLs 404 without auth).
 2. Add thin `infra/` root (see `examples/consumer-app/infra`).
 3. Copy `connectors/client-caller.workflow.yml` → `.github/workflows/papita-iac.yml` and set `client_id`.
 4. Call hub: `uses: Elmorralito/papita-terraform-proxmox-lab/.github/workflows/reusable-iac.yml@main` with `use_fixture: true` until a `papita-lab` runner exists.
+5. Optional: instead of vendoring the schema, set client secret `PAPITA_HUB_TOKEN` (contents:read on this hub).
 
 Hub self-test: `.github/workflows/integrator-smoke.yml`.
 
