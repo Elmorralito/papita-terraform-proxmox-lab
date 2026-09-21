@@ -143,7 +143,11 @@ jobs:
           fi
 
       - name: Install validators
-        run: pip install --user check-jsonschema pyyaml
+        run: |
+          set -euo pipefail
+          python3 -m pip install --user check-jsonschema pyyaml
+          # Self-hosted runners may already have the module on PYTHONPATH without ~/.local/bin.
+          python3 -m check_jsonschema --version
 
       - name: Validate .papita/iac.yaml
         shell: bash
@@ -156,7 +160,7 @@ jobs:
           set -euo pipefail
           test -f "$MANIFEST"
           test -f "$SCHEMA"
-          ~/.local/bin/check-jsonschema --schemafile "$SCHEMA" "$MANIFEST"
+          python3 -m check_jsonschema --schemafile "$SCHEMA" "$MANIFEST"
           python3 - <<'PY'
           import os, yaml
           doc = yaml.safe_load(open(os.environ["MANIFEST"]))
