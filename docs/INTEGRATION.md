@@ -44,14 +44,41 @@ Primary: **`spoke_contract`** (`contract_version = "1"`)
 
 Also exported at root: `unmanaged_guests`, `truenas`, `ha`, `qdevice`, `storage_local`, `meta`.
 
-## Consumer pattern
+## Multi-repo integrator (hooks / CI)
+
+For connecting client app repos (e.g. save-ma-money, Piggies) via reusable workflows and optional `repository_dispatch`, see:
+
+- [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md) — hybrid design
+- [ROADMAP-INTEGRATOR.md](./ROADMAP-INTEGRATOR.md) — Phase 0–4 execution plan
+
+### Phase 1 onboarding (client)
+
+1. Add `.papita/iac.yaml` (validate against hub `connectors/iac.schema.json`).
+2. Add thin `infra/` root (see `examples/consumer-app/infra`).
+3. Copy `connectors/client-caller.workflow.yml` → `.github/workflows/papita-iac.yml` and set `client_id`.
+4. Call hub: `uses: Elmorralito/papita-terraform-proxmox-lab/.github/workflows/reusable-iac.yml@main` with `use_fixture: true` until a `papita-lab` runner exists.
+
+Hub self-test: `.github/workflows/integrator-smoke.yml`.
+
+### PR merge gate (plan only)
+
+See [CI.md](./CI.md). PRs to `main` must pass `fmt-validate`, fixture example plans, and hub MinIO plan on the `papita-lab` runner. **No apply on pull_request.**
+
+### Consumer pattern (this repo)
 
 ```bash
-make apply
-make consumer-plan   # examples/consumer-app reads ../../envs/lab/terraform.tfstate
+make schema-check
+make consumer-plan   # fixture mode — no MinIO required
 ```
 
-After shared backend ([docs/STATE.md](STATE.md)), point `terraform_remote_state` at the same S3/MinIO key.
+Live hub contract (Tailscale + MinIO):
+
+```bash
+cd examples/consumer-app/infra
+export AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=…
+terraform init -backend=false
+terraform plan -var='use_fixture=false' -var='use_remote_state=true'
+```
 
 ## Reconcile after Tailscale / mcp.json restore
 

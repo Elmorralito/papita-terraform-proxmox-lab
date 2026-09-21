@@ -1,0 +1,23 @@
+# Pilot scaffold for save-ma-money (hub-side example — copy into the client repo).
+# Does not apply live guests until manage=true + clone_vmid + Proxmox token.
+
+apiVersion: papita.izkolabs/v1
+kind: WorkloadRequest
+metadata:
+  client_id: save-ma-money
+  env: lab
+spec:
+  hub_ref: Elmorralito/papita-terraform-proxmox-lab@main
+  assets:
+    - type: qemu_guest
+      name: smm-api
+      vmid: 220
+      cores: 2
+      memory_mb: 4096
+      disk_gb: 40
+      storage: main
+      bridge: default
+      tags:
+        - project=save-ma-money
+        - role=api
+        - env=lab

@@ -1,0 +1,166 @@
+# Reusable IaC connector.
+# Phase 1: validate + plan (fixture on ubuntu).
+# Phase 2: apply only via workflow_dispatch + environment papita-lab-apply (self-hosted).
+
+name: reusable-iac
+
+on:
+  workflow_call:
+    inputs:
+      client_id:
+        type: string
+        required: true
+      env_name:
+        type: string
+        required: false
+        default: lab
+      working_directory:
+        type: string
+        required: false
+        default: infra
+      command:
+        description: validate | plan | apply
+        type: string
+        required: false
+        default: plan
+      use_fixture:
+        type: boolean
+        required: false
+        default: true
+      checkout_hub_example:
+        type: boolean
+        required: false
+        default: false
+      terraform_version:
+        type: string
+        required: false
+        default: "1.9.8"
+    secrets:
+      MINIO_ACCESS_KEY:
+        required: false
+      MINIO_SECRET_KEY:
+        required: false
+      PROXMOX_VE_API_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  iac:
+    runs-on: ${{ inputs.use_fixture && 'ubuntu-latest' || fromJSON('["self-hosted","papita-lab"]') }}
+    # Fixture CI: ubuntu. Live MinIO/Proxmox: self-hosted papita-lab runner.
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve paths
+        id: paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ inputs.checkout_hub_example }}" == "true" ]]; then
+            echo "manifest=examples/consumer-app/.papita/iac.yaml" >> "$GITHUB_OUTPUT"
+            echo "infra=examples/consumer-app/infra" >> "$GITHUB_OUTPUT"
+            echo "schema=connectors/iac.schema.json" >> "$GITHUB_OUTPUT"
+          else
+            echo "manifest=.papita/iac.yaml" >> "$GITHUB_OUTPUT"
+            echo "infra=${{ inputs.working_directory }}" >> "$GITHUB_OUTPUT"
+            mkdir -p .papita-hub
+            curl -fsSL \
+              "https://raw.githubusercontent.com/Elmorralito/papita-terraform-proxmox-lab/main/connectors/iac.schema.json" \
+              -o .papita-hub/iac.schema.json
+            echo "schema=.papita-hub/iac.schema.json" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install validators
+        run: pip install --user check-jsonschema pyyaml
+
+      - name: Validate .papita/iac.yaml
+        shell: bash
+        env:
+          MANIFEST: ${{ steps.paths.outputs.manifest }}
+          SCHEMA: ${{ steps.paths.outputs.schema }}
+          CLIENT_ID: ${{ inputs.client_id }}
+          ENV_NAME: ${{ inputs.env_name }}
+        run: |
+          set -euo pipefail
+          test -f "$MANIFEST"
+          test -f "$SCHEMA"
+          ~/.local/bin/check-jsonschema --schemafile "$SCHEMA" "$MANIFEST"
+          python3 - <<'PY'
+          import os, sys, yaml
+          doc = yaml.safe_load(open(os.environ["MANIFEST"]))
+          if doc["metadata"]["client_id"] != os.environ["CLIENT_ID"]:
+              raise SystemExit("client_id mismatch")
+          if doc["metadata"]["env"] != os.environ["ENV_NAME"]:
+              raise SystemExit("env mismatch")
+          print("manifest ok")
+          PY
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ inputs.terraform_version }}
+          terraform_wrapper: false
+
+      - name: Terraform fmt
+        working-directory: ${{ steps.paths.outputs.infra }}
+        run: terraform fmt -check -recursive
+
+      - name: Terraform init
+        working-directory: ${{ steps.paths.outputs.infra }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          TF_VAR_use_fixture: ${{ inputs.use_fixture }}
+          TF_VAR_use_remote_state: ${{ inputs.use_fixture && 'false' || 'true' }}
+        run: |
+          set -euo pipefail
+          if [[ "${{ inputs.use_fixture }}" == "true" ]]; then
+            terraform init -input=false -backend=false
+          else
+            test -f backend.hcl || cp backend.hcl.example backend.hcl
+            terraform init -input=false -backend-config=backend.hcl
+          fi
+
+      - name: Terraform validate
+        working-directory: ${{ steps.paths.outputs.infra }}
+        env:
+          TF_VAR_use_fixture: ${{ inputs.use_fixture }}
+          TF_VAR_use_remote_state: ${{ inputs.use_fixture && 'false' || 'true' }}
+        run: terraform validate
+
+      - name: Terraform plan
+        if: ${{ inputs.command == 'plan' || inputs.command == 'apply' }}
+        working-directory: ${{ steps.paths.outputs.infra }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+          TF_VAR_use_fixture: ${{ inputs.use_fixture }}
+          TF_VAR_use_remote_state: ${{ inputs.use_fixture && 'false' || 'true' }}
+        run: terraform plan -input=false -no-color -out=tfplan
+
+      - name: Block apply on GitHub-hosted runners
+        if: ${{ inputs.command == 'apply' }}
+        run: |
+          set -euo pipefail
+          echo "runner_name=${{ runner.name }}"
+          if [[ "${{ runner.name }}" == GitHub\ Actions* ]]; then
+            echo "::error::apply is blocked on GitHub-hosted runners. Use self-hosted papita-lab (docs/RUNNER.md) or local apply."
+            exit 1
+          fi
+          test -n "${{ secrets.PROXMOX_VE_API_TOKEN }}"
+          test -n "${{ secrets.MINIO_ACCESS_KEY }}"
+
+      - name: Terraform apply
+        if: ${{ inputs.command == 'apply' }}
+        working-directory: ${{ steps.paths.outputs.infra }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+          TF_VAR_use_fixture: "false"
+          TF_VAR_use_remote_state: "true"
+        run: terraform apply -input=false -auto-approve tfplan

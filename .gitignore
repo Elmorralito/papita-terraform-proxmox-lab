@@ -25,6 +25,9 @@ backend.hcl
 **/ci_backend_override.tf
 *.tfstate.ci
 
+# Local secret material (MinIO keys, etc.) — never commit
+.secrets/
+
 # Ignore override files as they are usually used to override resources locally and so
 # are not checked in
 override.tf
@@ -64,3 +67,5 @@ __pycache__/
 .pytest_cache/
 .coverage
 # Keep uv.lock committed for reproducible CI / supply-chain checks
+
+.secrets/

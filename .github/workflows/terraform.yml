@@ -1,52 +1,186 @@
+# Merge gate: fmt / validate / plan. Never apply on pull_request.
+# Hub remote-state plan runs on self-hosted papita-lab (MinIO reachability).
+# Cluster apply on main is intentionally not wired here yet — see docs/CI.md.
+
 name: terraform
 
 on:
+  pull_request:
+    branches: [main, master]
+    paths:
+      - "**/*.tf"
+      - "**/*.tfvars.example"
+      - "**/.terraform.lock.hcl"
+      - "modules/**"
+      - "envs/**"
+      - "examples/**"
+      - "connectors/**"
+      - ".github/workflows/terraform.yml"
+      - ".github/workflows/reusable-iac.yml"
+      - ".github/workflows/integrator-smoke.yml"
+      - "Makefile"
   push:
     branches: [main, master]
-  pull_request:
+    paths:
+      - "**/*.tf"
+      - "**/*.tfvars.example"
+      - "**/.terraform.lock.hcl"
+      - "modules/**"
+      - "envs/**"
+      - "examples/**"
+      - "connectors/**"
+      - ".github/workflows/terraform.yml"
+      - "Makefile"
+  workflow_dispatch:
 
 concurrency:
-  group: terraform-${{ github.ref }}
+  group: terraform-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
+env:
+  TF_VERSION: "1.9.8"
+
 jobs:
-  validate:
+  quality:
+    name: fmt-validate
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: envs/lab
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
       - uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "1.9.8"
+          terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
 
       - name: fmt
         run: terraform fmt -check -recursive
-        working-directory: .
 
-      - name: init (skip remote backend)
+      - name: init hub (no backend)
+        working-directory: envs/lab
         run: terraform init -input=false -backend=false
 
-      - name: validate
+      - name: validate hub
+        working-directory: envs/lab
         run: terraform validate
 
-      # Partial `backend "s3" {}` cannot plan without config. Override to local for CI only.
-      # No apply; no Proxmox/MinIO credentials in CI for MVP.
-      - name: plan (local backend override)
+  plan-examples:
+    name: plan-examples-fixture
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Install schema tools
+        run: pip install --user check-jsonschema pyyaml
+
+      - name: Validate .papita manifests
         run: |
-          cat > ci_backend_override.tf <<'EOF'
-          terraform {
-            backend "local" {
-              path = "terraform.tfstate.ci"
-            }
-          }
-          EOF
-          terraform init -input=false -reconfigure
-          terraform plan -input=false -lock=false
+          set -euo pipefail
+          check-jsonschema --schemafile connectors/iac.schema.json examples/consumer-app/.papita/iac.yaml
+          check-jsonschema --schemafile connectors/iac.schema.json examples/client-save-ma-money/.papita/iac.yaml
+
+      - name: Plan consumer-app (fixture)
+        working-directory: examples/consumer-app/infra
+        run: |
+          set -euo pipefail
+          terraform init -input=false -backend=false
+          terraform plan -input=false -no-color \
+            -var='use_fixture=true' -var='use_remote_state=false' \
+            -out=tfplan
+          terraform show -no-color tfplan > "$GITHUB_WORKSPACE/consumer-app.plan.txt"
+
+      - name: Plan save-ma-money scaffold (fixture)
+        working-directory: examples/client-save-ma-money/infra
+        run: |
+          set -euo pipefail
+          terraform init -input=false -backend=false
+          terraform plan -input=false -no-color \
+            -var='use_fixture=true' -var='use_remote_state=false' \
+            -out=tfplan
+          terraform show -no-color tfplan > "$GITHUB_WORKSPACE/save-ma-money.plan.txt"
+
+      - name: Upload example plan artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-example-plans
+          path: |
+            consumer-app.plan.txt
+            save-ma-money.plan.txt
+          if-no-files-found: error
+
+  plan-hub:
+    name: plan-hub-minio
+    needs: quality
+    # Remote MinIO state — requires lab network (Tailscale on runner host).
+    runs-on: [self-hosted, papita-lab]
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: envs/lab
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Prepare backend.hcl
+        run: |
+          set -euo pipefail
+          cp backend.hcl.example backend.hcl
+          # Ensure no embedded keys; credentials come from env only
+          grep -q 'papita-tfstate' backend.hcl
+
+      - name: Terraform init (MinIO)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          TF_DATA_DIR: ${{ runner.temp }}/tfdata-lab
+        run: |
+          set -euo pipefail
+          test -n "${AWS_ACCESS_KEY_ID}"
+          test -n "${AWS_SECRET_ACCESS_KEY}"
+          mkdir -p "$TF_DATA_DIR"
+          terraform init -input=false -reconfigure -backend-config=backend.hcl
+
+      - name: Terraform plan (hub — no apply)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          TF_DATA_DIR: ${{ runner.temp }}/tfdata-lab
+        run: |
+          set -euo pipefail
+          # Exit 0 = no changes, 2 = changes — both OK for PR gate. Only fail on error.
+          set +e
+          terraform plan -input=false -no-color -detailed-exitcode -out=tfplan
+          code=$?
+          set -e
+          if [[ "$code" -eq 1 ]]; then
+            exit 1
+          fi
+          terraform show -no-color tfplan > "$GITHUB_WORKSPACE/hub-lab.plan.txt"
+          echo "Hub plan exit code: $code (0=no-diff, 2=diff; both pass)"
+
+      - name: Upload hub plan artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-hub-plan
+          path: hub-lab.plan.txt
+          if-no-files-found: error
+
+      - name: Guard — never apply on pull_request
+        if: github.event_name == 'pull_request'
+        run: |
+          echo "PR gate complete: plan only. Apply is blocked on pull_request."
+          echo "Deploy/apply will be a separate main-branch workflow when enabled."
