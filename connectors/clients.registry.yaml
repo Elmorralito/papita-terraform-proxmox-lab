@@ -1,0 +1,33 @@
+# Hub registry for client spokes (source of truth for cross-repo dispatch).
+# Clients only send client_id + sha; hub fills repository / clone_vmid / manage.
+#
+# clone_vmid must be an existing Proxmox QEMU *template* (temp band 900–999 recommended).
+# Cluster currently has no templates — create one before apply will succeed.
+
+clients:
+  piggies-vetpharma-track:
+    repository: Elmorralito/Piggies-VetPharma-Track
+    env: lab
+    working_directory: infra
+    # Lab cloud-init template (create before first apply):
+    clone_vmid: 9000
+    apply_manage: true
+    # When true, client papita-after-plan should request papita-iac-apply after fixture plan.
+    # Keep false until template 9000 exists; then set true (or set client var PAPITA_AUTO_APPLY=true).
+    prefer_apply_after_plan: false
+
+  save-ma-money:
+    repository: Elmorralito/save-ma-money
+    env: lab
+    working_directory: infra
+    clone_vmid: 9000
+    apply_manage: true
+    prefer_apply_after_plan: false
+
+  consumer-app:
+    repository: Elmorralito/papita-terraform-proxmox-lab
+    env: lab
+    working_directory: examples/consumer-app/infra
+    clone_vmid: 9000
+    apply_manage: false
+    prefer_apply_after_plan: false

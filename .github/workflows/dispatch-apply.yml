@@ -3,11 +3,10 @@
 #
 # Triggers:
 #   - repository_dispatch papita-iac-plan | papita-iac-apply
-#     (typically from client papita-after-plan.yml after fixture plan succeeds)
-#   - workflow_dispatch (operator)
+#     (from client papita-after-plan.yml — payload can be client_id + sha only)
+#   - workflow_dispatch (operator; repository optional when client_id is registered)
 #
-# Payload (repository_dispatch.client_payload):
-#   client_id, env, repository (owner/repo), ref|sha, working_directory?, manage?, clone_vmid?
+# Registry: connectors/clients.registry.yaml (clone_vmid, repository, apply_manage)
 
 name: dispatch-apply
 
@@ -16,18 +15,19 @@ on:
     types: [papita-iac-plan, papita-iac-apply]
   workflow_dispatch:
     inputs:
-      repository:
-        description: Client owner/repo (e.g. Elmorralito/Piggies-VetPharma-Track)
-        type: string
-        required: true
       client_id:
-        description: Must match .papita/iac.yaml metadata.client_id
+        description: Registered client_id (see connectors/clients.registry.yaml)
         type: string
         required: true
+      repository:
+        description: Override owner/repo (default from registry)
+        type: string
+        required: false
+        default: ""
       env_name:
         type: string
         required: false
-        default: lab
+        default: ""
       ref:
         description: Branch, tag, or commit SHA
         type: string
@@ -36,18 +36,19 @@ on:
       working_directory:
         type: string
         required: false
-        default: infra
+        default: ""
       command:
         description: plan (live) | apply
         type: choice
         options: [plan, apply]
         default: plan
       manage:
-        description: Create Proxmox guest (TF_VAR_manage)
-        type: boolean
-        default: false
+        description: Override TF_VAR_manage (empty → registry apply_manage on apply)
+        type: string
+        required: false
+        default: ""
       clone_vmid:
-        description: Template VMID when manage=true
+        description: Override template VMID (empty → registry)
         type: string
         required: false
         default: ""
@@ -68,7 +69,13 @@ jobs:
       manage: ${{ steps.out.outputs.manage }}
       clone_vmid: ${{ steps.out.outputs.clone_vmid }}
     steps:
-      - name: Map event → inputs
+      - name: Checkout hub (registry)
+        uses: actions/checkout@v4
+
+      - name: Install PyYAML
+        run: python3 -m pip install --user pyyaml
+
+      - name: Resolve payload + registry
         id: out
         shell: bash
         env:
@@ -92,56 +99,112 @@ jobs:
           WD_CLONE: ${{ inputs.clone_vmid }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" == "repository_dispatch" ]]; then
-            repo="${DISP_REPO:-}"
-            client="${DISP_CLIENT:-}"
-            env_name="${DISP_ENV:-lab}"
-            ref="${DISP_SHA:-${DISP_REF:-main}}"
-            wd="${DISP_WD:-infra}"
-            if [[ "$EVENT_TYPE" == "papita-iac-apply" ]]; then
-              cmd=apply
-            else
-              cmd=plan
-            fi
-            manage="${DISP_MANAGE:-false}"
-            clone="${DISP_CLONE:-}"
-          else
-            repo="${WD_REPO}"
-            client="${WD_CLIENT}"
-            env_name="${WD_ENV:-lab}"
-            ref="${WD_REF:-main}"
-            wd="${WD_WD:-infra}"
-            cmd="${WD_CMD:-plan}"
-            manage="${WD_MANAGE:-false}"
-            clone="${WD_CLONE:-}"
-          fi
-          test -n "$repo" || { echo "::error::repository required"; exit 1; }
-          test -n "$client" || { echo "::error::client_id required"; exit 1; }
-          # normalize boolean-ish manage
-          case "$manage" in
-            true|True|TRUE|1) manage=true ;;
-            *) manage=false ;;
-          esac
-          {
-            echo "repository=$repo"
-            echo "client_id=$client"
-            echo "env_name=$env_name"
-            echo "ref=$ref"
-            echo "working_directory=$wd"
-            echo "command=$cmd"
-            echo "manage=$manage"
-            echo "clone_vmid=$clone"
-          } >> "$GITHUB_OUTPUT"
-          echo "Resolved: $cmd $client@$repo@$ref manage=$manage"
+          export PATH="$HOME/.local/bin:$PATH"
+          python3 - <<'PY' | tee -a "$GITHUB_OUTPUT"
+          import os, sys, yaml
+          from pathlib import Path
 
-  iac:
+          reg = yaml.safe_load(Path("connectors/clients.registry.yaml").read_text())["clients"]
+
+          event = os.environ["EVENT_NAME"]
+          if event == "repository_dispatch":
+              client = os.environ.get("DISP_CLIENT") or ""
+              repo = os.environ.get("DISP_REPO") or ""
+              env_name = os.environ.get("DISP_ENV") or ""
+              ref = os.environ.get("DISP_SHA") or os.environ.get("DISP_REF") or "main"
+              wd = os.environ.get("DISP_WD") or ""
+              cmd = "apply" if os.environ.get("EVENT_TYPE") == "papita-iac-apply" else "plan"
+              manage = os.environ.get("DISP_MANAGE") or ""
+              clone = os.environ.get("DISP_CLONE") or ""
+          else:
+              client = os.environ.get("WD_CLIENT") or ""
+              repo = os.environ.get("WD_REPO") or ""
+              env_name = os.environ.get("WD_ENV") or ""
+              ref = os.environ.get("WD_REF") or "main"
+              wd = os.environ.get("WD_WD") or ""
+              cmd = os.environ.get("WD_CMD") or "plan"
+              manage = os.environ.get("WD_MANAGE") or ""
+              clone = os.environ.get("WD_CLONE") or ""
+
+          if not client:
+              print("::error::client_id required", file=sys.stderr)
+              sys.exit(1)
+          if client not in reg:
+              print(
+                  f"::error::client_id {client!r} not in connectors/clients.registry.yaml",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+
+          entry = reg[client]
+          repo = repo or entry["repository"]
+          env_name = env_name or entry.get("env") or "lab"
+          wd = wd or entry.get("working_directory") or "infra"
+          clone = str(clone or entry.get("clone_vmid") or "")
+
+          def as_bool(v, default=False):
+              if v is None or v == "":
+                  return default
+              if isinstance(v, bool):
+                  return v
+              return str(v).lower() in ("1", "true", "yes")
+
+          if cmd == "apply":
+              manage_b = as_bool(manage, default=as_bool(entry.get("apply_manage"), True))
+          else:
+              manage_b = as_bool(manage, default=False)
+
+          if cmd == "apply" and manage_b and not clone:
+              print(
+                  "::error::apply+manage requires clone_vmid in connectors/clients.registry.yaml (or input). Create a Proxmox QEMU template first — see docs/INTEGRATION.md.",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+
+          lines = {
+              "repository": repo,
+              "client_id": client,
+              "env_name": env_name,
+              "ref": ref,
+              "working_directory": wd,
+              "command": cmd,
+              "manage": "true" if manage_b else "false",
+              "clone_vmid": clone,
+          }
+          for k, v in lines.items():
+              print(f"{k}={v}")
+          print(
+              f"Resolved: {cmd} {client}@{repo}@{ref} manage={lines['manage']} clone_vmid={clone or '-'}",
+              file=sys.stderr,
+          )
+          PY
+
+  iac-plan:
     needs: resolve
+    if: ${{ needs.resolve.outputs.command == 'plan' }}
     uses: ./.github/workflows/reusable-iac.yml
     with:
       client_id: ${{ needs.resolve.outputs.client_id }}
       env_name: ${{ needs.resolve.outputs.env_name }}
       working_directory: ${{ needs.resolve.outputs.working_directory }}
-      command: ${{ needs.resolve.outputs.command }}
+      command: plan
+      use_fixture: false
+      source_repository: ${{ needs.resolve.outputs.repository }}
+      source_ref: ${{ needs.resolve.outputs.ref }}
+      manage: ${{ needs.resolve.outputs.manage == 'true' }}
+      clone_vmid: ${{ needs.resolve.outputs.clone_vmid }}
+    secrets: inherit
+
+  iac-apply:
+    needs: resolve
+    if: ${{ needs.resolve.outputs.command == 'apply' }}
+    # Optional: add `environment: papita-lab-apply` when the GitHub plan supports Environments.
+    uses: ./.github/workflows/reusable-iac.yml
+    with:
+      client_id: ${{ needs.resolve.outputs.client_id }}
+      env_name: ${{ needs.resolve.outputs.env_name }}
+      working_directory: ${{ needs.resolve.outputs.working_directory }}
+      command: apply
       use_fixture: false
       source_repository: ${{ needs.resolve.outputs.repository }}
       source_ref: ${{ needs.resolve.outputs.ref }}
