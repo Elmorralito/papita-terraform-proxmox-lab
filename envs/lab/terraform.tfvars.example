@@ -1,0 +1,3 @@
+# Copy to terraform.tfvars (gitignored) if you need overrides.
+# live_reconciled = true
+# last_verified   = "2026-09-20"
