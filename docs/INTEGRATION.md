@@ -64,32 +64,55 @@ Hub self-test: `.github/workflows/integrator-smoke.yml`.
 
 ### Live plan / apply (hub only)
 
-All live Terraform (remote state, Proxmox guest create) runs in **this** repo on `papita-lab`:
+All live Terraform (remote state, Proxmox guest create) runs in **this** repo on `papita-lab`.
 
-| Trigger                                             | Workflow                                                                                                                      |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Client fixture plan succeeds** on `main`/`master` | Client `papita-after-plan.yml` (`workflow_run`) → `repository_dispatch` → hub `dispatch-apply.yml` (**live plan** by default) |
-| Operator UI / `gh workflow run`                     | `.github/workflows/dispatch-apply.yml` (`workflow_dispatch`)                                                                  |
-| Manual from client                                  | `papita-after-plan.yml` `workflow_dispatch` (`hub_event=plan\|apply`)                                                         |
+**Cross-repo hook (automated):**
 
-**Chain:** `papita-iac` (fixture) → success on main → `papita-after-plan` → hub `papita-iac-plan` → live plan on `papita-lab`.
+```text
+Client papita-iac (fixture plan, ubuntu)
+        │ success on main/master
+        ▼
+Client papita-after-plan (workflow_run)
+        │ repository_dispatch  (client_id + sha only)
+        │ secret: PAPITA_HUB_DISPATCH_TOKEN
+        ▼
+Hub dispatch-apply.yml
+        │ resolve connectors/clients.registry.yaml
+        │   → repository, clone_vmid, manage
+        ▼
+  papita-iac-plan  → live plan on papita-lab
+  papita-iac-apply → Environment papita-lab-apply → terraform apply (guest create)
+```
 
-**Apply** is opt-in: set client variable `PAPITA_HUB_EVENT=apply` (plus `PAPITA_MANAGE` / `PAPITA_CLONE_VMID`), or run hub/client `workflow_dispatch` with `command=apply` / `hub_event=apply`. Do not auto-apply on pull_request.
+| Trigger                                      | What runs                                                                          |
+| -------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Fixture plan succeeds on client `main`       | Hub **live plan** (default)                                                        |
+| Client var `PAPITA_AUTO_APPLY=true`          | Same hook sends **apply** (hub fills `clone_vmid` from registry; Environment gate) |
+| Client `workflow_dispatch` `hub_event=apply` | Hub apply                                                                          |
+| Hub operator                                 | `gh workflow run dispatch-apply.yml -f client_id=… -f command=apply`               |
 
-**Hub secrets:** `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, `PAPITA_CLIENT_READ_TOKEN` (contents:read on private clients).
+**Hub registry** (`connectors/clients.registry.yaml`): maps `client_id` → `repository`, `clone_vmid`, `apply_manage`. Clients never pass Proxmox/MinIO secrets or template VMIDs.
 
-Example (hub operator, bypass client):
+**Hub secrets:** `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, `PAPITA_CLIENT_READ_TOKEN`.
+
+**Hub Environment (optional):** on paid plans, add `environment: papita-lab-apply` to the apply job and require reviewers. Free/personal plans can omit it and gate via `PAPITA_AUTO_APPLY` / manual `hub_event=apply` only.
+
+#### Lab template prerequisite
+
+Apply clones a Proxmox **template**. The cluster must have that VMID (registry default **9000**). Today only guests 100/101 exist — create a cloud-init template first, e.g.:
+
+1. Download a cloud image to `local` / NFS storage.
+2. Create VM 9000, attach disk, enable qemu-guest-agent/cloud-init as needed.
+3. `qm template 9000` (or UI → Convert to template).
+4. Then enable apply: hub `command=apply` or client `PAPITA_AUTO_APPLY=true`.
+
+Operator shortcut (registry fills the rest):
 
 ```bash
 gh workflow run dispatch-apply.yml \
   -R Elmorralito/papita-terraform-proxmox-lab \
-  -f repository=Elmorralito/Piggies-VetPharma-Track \
   -f client_id=piggies-vetpharma-track \
-  -f ref=main \
-  -f command=plan \
-  -f manage=false
-# When ready to create vp-lab:
-#   -f command=apply -f manage=true -f clone_vmid=<TEMPLATE_VMID>
+  -f command=apply
 ```
 
 ### PR merge gate (plan only)

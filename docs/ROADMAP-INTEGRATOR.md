@@ -34,13 +34,13 @@ Follow-on plan for [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md). T
 
 ## Phase 2 — Apply path + pilot
 
-| #   | Task                                                  | Exit check                                  | Status                          |
-| --- | ----------------------------------------------------- | ------------------------------------------- | ------------------------------- |
-| 2.1 | Real `modules/qemu-guest` (clone + manage flag)       | Module validates; manage=false plan OK      | Done (no live VM yet)           |
-| 2.2 | Apply path in reusable-iac (blocked on GitHub-hosted) | Requires secrets + non-GH runner            | Done — hub-only gate            |
-| 2.3 | Optional dispatch-apply                               | Hub clones client; plan/apply on papita-lab | **Done** (`dispatch-apply.yml`) |
-| 2.4 | Pilot scaffold `examples/client-save-ma-money`        | Fixture plan OK; copy into client later     | Done (scaffold)                 |
-| 2.5 | Client state key in MinIO                             | After first live apply                      | Pending                         |
+| #   | Task                                                  | Exit check                                  | Status                                               |
+| --- | ----------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------- |
+| 2.1 | Real `modules/qemu-guest` (clone + manage flag)       | Module validates; manage=false plan OK      | Done (no live VM yet)                                |
+| 2.2 | Apply path in reusable-iac (blocked on GitHub-hosted) | Requires secrets + non-GH runner            | Done — hub-only gate                                 |
+| 2.3 | Optional dispatch-apply                               | Hub clones client; plan/apply on papita-lab | **Done** — registry + Environment `papita-lab-apply` |
+| 2.4 | Pilot scaffold `examples/client-save-ma-money`        | Fixture plan OK; copy into client later     | Done (scaffold)                                      |
+| 2.5 | Client state key in MinIO                             | After first live apply                      | Pending                                              |
 
 **Deliverable:** one real client workload on Proxmox via the integrator.
 
