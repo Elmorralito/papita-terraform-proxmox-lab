@@ -51,4 +51,8 @@ jobs:
           terraform_wrapper: false
 
       - name: Run lint and format checks (pre-commit)
+        env:
+          # Authenticate GitHub API so antonbabenko hooks can download pinned
+          # tflint / terraform-docs release assets (unauthenticated pagination fails).
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: uv run pre-commit run --show-diff-on-failure --color=always --all-files
