@@ -1,39 +1,20 @@
-# consumer-app
+# Example spoke client for the Papita Terraform hub.
 
-<!-- BEGIN_TF_DOCS -->
-## Requirements
+| Path | Role |
+|------|------|
+| `.papita/iac.yaml` | WorkloadRequest manifest (schema: `connectors/iac.schema.json`) |
+| `infra/` | Thin Terraform root (qemu-guest stub + spoke_contract) |
+| `infra/spoke_contract.fixture.json` | Offline hub contract for CI |
 
-| Name | Version |
-| ---- | ------- |
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0 |
+```bash
+# From repo root (fixture mode — no MinIO):
+make consumer-plan
 
-## Providers
+# Against live hub state (Tailscale + MinIO creds):
+cd examples/consumer-app/infra
+export AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=…
+terraform init -backend=false
+terraform plan -var='use_fixture=false' -var='use_remote_state=true'
+```
 
-| Name | Version |
-| ---- | ------- |
-| <a name="provider_terraform"></a> [terraform](#provider\_terraform) | n/a |
-
-## Modules
-
-No modules.
-
-## Resources
-
-| Name | Type |
-| ---- | ---- |
-| [terraform_remote_state.papita_lab](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/data-sources/remote_state) | data source |
-
-## Inputs
-
-No inputs.
-
-## Outputs
-
-| Name | Description |
-| ---- | ----------- |
-| <a name="output_cluster_name"></a> [cluster\_name](#output\_cluster\_name) | n/a |
-| <a name="output_contract_version"></a> [contract\_version](#output\_contract\_version) | n/a |
-| <a name="output_default_bridge"></a> [default\_bridge](#output\_default\_bridge) | n/a |
-| <a name="output_live_reconciled"></a> [live\_reconciled](#output\_live\_reconciled) | n/a |
-| <a name="output_storage_main"></a> [storage\_main](#output\_storage\_main) | n/a |
-<!-- END_TF_DOCS -->
+Client CI template: `connectors/client-caller.workflow.yml`.
