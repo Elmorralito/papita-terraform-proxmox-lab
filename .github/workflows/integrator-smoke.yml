@@ -1,0 +1,35 @@
+# Hub self-test for Phase 1 reusable connector (fixture mode, no MinIO/Proxmox).
+
+name: integrator-smoke
+
+on:
+  pull_request:
+    paths:
+      - "connectors/**"
+      - "examples/consumer-app/**"
+      - "modules/qemu-guest/**"
+      - ".github/workflows/reusable-iac.yml"
+      - ".github/workflows/integrator-smoke.yml"
+  push:
+    branches: [main, master]
+    paths:
+      - "connectors/**"
+      - "examples/consumer-app/**"
+      - "modules/qemu-guest/**"
+      - ".github/workflows/reusable-iac.yml"
+      - ".github/workflows/integrator-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    uses: ./.github/workflows/reusable-iac.yml
+    with:
+      client_id: consumer-app
+      env_name: lab
+      working_directory: examples/consumer-app/infra
+      command: plan
+      use_fixture: true
+      checkout_hub_example: true
