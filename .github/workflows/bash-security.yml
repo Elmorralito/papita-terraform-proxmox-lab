@@ -1,0 +1,67 @@
+name: Bash Security
+
+# Security gate for shell scripts under .github/scripts/.
+# ShellCheck: security-relevant codes only (not full style — that stays in pre-commit).
+# Semgrep: local bash-security rules + Trail of Bits multilang pack.
+
+on:
+  pull_request:
+    paths:
+      - ".github/scripts/**"
+      - ".github/semgrep/**"
+      - ".github/workflows/bash-security.yml"
+
+concurrency:
+  group: bash-security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck-security:
+    name: ShellCheck (security)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Run ShellCheck security codes
+        uses: ludeeus/action-shellcheck@00cae500b08a931fb5698e11e79bfbd38e612a38 # 2.0.0
+        env:
+          SHELLCHECK_OPTS: >-
+            -i SC2046,SC2048,SC2068,SC2086,SC2115,SC2145,SC2154,SC2164,SC2206,SC2207,SC2294,SC2479
+        with:
+          version: v0.11.0
+          severity: warning
+          check_together: "yes"
+          scandir: .
+          ignore_paths: >-
+            .git
+            .venv
+            docs
+            .cursor
+            .agents
+            .github/workflows
+            .github/semgrep
+
+  semgrep-bash:
+    name: Semgrep (bash security)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: semgrep/semgrep:1.128.1@sha256:fca58525689355641019c05ab49dcc5bc3a1eb7e044f35014ee39594b5aa4fc1
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Scan shell scripts with Semgrep
+        run: |
+          semgrep scan \
+            --config=.github/semgrep/bash-security.yml \
+            --config=p/trailofbits \
+            --error \
+            --metrics=off \
+            --include='*.sh' \
+            .github/scripts/

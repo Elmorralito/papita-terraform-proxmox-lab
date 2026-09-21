@@ -1,0 +1,52 @@
+name: terraform
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: envs/lab
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - name: fmt
+        run: terraform fmt -check -recursive
+        working-directory: .
+
+      - name: init (skip remote backend)
+        run: terraform init -input=false -backend=false
+
+      - name: validate
+        run: terraform validate
+
+      # Partial `backend "s3" {}` cannot plan without config. Override to local for CI only.
+      # No apply; no Proxmox/MinIO credentials in CI for MVP.
+      - name: plan (local backend override)
+        run: |
+          cat > ci_backend_override.tf <<'EOF'
+          terraform {
+            backend "local" {
+              path = "terraform.tfstate.ci"
+            }
+          }
+          EOF
+          terraform init -input=false -reconfigure
+          terraform plan -input=false -lock=false

@@ -1,0 +1,12 @@
+[project]
+name = "papita-terraform-proxmox-lab"
+version = "0.1.0"
+description = "Local Python tooling to run pre-commit hooks for this Terraform lab"
+requires-python = ">=3.14.7"
+dependencies = [
+  "pre-commit>=4.6.2",
+]
+
+[tool.uv]
+# Tooling-only project (no importable package); manage deps via uv sync.
+package = false
