@@ -1,0 +1,39 @@
+name: terraform
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: envs/lab
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - name: fmt
+        run: terraform fmt -check -recursive
+        working-directory: .
+
+      - name: init
+        run: terraform init -input=false -backend=false
+
+      - name: validate
+        run: terraform validate
+
+      # No apply; no Proxmox credentials in CI for MVP.
+      - name: plan (outputs only; local backend unused)
+        run: |
+          terraform init -input=false -reconfigure
+          terraform plan -input=false -lock=false

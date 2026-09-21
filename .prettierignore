@@ -1,0 +1,7 @@
+uv.lock
+coverage.xml
+*.svg
+# terraform-docs owns these READMEs (prettier fights generated tables)
+modules/**/README.md
+envs/**/README.md
+examples/**/README.md
