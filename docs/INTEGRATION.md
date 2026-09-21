@@ -91,33 +91,22 @@ Hub dispatch-apply.yml
 | Client `workflow_dispatch` `hub_event=apply` | Hub apply                                                                          |
 | Hub operator                                 | `gh workflow run dispatch-apply.yml -f client_id=… -f command=apply`               |
 
-**Hub registry** (`connectors/clients.registry.yaml`): maps `client_id` → `repository`, `clone_vmid`, `apply_manage`. Clients never pass Proxmox/MinIO secrets or template VMIDs.
+**Hub registry** (`connectors/clients.registry.yaml`): maps `client_id` → `repository`, `guest_kind` (`qemu`|`lxc`), `clone_vmid` or `ostemplate`, `apply_manage`, optional `manifest`. Clients never pass Proxmox/MinIO secrets or template IDs.
 
-**Hub secrets:** `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, `PAPITA_CLIENT_READ_TOKEN`.
+**Hub secrets:** `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`, `PAPITA_CLIENT_READ_TOKEN`.
 
 **Hub Environment (optional):** on paid plans, add `environment: papita-lab-apply` to the apply job and require reviewers. Free/personal plans can omit it and gate via `PAPITA_AUTO_APPLY` / manual `hub_event=apply` only.
 
 #### Lab template prerequisite
 
-Apply clones a Proxmox **template**. The cluster must have that VMID (registry default **9000**). Today only guests 100/101 exist — create a cloud-init template first, e.g.:
+- **QEMU spokes:** apply clones a Proxmox **template** (`clone_vmid`, registry default **9000**).
+- **LXC spokes (misc-core):** apply needs an **ostemplate** volume id on PVE (registry `ostemplate`).
 
-1. Download a cloud image to `local` / NFS storage.
-2. Create VM 9000, attach disk, enable qemu-guest-agent/cloud-init as needed.
-3. `qm template 9000` (or UI → Convert to template).
-4. Then enable apply: hub `command=apply` or client `PAPITA_AUTO_APPLY=true`.
-
-Operator shortcut (registry fills the rest):
-
-```bash
-gh workflow run dispatch-apply.yml \
-  -R Elmorralito/papita-terraform-proxmox-lab \
-  -f client_id=piggies-vetpharma-track \
-  -f command=apply
-```
+In-hub misc-core also applies on **push to main** via `.github/workflows/terraform.yml` (`apply-misc-core`) after `plan-misc-core-live`.
 
 ### PR merge gate (plan only)
 
-See [CI.md](./CI.md). PRs to `main` must pass `fmt-validate`, fixture example plans, and hub MinIO plan on the `papita-lab` runner. **No apply on pull_request.**
+See [CI.md](./CI.md). PRs to `main` must pass `fmt-validate`, fixture example plans, hub MinIO plan, and **`plan-misc-core-live`** on the `papita-lab` runner. **No apply on pull_request.**
 
 ### Consumer pattern (this repo)
 
