@@ -1,0 +1,36 @@
+---
+# Temporarily disabled: GitHub Code Scanning / Action permissions unavailable on this plan.
+# Re-enable pull_request / push / schedule triggers when Code Scanning is available.
+name: CodeQL Actions
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: codeql-actions-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze GitHub Actions
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@b96794f015dfd88f77b49b1c93e0fa7110f94c63 # v3
+        with:
+          languages: actions
+          queries: security-extended
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@b96794f015dfd88f77b49b1c93e0fa7110f94c63 # v3
+        with:
+          category: /language:actions
