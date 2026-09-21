@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://papita.izkolabs/schemas/iac-workload-request-v1.json",
+  "title": "Papita WorkloadRequest",
+  "description": "Client manifest for papita-terraform-proxmox-lab integrator (.papita/iac.yaml).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "const": "papita.izkolabs/v1"
+    },
+    "kind": {
+      "type": "string",
+      "const": "WorkloadRequest"
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["client_id", "env"],
+      "properties": {
+        "client_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$",
+          "description": "Stable tenant id; used in MinIO state key and tags."
+        },
+        "env": {
+          "type": "string",
+          "enum": ["lab", "staging", "prod"]
+        }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hub_ref", "assets"],
+      "properties": {
+        "hub_ref": {
+          "type": "string",
+          "minLength": 3,
+          "description": "Hub pin, e.g. Elmorralito/papita-terraform-proxmox-lab@v1"
+        },
+        "assets": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "name"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["qemu_guest"]
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,62}$"
+              },
+              "vmid": {
+                "type": "integer",
+                "minimum": 200,
+                "maximum": 899
+              },
+              "cores": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32,
+                "default": 2
+              },
+              "memory_mb": {
+                "type": "integer",
+                "minimum": 512,
+                "maximum": 131072,
+                "default": 2048
+              },
+              "disk_gb": {
+                "type": "integer",
+                "minimum": 8,
+                "maximum": 2048,
+                "default": 32
+              },
+              "storage": {
+                "type": "string",
+                "enum": ["main", "media", "logs", "local-lvm"],
+                "default": "main"
+              },
+              "bridge": {
+                "type": "string",
+                "enum": ["default", "vmbr0", "vmbr1"],
+                "default": "default"
+              },
+              "node": {
+                "type": "string",
+                "description": "Optional PVE node; default hub entry_node"
+              },
+              "tags": {
+                "type": "array",
+                "items": { "type": "string" },
+                "default": []
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
