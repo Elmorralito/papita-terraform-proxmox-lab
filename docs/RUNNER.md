@@ -64,12 +64,13 @@ runs-on: [self-hosted, papita-lab]
 
 Configure repository or environment secrets (not in git):
 
-| Secret                                  | Use                                    |
-| --------------------------------------- | -------------------------------------- |
-| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | Terraform S3 backend                   |
-| `PROXMOX_VE_ENDPOINT`                   | e.g. `https://100.101.166.114:8006/`   |
-| `PROXMOX_VE_API_TOKEN`                  | `user@realm!token=secret`              |
-| `PROXMOX_VE_INSECURE`                   | `true` until cert matches Tailscale IP |
+| Secret                                  | Use                                             |
+| --------------------------------------- | ----------------------------------------------- |
+| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | Terraform S3 backend                            |
+| `PROXMOX_VE_ENDPOINT`                   | e.g. `https://100.101.166.114:8006/`            |
+| `PROXMOX_VE_API_TOKEN`                  | `user@realm!token=secret`                       |
+| `PROXMOX_VE_INSECURE`                   | `true` until cert matches Tailscale IP          |
+| `PAPITA_CLIENT_READ_TOKEN`              | Hub `dispatch-apply`: read private client repos |
 
 ## Lab status (2026-09-21)
 

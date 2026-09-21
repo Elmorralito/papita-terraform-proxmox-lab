@@ -1,10 +1,9 @@
 # Copy into a client repo as `.github/workflows/papita-iac.yml`.
-# Requires the hub reusable workflow to be reachable (same org / permissions).
+# Fixture validate/plan only — no MinIO/Proxmox secrets in the client.
 #
-#   uses: Elmorralito/papita-terraform-proxmox-lab/.github/workflows/reusable-iac.yml@v1
-#
-# Phase 1: validate + plan only (no apply). Lab MinIO/Proxmox plan needs a
-# self-hosted runner with label papita-lab; fixture mode runs on ubuntu-latest.
+# After a successful plan on main/master, copy also:
+#   connectors/client-after-plan.workflow.yml → .github/workflows/papita-after-plan.yml
+# That workflow repository_dispatches the hub (live plan on papita-lab).
 
 name: papita-iac
 
@@ -21,14 +20,10 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: validate | plan
+        description: validate | plan (fixture only)
         type: choice
         options: [validate, plan]
         default: plan
-      use_fixture:
-        description: Use checked-in spoke_contract fixture (no MinIO)
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -41,6 +36,5 @@ jobs:
       env_name: lab
       working_directory: infra
       command: ${{ github.event.inputs.command || 'plan' }}
-      use_fixture: ${{ github.event.inputs.use_fixture == 'true' || github.event_name != 'workflow_dispatch' }}
-      # When use_fixture is false, set runs on self-hosted via hub workflow default for plan+MinIO
-    secrets: inherit
+      # Always fixture on the client — live Terraform is hub-only.
+      use_fixture: true

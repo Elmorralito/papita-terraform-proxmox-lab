@@ -1,0 +1,151 @@
+# Copy into a client repo as `.github/workflows/papita-after-plan.yml`.
+# Runs after papita-iac succeeds on main/master and asks the hub to run a
+# live plan (MinIO/Proxmox) via repository_dispatch → dispatch-apply.yml.
+#
+# Required client secret:
+#   PAPITA_HUB_DISPATCH_TOKEN — fine-grained PAT that can create
+#   repository_dispatch on Elmorralito/papita-terraform-proxmox-lab only.
+#
+# Optional client variables (Settings → Variables):
+#   PAPITA_CLIENT_ID          (default: edit below)
+#   PAPITA_HUB_EVENT          plan | apply   (default: plan — apply is gated)
+#   PAPITA_MANAGE             true | false   (default: false; apply only)
+#   PAPITA_CLONE_VMID         template VMID when PAPITA_MANAGE=true
+#
+# Apply stays opt-in (set PAPITA_HUB_EVENT=apply + manage/clone). Default is
+# hub live plan only after client fixture plan succeeds.
+
+name: papita-after-plan
+
+on:
+  workflow_run:
+    workflows: [papita-iac]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Client commit SHA to plan/apply (default = current ref)
+        type: string
+        required: false
+        default: ""
+      hub_event:
+        description: Hub event — plan (live) or apply
+        type: choice
+        options: [plan, apply]
+        default: plan
+      manage:
+        type: boolean
+        default: false
+      clone_vmid:
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  dispatch-hub:
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       contains(fromJSON('["main","master"]'), github.event.workflow_run.head_branch))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve payload
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          INPUT_SHA: ${{ inputs.sha }}
+          INPUT_EVENT: ${{ inputs.hub_event }}
+          INPUT_MANAGE: ${{ inputs.manage }}
+          INPUT_CLONE: ${{ inputs.clone_vmid }}
+          VAR_CLIENT_ID: ${{ vars.PAPITA_CLIENT_ID }}
+          VAR_HUB_EVENT: ${{ vars.PAPITA_HUB_EVENT }}
+          VAR_MANAGE: ${{ vars.PAPITA_MANAGE }}
+          VAR_CLONE: ${{ vars.PAPITA_CLONE_VMID }}
+        run: |
+          set -euo pipefail
+          # Customize default client_id per repo when vars.PAPITA_CLIENT_ID unset:
+          client_id="${VAR_CLIENT_ID:-save-ma-money}"
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            sha="${INPUT_SHA:-${{ github.sha }}}"
+            branch="${{ github.ref_name }}"
+            hub_event="${INPUT_EVENT:-plan}"
+            manage="${INPUT_MANAGE:-false}"
+            clone="${INPUT_CLONE:-}"
+            source="workflow_dispatch"
+          else
+            sha="$RUN_SHA"
+            branch="$RUN_BRANCH"
+            hub_event="${VAR_HUB_EVENT:-plan}"
+            manage="${VAR_MANAGE:-false}"
+            clone="${VAR_CLONE:-}"
+            source="workflow_run:$RUN_URL"
+          fi
+
+          case "$hub_event" in
+            apply) event_type=papita-iac-apply ;;
+            *) event_type=papita-iac-plan; hub_event=plan ;;
+          esac
+          case "$manage" in
+            true|True|TRUE|1) manage=true ;;
+            *) manage=false ;;
+          esac
+
+          {
+            echo "client_id=$client_id"
+            echo "sha=$sha"
+            echo "branch=$branch"
+            echo "event_type=$event_type"
+            echo "manage=$manage"
+            echo "clone_vmid=$clone"
+            echo "source=$source"
+          } >> "$GITHUB_OUTPUT"
+          echo "Will dispatch $event_type for $client_id @ $sha ($source)"
+
+      - name: repository_dispatch → hub dispatch-apply
+        env:
+          GH_TOKEN: ${{ secrets.PAPITA_HUB_DISPATCH_TOKEN }}
+          CLIENT_ID: ${{ steps.meta.outputs.client_id }}
+          SHA: ${{ steps.meta.outputs.sha }}
+          BRANCH: ${{ steps.meta.outputs.branch }}
+          EVENT_TYPE: ${{ steps.meta.outputs.event_type }}
+          MANAGE: ${{ steps.meta.outputs.manage }}
+          CLONE: ${{ steps.meta.outputs.clone_vmid }}
+        run: |
+          set -euo pipefail
+          test -n "${GH_TOKEN:-}" || {
+            echo "::error::Set secret PAPITA_HUB_DISPATCH_TOKEN (repository_dispatch on hub)."
+            exit 1
+          }
+          payload=$(jq -n \
+            --arg client_id "$CLIENT_ID" \
+            --arg env "lab" \
+            --arg repository "${{ github.repository }}" \
+            --arg sha "$SHA" \
+            --arg ref "$BRANCH" \
+            --argjson manage "$MANAGE" \
+            --arg clone_vmid "$CLONE" \
+            '{
+              client_id: $client_id,
+              env: $env,
+              repository: $repository,
+              sha: $sha,
+              ref: $ref,
+              working_directory: "infra",
+              manage: $manage,
+              clone_vmid: $clone_vmid
+            }')
+          jq -n \
+            --arg event_type "$EVENT_TYPE" \
+            --argjson client_payload "$payload" \
+            '{event_type: $event_type, client_payload: $client_payload}' \
+            | gh api repos/Elmorralito/papita-terraform-proxmox-lab/dispatches --input -
+          echo "Dispatched $EVENT_TYPE → hub dispatch-apply for ${{ github.repository }}@$SHA"
+          echo "Hub runs: https://github.com/Elmorralito/papita-terraform-proxmox-lab/actions/workflows/dispatch-apply.yml"

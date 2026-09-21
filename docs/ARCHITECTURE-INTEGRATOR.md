@@ -138,15 +138,19 @@ Validation rules (hub workflow / later OPA):
 {
   "event_type": "papita-iac-apply",
   "client_payload": {
-    "client_id": "save-ma-money",
+    "client_id": "piggies-vetpharma-track",
     "env": "lab",
+    "repository": "Elmorralito/Piggies-VetPharma-Track",
     "ref": "main",
-    "sha": "<commit>"
+    "sha": "<commit>",
+    "working_directory": "infra",
+    "manage": true,
+    "clone_vmid": "9000"
   }
 }
 ```
 
-Hub clones client at `sha`, reads `.papita/iac.yaml`, renders/runs thin root, applies with hub credentials.
+Hub clones client at `sha` (or `ref`), reads `.papita/iac.yaml`, runs thin `infra/` root on `papita-lab` with hub credentials.
 
 ---
 
@@ -189,7 +193,7 @@ Neither client has Proxmox TF today — pilot adds thin `infra/` + caller only, 
 ## 8. Open questions
 
 1. **Self-hosted runner host** — workstation Tailscale, a PVE guest, or the QDevice Pi (avoid overloading QDevice; prefer small LXC/VM)?
-2. **Who holds apply authority** — client `workflow_call` with inherited secrets vs hub-only `repository_dispatch` for apply?
+2. **Who holds apply authority** — **Hub only** via `dispatch-apply.yml` (`repository_dispatch` / `workflow_dispatch`). Clients run fixture plan; they must not call live `use_fixture=false` or `command=apply` on the reusable workflow.
 3. **VMID allocation** — manual in manifest vs hub registry file/PR?
 4. **MinIO creds** — rotate off `raspi_admin`; use scoped IAM user + org secret?
 5. **Public vs private reusable workflows** — private repos need same-org access settings for `uses:`.
