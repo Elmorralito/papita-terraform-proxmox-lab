@@ -1,0 +1,28 @@
+# Shared remote state via MinIO on QDevice host (S3 API).
+# Copy to backend.hcl (gitignored), then:
+#   export AWS_ACCESS_KEY_ID=raspi_admin AWS_SECRET_ACCESS_KEY=raspi_admin
+#   terraform init -migrate-state -backend-config=backend.hcl
+#
+# Prefer Tailscale from workstations without 172.16 routes; use LAN on-cluster.
+
+bucket = "papita-tfstate"
+key    = "proxmox-lab/lab/terraform.tfstate"
+region = "us-east-1"
+
+# Tailscale (works when accept-routes is off / not on lab LAN):
+endpoints = {
+  s3 = "http://100.81.26.61:9000"
+}
+
+# Lab LAN (from hosts that can reach 172.16.0.0/16):
+# endpoints = { s3 = "http://172.16.0.99:9000" }
+
+skip_credentials_validation = true
+skip_requesting_account_id  = true
+skip_metadata_api_check     = true
+skip_region_validation      = true
+use_path_style              = true
+
+# Prefer env AWS_* over these; kept for local lab convenience:
+access_key = "raspi_admin"
+secret_key = "raspi_admin"
