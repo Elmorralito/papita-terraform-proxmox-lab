@@ -55,11 +55,42 @@ For connecting client app repos (e.g. save-ma-money, Piggies) via reusable workf
 
 1. Add `.papita/iac.yaml` and vendor hub `connectors/iac.schema.json` → `.papita/iac.schema.json` (private hub; raw GitHub URLs 404 without auth).
 2. Add thin `infra/` root (see `examples/consumer-app/infra`).
-3. Copy `connectors/client-caller.workflow.yml` → `.github/workflows/papita-iac.yml` and set `client_id`.
-4. Call hub: `uses: Elmorralito/papita-terraform-proxmox-lab/.github/workflows/reusable-iac.yml@main` with `use_fixture: true` until a `papita-lab` runner exists.
-5. Optional: instead of vendoring the schema, set client secret `PAPITA_HUB_TOKEN` (contents:read on this hub).
+3. Copy `connectors/client-caller.workflow.yml` → `.github/workflows/papita-iac.yml` and set `client_id` (fixture plan only).
+4. Copy `connectors/client-after-plan.workflow.yml` → `.github/workflows/papita-after-plan.yml` and set default `client_id` (or repo variable `PAPITA_CLIENT_ID`).
+5. Client secret **`PAPITA_HUB_DISPATCH_TOKEN`**: fine-grained PAT that can create `repository_dispatch` on this hub only (no MinIO/Proxmox keys in the client).
+6. Call hub reusable workflow with **`use_fixture: true` only**. Live MinIO/Proxmox Terraform is **not** allowed from clients.
 
 Hub self-test: `.github/workflows/integrator-smoke.yml`.
+
+### Live plan / apply (hub only)
+
+All live Terraform (remote state, Proxmox guest create) runs in **this** repo on `papita-lab`:
+
+| Trigger                                             | Workflow                                                                                                                      |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Client fixture plan succeeds** on `main`/`master` | Client `papita-after-plan.yml` (`workflow_run`) → `repository_dispatch` → hub `dispatch-apply.yml` (**live plan** by default) |
+| Operator UI / `gh workflow run`                     | `.github/workflows/dispatch-apply.yml` (`workflow_dispatch`)                                                                  |
+| Manual from client                                  | `papita-after-plan.yml` `workflow_dispatch` (`hub_event=plan\|apply`)                                                         |
+
+**Chain:** `papita-iac` (fixture) → success on main → `papita-after-plan` → hub `papita-iac-plan` → live plan on `papita-lab`.
+
+**Apply** is opt-in: set client variable `PAPITA_HUB_EVENT=apply` (plus `PAPITA_MANAGE` / `PAPITA_CLONE_VMID`), or run hub/client `workflow_dispatch` with `command=apply` / `hub_event=apply`. Do not auto-apply on pull_request.
+
+**Hub secrets:** `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, `PAPITA_CLIENT_READ_TOKEN` (contents:read on private clients).
+
+Example (hub operator, bypass client):
+
+```bash
+gh workflow run dispatch-apply.yml \
+  -R Elmorralito/papita-terraform-proxmox-lab \
+  -f repository=Elmorralito/Piggies-VetPharma-Track \
+  -f client_id=piggies-vetpharma-track \
+  -f ref=main \
+  -f command=plan \
+  -f manage=false
+# When ready to create vp-lab:
+#   -f command=apply -f manage=true -f clone_vmid=<TEMPLATE_VMID>
+```
 
 ### PR merge gate (plan only)
 

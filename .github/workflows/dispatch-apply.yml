@@ -1,0 +1,150 @@
+# Hub-owned live plan/apply for client spokes.
+# Clients must not hold MinIO/Proxmox secrets.
+#
+# Triggers:
+#   - repository_dispatch papita-iac-plan | papita-iac-apply
+#     (typically from client papita-after-plan.yml after fixture plan succeeds)
+#   - workflow_dispatch (operator)
+#
+# Payload (repository_dispatch.client_payload):
+#   client_id, env, repository (owner/repo), ref|sha, working_directory?, manage?, clone_vmid?
+
+name: dispatch-apply
+
+on:
+  repository_dispatch:
+    types: [papita-iac-plan, papita-iac-apply]
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: Client owner/repo (e.g. Elmorralito/Piggies-VetPharma-Track)
+        type: string
+        required: true
+      client_id:
+        description: Must match .papita/iac.yaml metadata.client_id
+        type: string
+        required: true
+      env_name:
+        type: string
+        required: false
+        default: lab
+      ref:
+        description: Branch, tag, or commit SHA
+        type: string
+        required: false
+        default: main
+      working_directory:
+        type: string
+        required: false
+        default: infra
+      command:
+        description: plan (live) | apply
+        type: choice
+        options: [plan, apply]
+        default: plan
+      manage:
+        description: Create Proxmox guest (TF_VAR_manage)
+        type: boolean
+        default: false
+      clone_vmid:
+        description: Template VMID when manage=true
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      repository: ${{ steps.out.outputs.repository }}
+      client_id: ${{ steps.out.outputs.client_id }}
+      env_name: ${{ steps.out.outputs.env_name }}
+      ref: ${{ steps.out.outputs.ref }}
+      working_directory: ${{ steps.out.outputs.working_directory }}
+      command: ${{ steps.out.outputs.command }}
+      manage: ${{ steps.out.outputs.manage }}
+      clone_vmid: ${{ steps.out.outputs.clone_vmid }}
+    steps:
+      - name: Map event → inputs
+        id: out
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_TYPE: ${{ github.event.action }}
+          DISP_REPO: ${{ github.event.client_payload.repository }}
+          DISP_CLIENT: ${{ github.event.client_payload.client_id }}
+          DISP_ENV: ${{ github.event.client_payload.env }}
+          DISP_REF: ${{ github.event.client_payload.ref }}
+          DISP_SHA: ${{ github.event.client_payload.sha }}
+          DISP_WD: ${{ github.event.client_payload.working_directory }}
+          DISP_MANAGE: ${{ github.event.client_payload.manage }}
+          DISP_CLONE: ${{ github.event.client_payload.clone_vmid }}
+          WD_REPO: ${{ inputs.repository }}
+          WD_CLIENT: ${{ inputs.client_id }}
+          WD_ENV: ${{ inputs.env_name }}
+          WD_REF: ${{ inputs.ref }}
+          WD_WD: ${{ inputs.working_directory }}
+          WD_CMD: ${{ inputs.command }}
+          WD_MANAGE: ${{ inputs.manage }}
+          WD_CLONE: ${{ inputs.clone_vmid }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "repository_dispatch" ]]; then
+            repo="${DISP_REPO:-}"
+            client="${DISP_CLIENT:-}"
+            env_name="${DISP_ENV:-lab}"
+            ref="${DISP_SHA:-${DISP_REF:-main}}"
+            wd="${DISP_WD:-infra}"
+            if [[ "$EVENT_TYPE" == "papita-iac-apply" ]]; then
+              cmd=apply
+            else
+              cmd=plan
+            fi
+            manage="${DISP_MANAGE:-false}"
+            clone="${DISP_CLONE:-}"
+          else
+            repo="${WD_REPO}"
+            client="${WD_CLIENT}"
+            env_name="${WD_ENV:-lab}"
+            ref="${WD_REF:-main}"
+            wd="${WD_WD:-infra}"
+            cmd="${WD_CMD:-plan}"
+            manage="${WD_MANAGE:-false}"
+            clone="${WD_CLONE:-}"
+          fi
+          test -n "$repo" || { echo "::error::repository required"; exit 1; }
+          test -n "$client" || { echo "::error::client_id required"; exit 1; }
+          # normalize boolean-ish manage
+          case "$manage" in
+            true|True|TRUE|1) manage=true ;;
+            *) manage=false ;;
+          esac
+          {
+            echo "repository=$repo"
+            echo "client_id=$client"
+            echo "env_name=$env_name"
+            echo "ref=$ref"
+            echo "working_directory=$wd"
+            echo "command=$cmd"
+            echo "manage=$manage"
+            echo "clone_vmid=$clone"
+          } >> "$GITHUB_OUTPUT"
+          echo "Resolved: $cmd $client@$repo@$ref manage=$manage"
+
+  iac:
+    needs: resolve
+    uses: ./.github/workflows/reusable-iac.yml
+    with:
+      client_id: ${{ needs.resolve.outputs.client_id }}
+      env_name: ${{ needs.resolve.outputs.env_name }}
+      working_directory: ${{ needs.resolve.outputs.working_directory }}
+      command: ${{ needs.resolve.outputs.command }}
+      use_fixture: false
+      source_repository: ${{ needs.resolve.outputs.repository }}
+      source_ref: ${{ needs.resolve.outputs.ref }}
+      manage: ${{ needs.resolve.outputs.manage == 'true' }}
+      clone_vmid: ${{ needs.resolve.outputs.clone_vmid }}
+    secrets: inherit
