@@ -1,6 +1,5 @@
 # Merge gate: fmt / validate / plan. Never apply on pull_request.
-# Hub remote-state plan runs on self-hosted papita-lab (MinIO reachability).
-# Cluster apply on main is intentionally not wired here yet — see docs/CI.md.
+# Live misc-core plan on PR (self-hosted); apply on push to main only.
 
 name: terraform
 
@@ -30,15 +29,19 @@ on:
       - "examples/**"
       - "connectors/**"
       - ".github/workflows/terraform.yml"
+      - ".github/workflows/reusable-iac.yml"
       - "Makefile"
   workflow_dispatch:
 
 concurrency:
   group: terraform-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel an in-flight apply on main.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
+  pull-requests: write
+  issues: write
 
 env:
   TF_VERSION: "1.9.8"
@@ -88,6 +91,7 @@ jobs:
           set -euo pipefail
           check-jsonschema --schemafile connectors/iac.schema.json examples/consumer-app/.papita/iac.yaml
           check-jsonschema --schemafile connectors/iac.schema.json examples/client-save-ma-money/.papita/iac.yaml
+          check-jsonschema --schemafile connectors/iac.schema.json examples/misc-core/.papita/iac.yaml
 
       - name: Plan consumer-app (fixture)
         working-directory: examples/consumer-app/infra
@@ -109,6 +113,16 @@ jobs:
             -out=tfplan
           terraform show -no-color tfplan > "$GITHUB_WORKSPACE/save-ma-money.plan.txt"
 
+      - name: Plan misc-core (fixture)
+        working-directory: examples/misc-core/infra
+        run: |
+          set -euo pipefail
+          terraform init -input=false -backend=false -reconfigure
+          terraform plan -input=false -no-color \
+            -var='use_fixture=true' -var='use_remote_state=false' \
+            -out=tfplan
+          terraform show -no-color tfplan > "$GITHUB_WORKSPACE/misc-core.plan.txt"
+
       - name: Upload example plan artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -116,6 +130,7 @@ jobs:
           path: |
             consumer-app.plan.txt
             save-ma-money.plan.txt
+            misc-core.plan.txt
           if-no-files-found: error
 
   plan-hub:
@@ -183,4 +198,119 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           echo "PR gate complete: plan only. Apply is blocked on pull_request."
-          echo "Deploy/apply will be a separate main-branch workflow when enabled."
+
+  resolve-misc-core:
+    name: resolve-misc-core
+    needs: quality
+    runs-on: ubuntu-latest
+    outputs:
+      working_directory: ${{ steps.out.outputs.working_directory }}
+      manifest: ${{ steps.out.outputs.manifest }}
+      manage: ${{ steps.out.outputs.manage }}
+      ostemplate: ${{ steps.out.outputs.ostemplate }}
+      guest_kind: ${{ steps.out.outputs.guest_kind }}
+      env_name: ${{ steps.out.outputs.env_name }}
+      apply_paths: ${{ steps.paths.outputs.misc_core }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect misc-core path changes
+        id: paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+            HEAD="${{ github.event.pull_request.head.sha }}"
+          elif [[ "${{ github.event_name }}" == "push" ]]; then
+            BASE="${{ github.event.before }}"
+            HEAD="${{ github.sha }}"
+            # First push / force may have zero before.
+            if [[ "$BASE" == "0000000000000000000000000000000000000000" ]]; then
+              BASE="$(git rev-list --max-parents=0 HEAD | tail -1)"
+            fi
+          else
+            echo "misc_core=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --name-only "$BASE" "$HEAD" || true)"
+          if echo "$changed" | grep -Eq \
+            '^(examples/misc-core/|modules/misc-core/|modules/lxc-guest/|connectors/clients\.registry\.yaml|\.github/workflows/(terraform|reusable-iac)\.yml)'; then
+            echo "misc_core=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "misc_core=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install PyYAML
+        run: python3 -m pip install --user pyyaml
+
+      - name: Resolve registry entry
+        id: out
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee -a "$GITHUB_OUTPUT"
+          import yaml
+          from pathlib import Path
+          entry = yaml.safe_load(Path("connectors/clients.registry.yaml").read_text())["clients"]["misc-core"]
+          print(f"working_directory={entry.get('working_directory', 'examples/misc-core/infra')}")
+          print(f"manifest={entry.get('manifest', 'examples/misc-core/.papita/iac.yaml')}")
+          print(f"env_name={entry.get('env', 'lab')}")
+          print(f"guest_kind={(entry.get('guest_kind') or 'lxc').lower()}")
+          print(f"ostemplate={entry.get('ostemplate') or ''}")
+          manage = entry.get("apply_manage", True)
+          print(f"manage={'true' if manage else 'false'}")
+          PY
+
+  plan-misc-core-live:
+    name: plan-misc-core-live
+    needs: [quality, resolve-misc-core]
+    if: |
+      always() &&
+      needs.quality.result == 'success' &&
+      needs.resolve-misc-core.result == 'success' &&
+      (
+        github.event_name == 'pull_request' ||
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'push' && needs.resolve-misc-core.outputs.apply_paths == 'true')
+      )
+    uses: ./.github/workflows/reusable-iac.yml
+    with:
+      client_id: misc-core
+      env_name: ${{ needs.resolve-misc-core.outputs.env_name }}
+      working_directory: ${{ needs.resolve-misc-core.outputs.working_directory }}
+      manifest: ${{ needs.resolve-misc-core.outputs.manifest }}
+      command: plan
+      use_fixture: false
+      manage: ${{ needs.resolve-misc-core.outputs.manage == 'true' }}
+      ostemplate: ${{ needs.resolve-misc-core.outputs.ostemplate }}
+      guest_kind: ${{ needs.resolve-misc-core.outputs.guest_kind }}
+      terraform_version: "1.9.8"
+    secrets: inherit
+
+  apply-misc-core:
+    name: apply-misc-core
+    needs: [quality, resolve-misc-core, plan-misc-core-live]
+    if: |
+      always() &&
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
+      needs.quality.result == 'success' &&
+      needs.resolve-misc-core.result == 'success' &&
+      needs.resolve-misc-core.outputs.apply_paths == 'true' &&
+      needs.plan-misc-core-live.result == 'success'
+    uses: ./.github/workflows/reusable-iac.yml
+    with:
+      client_id: misc-core
+      env_name: ${{ needs.resolve-misc-core.outputs.env_name }}
+      working_directory: ${{ needs.resolve-misc-core.outputs.working_directory }}
+      manifest: ${{ needs.resolve-misc-core.outputs.manifest }}
+      command: apply
+      use_fixture: false
+      manage: ${{ needs.resolve-misc-core.outputs.manage == 'true' }}
+      ostemplate: ${{ needs.resolve-misc-core.outputs.ostemplate }}
+      guest_kind: ${{ needs.resolve-misc-core.outputs.guest_kind }}
+      terraform_version: "1.9.8"
+    secrets: inherit
