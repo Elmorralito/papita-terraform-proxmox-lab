@@ -51,7 +51,7 @@
             "properties": {
               "type": {
                 "type": "string",
-                "enum": ["qemu_guest", "lxc_guest"]
+                "enum": ["qemu_guest", "lxc_guest", "oci_lxc_guest"]
               },
               "name": {
                 "type": "string",
@@ -79,6 +79,25 @@
                 "minimum": 8,
                 "maximum": 2048,
                 "default": 32
+              },
+              "root_disk_gb": {
+                "type": "integer",
+                "minimum": 4,
+                "maximum": 512
+              },
+              "data_disk_gb": {
+                "type": "integer",
+                "minimum": 8,
+                "maximum": 4096
+              },
+              "oci_reference": {
+                "type": "string",
+                "description": "OCI image reference for oci_lxc_guest (e.g. docker.io/library/postgres:18)."
+              },
+              "oci_datastore": {
+                "type": "string",
+                "enum": ["media", "local", "main"],
+                "description": "Spoke storage key for OCI pull (maps to truenas-nfs-media)."
               },
               "storage": {
                 "type": "string",

@@ -16,7 +16,7 @@ Name env *variables* only (e.g. AWS_ACCESS_KEY_ID, PROXMOX_VE_API_TOKEN) — nev
 
 ## Changes
 
-<!-- Group by area (modules / envs / examples / docs / CI / tooling). -->
+<!-- Group by area (modules / envs / stacks / docs / CI / tooling). -->
 
 ## Checks already run
 

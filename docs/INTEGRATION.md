@@ -54,7 +54,7 @@ For connecting client app repos (e.g. save-ma-money, Piggies) via reusable workf
 ### Phase 1 onboarding (client)
 
 1. Add `.papita/iac.yaml` and vendor hub `connectors/iac.schema.json` → `.papita/iac.schema.json` (private hub; raw GitHub URLs 404 without auth).
-2. Add thin `infra/` root (see `examples/consumer-app/infra`).
+2. Add thin `infra/` root in the **client** repo (mirror `stacks/misc-core/infra` layout: providers, versions, fixture contract).
 3. Copy `connectors/client-caller.workflow.yml` → `.github/workflows/papita-iac.yml` and set `client_id` (fixture plan only).
 4. Copy `connectors/client-after-plan.workflow.yml` → `.github/workflows/papita-after-plan.yml` and set default `client_id` (or repo variable `PAPITA_CLIENT_ID`).
 5. Client secret **`PAPITA_HUB_DISPATCH_TOKEN`**: fine-grained PAT that can create `repository_dispatch` on this hub only (no MinIO/Proxmox keys in the client).
@@ -91,7 +91,9 @@ Hub dispatch-apply.yml
 | Client `workflow_dispatch` `hub_event=apply` | Hub apply                                                                          |
 | Hub operator                                 | `gh workflow run dispatch-apply.yml -f client_id=… -f command=apply`               |
 
-**Hub registry** (`connectors/clients.registry.yaml`): maps `client_id` → `repository`, `guest_kind` (`qemu`|`lxc`), `clone_vmid` or `ostemplate`, `apply_manage`, optional `manifest`. Clients never pass Proxmox/MinIO secrets or template IDs.
+**Hub registry** (`connectors/clients.registry.yaml`): maps `client_id` → `repository`, `guest_kind` (`qemu`|`lxc`), `clone_vmid` or `ostemplate` (or `oci_self_pull: true` for module-managed OCI pulls), `apply_manage`, optional `manifest`. Clients never pass Proxmox/MinIO secrets or template IDs.
+
+**In-hub CI stacks** (`connectors/stacks.registry.yaml`): path-triggered validate/plan/apply matrices consumed by `.github/workflows/terraform.yml` (generic `tf-validate` / `tf-plan` / `tf-apply` + live `reusable-iac`).
 
 **Hub secrets:** `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`, `PAPITA_CLIENT_READ_TOKEN`.
 
@@ -100,25 +102,25 @@ Hub dispatch-apply.yml
 #### Lab template prerequisite
 
 - **QEMU spokes:** apply clones a Proxmox **template** (`clone_vmid`, registry default **9000**).
-- **LXC spokes (misc-core):** apply needs an **ostemplate** volume id on PVE (registry `ostemplate`).
+- **LXC / OCI spokes (misc-core):** either registry `ostemplate` **or** `oci_self_pull: true` (module pulls official postgres OCI into `truenas-nfs-media`).
 
-In-hub misc-core also applies on **push to main** via `.github/workflows/terraform.yml` (`apply-misc-core`) after `plan-misc-core-live`.
+In-hub stacks with `apply_on_main: true` (see `connectors/stacks.registry.yaml`) apply on **push to main** via `.github/workflows/terraform.yml` → `tf-apply.yml` after generic validate/plan succeed.
 
 ### PR merge gate (plan only)
 
-See [CI.md](./CI.md). PRs to `main` must pass `fmt-validate`, fixture example plans, hub MinIO plan, and **`plan-misc-core-live`** on the `papita-lab` runner. **No apply on pull_request.**
+See [CI.md](./CI.md). Prefer required check **`terraform-gate`**. Selected stacks get generic validate + fixture/hub/live plans. **No apply on pull_request.**
 
 ### Consumer pattern (this repo)
 
 ```bash
 make schema-check
-make consumer-plan   # fixture mode — no MinIO required
+make misc-core-plan   # fixture mode — no MinIO required
 ```
 
 Live hub contract (Tailscale + MinIO):
 
 ```bash
-cd examples/consumer-app/infra
+cd stacks/misc-core/infra
 export AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=…
 terraform init -backend=false
 terraform plan -var='use_fixture=false' -var='use_remote_state=true'

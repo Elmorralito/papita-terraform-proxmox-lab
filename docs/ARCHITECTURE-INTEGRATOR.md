@@ -115,7 +115,7 @@ spec:
       storage: main # maps to storage_ids.main
       bridge: default # → default_bridge
       tags: [project-save-ma-money, role-api]
-  # future: dns_record, nfs_mount, … (lxc_guest: see examples/misc-core)
+  # future: dns_record, nfs_mount, … (oci_lxc_guest: see stacks/misc-core)
 ```
 
 Validation rules (hub workflow / later OPA):
@@ -173,9 +173,9 @@ docs/
 modules/
   cluster-facts/                # exists
   qemu-guest/                   # phase 1
-examples/
-  consumer-app/                 # evolve to match .papita + infra/
-  client-save-ma-money/         # pilot stub (phase 1)
+  misc-core/                    # OCI postgres composed module
+stacks/
+  misc-core/                    # in-hub stack root (.papita + infra)
 ```
 
 ---
