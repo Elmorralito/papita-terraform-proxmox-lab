@@ -4,12 +4,16 @@
 
 Workflow: `.github/workflows/terraform.yml`
 
-| Job                     | Runner                      | Purpose                                              |
-| ----------------------- | --------------------------- | ---------------------------------------------------- |
-| `fmt-validate`          | `ubuntu-latest`             | `terraform fmt -check`, hub `validate`               |
-| `plan-examples-fixture` | `ubuntu-latest`             | Schema + fixture plans (consumer / smm / misc-core)  |
-| `plan-hub-minio`        | `[self-hosted, papita-lab]` | Hub facts plan vs MinIO remote state                 |
-| `plan-misc-core-live`   | `[self-hosted, papita-lab]` | misc-core live plan vs MinIO + Proxmox (manage=true) |
+| Job                     | Runner                      | Purpose                                                            |
+| ----------------------- | --------------------------- | ------------------------------------------------------------------ |
+| `detect-tf-changes`     | `ubuntu-latest`             | Diff PR/push for added/modified/deleted `*.tf`                     |
+| `fmt-validate`          | `ubuntu-latest`             | `terraform fmt -check`, hub `validate` (if `.tf` changed)          |
+| `plan-examples-fixture` | `ubuntu-latest`             | Schema + fixture plans (consumer / smm / misc-core)                |
+| `plan-hub-minio`        | `[self-hosted, papita-lab]` | Hub facts plan vs MinIO remote state                               |
+| `plan-misc-core-live`   | `[self-hosted, papita-lab]` | misc-core live plan vs MinIO + Proxmox (manage=true)               |
+| `terraform-gate`        | `ubuntu-latest`             | Passes when no `.tf` diff (jobs skipped) or all ran jobs succeeded |
+
+Workflow-only PRs (e.g. Dependabot Actions bumps) still **trigger** the workflow when `.github/workflows/terraform.yml` or `reusable-iac.yml` changes, but validate/plan jobs are **skipped** unless the diff includes `*.tf`.
 
 **Never applies** on `pull_request`. Plan exit code `2` (diff) is allowed; only errors fail the gate.
 
