@@ -207,7 +207,7 @@ jobs:
     secrets: inherit
 
   # Aggregator only — must run even when upstreams fail so branch protection gets a verdict.
-  # Deploy is NOT here: comment `atlantis apply` on the PR (atlantis-apply.yml).
+  # Deploy/merge is NOT here: PR comments `atlantis apply` | `merge no apply` (atlantis-apply.yml).
   terraform-gate:
     name: terraform-gate
     needs:
@@ -223,6 +223,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Aggregate Terraform CI gate
+        id: aggregate
         shell: bash
         run: |
           set -euo pipefail
@@ -270,3 +271,71 @@ jobs:
             exit 1
           fi
           echo "Terraform gate passed (stacks=${{ needs.detect-stacks.outputs.stack_ids }} policy=${{ needs.policy.result }} atlantis=${{ needs.atlantis-plan.result }})."
+
+      - name: Comment next merge step on PR
+        if: always() && !cancelled() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          TF: ${{ needs.detect-stacks.outputs.tf }}
+          AGG_OUTCOME: ${{ steps.aggregate.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          STACKS: ${{ needs.detect-stacks.outputs.stack_ids }}
+        run: |
+          set -euo pipefail
+          MARKER="<!-- papita-merge-next -->"
+          BODY_FILE=$(mktemp)
+          {
+            echo "$MARKER"
+            if [[ "$AGG_OUTCOME" != "success" ]]; then
+              echo "## ⛔ Next: fix CI before merge"
+              echo
+              echo "\`terraform-gate\` did not pass — do **not** comment \`atlantis apply\` or \`merge no apply\` yet."
+              echo
+              echo "- **Run:** [Actions](${RUN_URL})"
+            elif [[ "$TF" == "true" ]]; then
+              echo "## ✅ Next: \`atlantis apply\`"
+              echo
+              echo "Plans finished and \`terraform-gate\` is green (stacks: \`${STACKS:-n/a}\`)."
+              echo
+              echo "Comment on this PR (exact, start of line):"
+              echo
+              echo '```text'
+              echo 'atlantis apply'
+              echo '```'
+              echo
+              echo "→ deploy live stacks (if any) → **merge** → delete branch."
+              echo
+              echo "Do **not** use the GitHub Merge button. Do **not** use \`merge no apply\` while this PR has Terraform/IaC."
+            else
+              echo "## ✅ Next: \`merge no apply\`"
+              echo
+              echo "No Terraform stack changes in this PR; \`terraform-gate\` is green."
+              echo
+              echo "Comment on this PR (exact, start of line):"
+              echo
+              echo '```text'
+              echo 'merge no apply'
+              echo '```'
+              echo
+              echo "→ merge → delete branch (no deploy)."
+              echo
+              echo "Do **not** use the GitHub Merge button. If you later add Terraform, use \`atlantis apply\` instead."
+            fi
+            echo
+            echo "_Details: [docs/ATLANTIS.md](${{ github.server_url }}/${{ github.repository }}/blob/main/docs/ATLANTIS.md)_"
+            echo
+            echo "Run: ${RUN_URL}"
+          } >"$BODY_FILE"
+          BODY=$(cat "$BODY_FILE")
+          rm -f "$BODY_FILE"
+          EXISTING=$(gh api "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
+            --paginate \
+            --jq ".[] | select(.body | contains(\"${MARKER}\")) | .id" | head -n1 || true)
+          if [[ -n "${EXISTING}" ]]; then
+            gh api --method PATCH "repos/${{ github.repository }}/issues/comments/${EXISTING}" \
+              -f body="$BODY" >/dev/null
+          else
+            gh api --method POST "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
+              -f body="$BODY" >/dev/null
+          fi

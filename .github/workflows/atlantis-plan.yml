@@ -1,6 +1,7 @@
 # GHA-native Atlantis autoplan (equivalent of automatic `atlantis plan` on PR open/sync).
 # Reads atlantis.yaml; does not require a long-running Atlantis server.
-# Apply remains blocked here — production apply is push-to-main / dispatch-apply.
+# Apply remains blocked here — production merge/deploy via PR comment:
+#   atlantis apply | merge no apply  (docs/ATLANTIS.md)
 name: atlantis-plan
 
 on:
@@ -170,7 +171,28 @@ jobs:
             echo
             echo "</details>"
             echo
-            echo "_Apply is not run by this job. Production apply: push to main / \`dispatch-apply\`._"
+            if [[ "$PLAN_OUTCOME" == "success" ]]; then
+              echo "### Next"
+              echo
+              if [[ "$MODE" == "live" ]]; then
+                echo "When CI is green (\`terraform-gate\`), comment on this PR:"
+                echo
+                echo '```text'
+                echo 'atlantis apply'
+                echo '```'
+                echo
+                echo "→ deploy live stacks → merge → delete branch. Do **not** use the GitHub Merge button."
+              else
+                echo "This project is plan-only (\`${MODE}\`). When the whole PR is green:"
+                echo
+                echo "- Terraform/stack changes elsewhere → \`atlantis apply\`"
+                echo "- Docs/CI/policy only (no TF/IaC) → \`merge no apply\`"
+                echo
+                echo "Do **not** use the GitHub Merge button. See [docs/ATLANTIS.md](${{ github.server_url }}/${{ github.repository }}/blob/main/docs/ATLANTIS.md)."
+              fi
+            else
+              echo "_Fix the plan failure before commenting \`atlantis apply\` / \`merge no apply\`._"
+            fi
           } > "$GITHUB_WORKSPACE/${PROJECT_NAME}.atlantis-pr-comment.md"
           BODY=$(cat "$GITHUB_WORKSPACE/${PROJECT_NAME}.atlantis-pr-comment.md")
           EXISTING=$(gh api "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
