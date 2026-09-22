@@ -115,7 +115,7 @@ spec:
       storage: main # maps to storage_ids.main
       bridge: default # → default_bridge
       tags: [project=save-ma-money, role=api]
-  # future: lxc_guest, dns_record, nfs_mount, …
+  # future: dns_record, nfs_mount, … (lxc_guest: see examples/misc-core)
 ```
 
 Validation rules (hub workflow / later OPA):

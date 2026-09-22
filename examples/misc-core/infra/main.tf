@@ -1,0 +1,70 @@
+data "terraform_remote_state" "papita_lab" {
+  count = var.use_fixture ? 0 : (var.use_remote_state ? 1 : 0)
+
+  backend = "s3"
+  config = {
+    bucket                      = var.hub_state_bucket
+    key                         = var.hub_state_key
+    region                      = "us-east-1"
+    endpoints                   = { s3 = var.minio_endpoint }
+    skip_credentials_validation = true
+    skip_requesting_account_id  = true
+    skip_metadata_api_check     = true
+    skip_region_validation      = true
+    use_path_style              = true
+  }
+}
+
+locals {
+  fixture = jsondecode(file("${path.module}/spoke_contract.fixture.json"))
+  lab = jsondecode(
+    var.use_fixture || !var.use_remote_state
+    ? jsonencode(local.fixture)
+    : jsonencode(data.terraform_remote_state.papita_lab[0].outputs.spoke_contract)
+  )
+}
+
+module "postgres" {
+  source = "../../../modules/misc-core"
+
+  vmid         = 230
+  name         = "misc-core-postgres"
+  node         = local.lab.entry_node
+  bridge       = local.lab.default_bridge
+  storage      = local.lab.ha_disk_storage
+  ha_group     = local.lab.ha_group
+  lan_gateway  = local.lab.network.lan_gateway
+  lan_cidr     = local.lab.network.lan_cidr
+  ipv4_address = var.ipv4_address
+  dns_servers  = [local.lab.network.lan_gateway]
+  manage       = var.manage
+  ostemplate   = var.ostemplate
+}
+
+output "cluster_name" {
+  value = local.lab.cluster_name
+}
+
+output "contract_version" {
+  value = try(local.lab.contract_version, "1")
+}
+
+output "live_reconciled" {
+  value = local.lab.live_reconciled
+}
+
+output "planned_guest" {
+  value = module.postgres.planned_guest
+}
+
+output "postgres" {
+  value = module.postgres.postgres
+}
+
+output "ha_group" {
+  value = local.lab.ha_group
+}
+
+output "ha_disk_storage" {
+  value = local.lab.ha_disk_storage
+}

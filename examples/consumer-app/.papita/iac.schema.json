@@ -51,7 +51,7 @@
             "properties": {
               "type": {
                 "type": "string",
-                "enum": ["qemu_guest"]
+                "enum": ["qemu_guest", "lxc_guest"]
               },
               "name": {
                 "type": "string",
