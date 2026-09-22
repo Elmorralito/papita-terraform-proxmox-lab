@@ -62,11 +62,19 @@ variable "ostemplate" {
 
 variable "tags" {
   type = list(string)
+  # Proxmox rejects '=' and other specials; keep alphanumeric / . _ -
   default = [
-    "project=misc-core",
-    "role=postgres",
-    "env=lab",
+    "project-misc-core",
+    "role-postgres",
+    "env-lab",
   ]
+
+  validation {
+    condition = alltrue([
+      for t in var.tags : can(regex("^[A-Za-z0-9][A-Za-z0-9._-]*$", t))
+    ])
+    error_message = "Each tag must match ^[A-Za-z0-9][A-Za-z0-9._-]*$ (Proxmox rejects characters like '=')."
+  }
 }
 
 variable "postgres_port" {

@@ -96,7 +96,11 @@
               },
               "tags": {
                 "type": "array",
-                "items": { "type": "string" },
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+                  "description": "Proxmox tag; no '=' or other specials (API 400 otherwise)."
+                },
                 "default": []
               }
             }
