@@ -365,6 +365,21 @@ jobs:
             echo '```'
             echo
             echo "</details>"
+            echo
+            if [[ "${VALIDATE_OUTCOME}" == "success" && "${PLAN_OUTCOME}" == "success" ]]; then
+              echo "### Next"
+              echo
+              echo "When CI is green (\`terraform-gate\`), comment on this PR:"
+              echo
+              echo '```text'
+              echo 'atlantis apply'
+              echo '```'
+              echo
+              echo "→ deploy (if live) → merge → delete branch. Docs/CI-only PRs use \`merge no apply\` instead."
+              echo "Do **not** use the GitHub Merge button."
+            else
+              echo "_Fix validate/plan before commenting \`atlantis apply\` / \`merge no apply\`._"
+            fi
           } > "$GITHUB_WORKSPACE/${CLIENT_ID}.pr-comment.md"
 
           BODY=$(cat "$GITHUB_WORKSPACE/${CLIENT_ID}.pr-comment.md")
