@@ -106,9 +106,9 @@ variable "ha_enabled" {
   default     = false
 }
 
-variable "ha_group" {
-  type        = string
-  description = "Existing HA group (ops-managed), e.g. papita-ha."
+variable "ha_nodes" {
+  type        = list(string)
+  description = "PVE nodes for HA node-affinity when ha_enabled (PVE 9+; replaces legacy ha_group)."
   default     = null
 }
 
@@ -126,6 +126,10 @@ variable "nic_name" {
 locals {
   static_ip = var.ipv4_address != "dhcp"
 
+  ha_node_priorities = var.ha_nodes == null ? {} : {
+    for idx, n in var.ha_nodes : n => length(var.ha_nodes) - idx
+  }
+
   planned_guest = {
     vmid          = var.vmid
     name          = var.name
@@ -141,7 +145,8 @@ locals {
     ipv4_address  = var.ipv4_address
     ipv4_gateway  = var.ipv4_gateway
     ha_enabled    = var.ha_enabled
-    ha_group      = var.ha_group
+    ha_nodes      = var.ha_nodes
+    ha_rule       = var.ha_enabled ? "lxc-ct-${var.vmid}" : null
     firewall      = var.firewall
     unprivileged  = var.unprivileged
     phase         = var.manage ? "live" : "stub"
@@ -157,10 +162,10 @@ check "ostemplate_required_when_manage" {
   }
 }
 
-check "ha_group_required_when_ha" {
+check "ha_nodes_required_when_ha" {
   assert {
-    condition     = !var.ha_enabled || var.ha_group != null
-    error_message = "ha_enabled=true requires ha_group (e.g. papita-ha)."
+    condition     = !var.ha_enabled || (var.ha_nodes != null && length(var.ha_nodes) > 0)
+    error_message = "ha_enabled=true requires ha_nodes (PVE 9+ node-affinity list)."
   }
 }
 
@@ -222,15 +227,28 @@ resource "proxmox_virtual_environment_container" "guest" {
   }
 }
 
-resource "proxmox_virtual_environment_haresource" "guest" {
+resource "proxmox_haresource" "guest" {
   count = var.manage && var.ha_enabled ? 1 : 0
 
+  # PVE 9+: do not set group — HA groups were migrated to rules.
   resource_id = "ct:${var.vmid}"
-  group       = var.ha_group
   state       = "started"
   comment     = "Managed by papita-terraform-proxmox-lab"
 
   depends_on = [proxmox_virtual_environment_container.guest]
+}
+
+resource "proxmox_harule" "guest" {
+  count = var.manage && var.ha_enabled ? 1 : 0
+
+  rule      = "lxc-ct-${var.vmid}"
+  type      = "node-affinity"
+  comment   = "Managed by papita-terraform-proxmox-lab"
+  resources = [proxmox_haresource.guest[0].resource_id]
+  nodes     = local.ha_node_priorities
+  strict    = false
+
+  depends_on = [proxmox_haresource.guest]
 }
 
 output "planned_guest" {
@@ -253,5 +271,5 @@ output "vm_id" {
 
 output "ha_resource_id" {
   description = "HA resource id when enrolled."
-  value       = try(proxmox_virtual_environment_haresource.guest[0].resource_id, null)
+  value       = try(proxmox_haresource.guest[0].resource_id, null)
 }

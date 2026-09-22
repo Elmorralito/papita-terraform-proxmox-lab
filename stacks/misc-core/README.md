@@ -15,7 +15,7 @@
 | Rootfs / data vol | 16 GiB / 128 GiB on `ha_disk_storage` (`truenas-nfs-main`); mount `/var/lib/postgresql` |
 | OCI datastore | `storage_ids.media` (`truenas-nfs-media`) |
 | Image | `docker.io/library/postgres:18` (pinned) |
-| HA group | `papita-ha` |
+| HA | node-affinity rule (`ha_nodes`, PVE 9+) |
 | LAN IP (default) | `172.16.20.10/16` via `vmbr0` |
 | Credentials | random → TF state (sensitive) + CT env (pmxcfs) |
 | Egress | NIC FW flag on; **WAN deny except updates** → pfSense / edge FW |
