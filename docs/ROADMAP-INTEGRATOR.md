@@ -62,10 +62,10 @@ Follow-on plan for [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md). T
 
 ## Phase 4 — Stretch (only if needed)
 
-- Atlantis or similar for PR-driven apply UX
+- ~~Atlantis / sandbox prove-then-destroy~~ — sandbox skipped; **Atlantis GHA autoplan** adopted ([ATLANTIS.md](./ATLANTIS.md)); FOSS policy + dry-run remain
 - LXC module, DNS, NFS mount helpers
 - Promotion lab → staging keys
-- Policy-as-code (OPA/Conftest) on `.papita/iac.yaml`
+- Expand OPA/Conftest beyond WorkloadRequest (plan JSON) when needed
 
 ---
 

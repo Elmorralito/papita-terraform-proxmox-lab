@@ -7,13 +7,13 @@ One orchestrator workflow drives **generic** actions over **changed stacks**
 
 | Layer          | File                                   | Role                                                          |
 | -------------- | -------------------------------------- | ------------------------------------------------------------- |
-| Catalog        | `connectors/stacks.registry.yaml`      | Which roots exist, path triggers, fixture/live flags          |
+| Catalog        | `connectors/stacks.registry.yaml`      | Which roots exist, path triggers, fixture/live/apply flags    |
 | Resolver       | `.github/scripts/resolve_stacks.py`    | Diff → JSON matrices                                          |
 | Orchestrator   | `.github/workflows/terraform.yml`      | Wire detect → validate → plan → policy → atlantis-plan → gate |
 | Validate       | `.github/workflows/tf-validate.yml`    | `fmt` + schema + `terraform validate` (matrix)                |
 | Plan           | `.github/workflows/tf-plan.yml`        | Fixture (ubuntu) + hub MinIO (papita-lab)                     |
 | Live plan      | `.github/workflows/reusable-iac.yml`   | MinIO + Proxmox spoke plan (matrix)                           |
-| Policy         | `.github/workflows/tf-policy.yml`      | OPA/Conftest + Checkov + Trivy                                |
+| Policy         | `.github/workflows/tf-policy.yml`      | OPA/Conftest + Checkov + Trivy (FOSS)                         |
 | Atlantis plan  | `.github/workflows/atlantis-plan.yml`  | GHA-native autoplan from `atlantis.yaml`                      |
 | Atlantis apply | `.github/workflows/atlantis-apply.yml` | Comment `atlantis apply` → deploy → merge → delete branch     |
 | Merge no apply | same workflow                          | Comment `merge no apply` → merge only if no Terraform/IaC     |
@@ -26,6 +26,8 @@ Cross-repo clients still use `connectors/clients.registry.yaml` + `dispatch-appl
 - Docs / CI / policy only: comment **`merge no apply`** (refuses if TF/IaC touched)
 
 Plan exit code `2` (diff) is allowed; only errors fail the gate.
+PR merge confidence = **live plan + apply dry-run + FOSS policy** ([policy/README.md](../policy/README.md)).
+Ephemeral sandbox apply was **removed** (archive: [SANDBOX-PR-APPLY.md](./SANDBOX-PR-APPLY.md)).
 
 ## Job dependencies
 
@@ -51,6 +53,8 @@ merge no apply     → authorize → refuse if TF/IaC → merge PR → delete br
 | `atlantis-plan`  | `validate` succeeded (not Dependabot)          | `validate` failed / Dependabot                |
 | `terraform-gate` | always (reports verdict)                       | —                                             |
 | `atlantis-apply` | PR comment `atlantis apply` / `merge no apply` | unauthorized / TF on no-apply / not mergeable |
+
+Empty plan matrices → job `skipped` (OK). That is distinct from skip-after-upstream-failure.
 
 ## PR → main (merge gate)
 
@@ -100,10 +104,11 @@ Manual / cross-repo break-glass: `gh workflow run dispatch-apply.yml -f client_i
 
 ## Adding a stack
 
-1. Add an entry under `connectors/stacks.registry.yaml` (`paths`, `fixture` / `live`).
-2. If live: also register under `connectors/clients.registry.yaml` (`client_id`, guest fields).
+1. Add an entry under `connectors/stacks.registry.yaml` (`paths`, `fixture` / `live` / `apply_on_main`).
+2. If live/apply: also register under `connectors/clients.registry.yaml` (`client_id`, guest fields).
 3. Register the project in root `atlantis.yaml` (autoplan + applyable live workflow).
 4. Put spoke intent in `.papita/iac.yaml` so Conftest policies under `policy/iac/` apply.
+5. No new workflow job is required — the matrix picks it up when paths change.
 
 ## Local parity
 

@@ -1,0 +1,61 @@
+# SUPERSEDED: ephemeral PR sandbox cleanup.
+# sandbox_apply_on_pr is disabled; this workflow is manual break-glass only.
+# See docs/SANDBOX-PR-APPLY.md and policy/README.md.
+name: tf-sandbox-cleanup
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number whose sandbox state/guests should be destroyed
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# Concurrency lives on tf-sandbox-apply.yml (papita-lab-tf). Do not set the same
+# group here — a parent+child sharing one group deadlocks.
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sandbox_matrix: ${{ steps.resolve.outputs.sandbox_matrix }}
+      sandbox_count: ${{ steps.resolve.outputs.sandbox_count }}
+      default_branch: ${{ steps.meta.outputs.default_branch }}
+    steps:
+      - name: Default branch
+        id: meta
+        run: echo "default_branch=${{ github.event.repository.default_branch }}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Install PyYAML
+        run: python3 -m pip install --user pyyaml
+
+      - name: Resolve sandbox stacks (all; flag must be true to act)
+        id: resolve
+        env:
+          GITHUB_EVENT_NAME: workflow_dispatch
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          python3 .github/scripts/resolve_stacks.py --all
+
+  destroy:
+    needs: [resolve]
+    if: needs.resolve.outputs.sandbox_count != '0'
+    uses: ./.github/workflows/tf-sandbox-apply.yml
+    with:
+      stacks_json: ${{ needs.resolve.outputs.sandbox_matrix }}
+      pr_number: ${{ inputs.pr_number }}
+      destroy_only: true
+      checkout_ref: ${{ needs.resolve.outputs.default_branch }}
+      terraform_version: "1.9.8"
+    secrets: inherit

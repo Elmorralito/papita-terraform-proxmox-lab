@@ -1,0 +1,4 @@
+# Allow custom self-hosted runner labels used by this repo (docs/RUNNER.md).
+self-hosted-runner:
+  labels:
+    - papita-lab
