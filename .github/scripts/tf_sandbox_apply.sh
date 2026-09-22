@@ -65,10 +65,20 @@ pick_sandbox_vmid() {
 
   if [[ -n "$endpoint" && -n "$token" ]]; then
     endpoint="${endpoint%/}"
+    local url="${endpoint}/api2/json/cluster/resources?type=vm"
     set +e
-    resources=$(curl -fsS -k \
-      -H "Authorization: PVEAPIToken=${token}" \
-      "${endpoint}/api2/json/cluster/resources?type=vm" 2>/dev/null)
+    # Lab PVE uses a self-signed cert until the SAN matches Tailscale (docs/RUNNER.md).
+    # Mirror Terraform's PROXMOX_VE_INSECURE; verify TLS when insecure is not set.
+    if [[ "${PROXMOX_VE_INSECURE:-false}" == "true" ]]; then
+      # nosemgrep: trailofbits.generic.curl-insecure.curl-insecure
+      resources=$(curl -fsS -k \
+        -H "Authorization: PVEAPIToken=${token}" \
+        "$url" 2>/dev/null)
+    else
+      resources=$(curl -fsS \
+        -H "Authorization: PVEAPIToken=${token}" \
+        "$url" 2>/dev/null)
+    fi
     local curl_rc=$?
     set -e
     if [[ "$curl_rc" -ne 0 || -z "$resources" ]]; then
