@@ -56,6 +56,7 @@ echo "prod_state_key=${PROD_STATE_KEY} (untouched)"
 
 # Pick a free VMID in 850–899. Prefer PR-derived slot; scan forward on conflict.
 # Allows reuse when name matches this PR (re-run). Fails if band exhausted.
+# Stdout must be ONLY the VMID integer (warnings/errors go to stderr).
 pick_sandbox_vmid() {
   local prefer=$((850 + (PR_NUMBER % 50)))
   local want_suffix="-pr-${PR_NUMBER}"
@@ -82,12 +83,12 @@ pick_sandbox_vmid() {
     local curl_rc=$?
     set -e
     if [[ "$curl_rc" -ne 0 || -z "$resources" ]]; then
-      echo "::warning::Proxmox VMID preflight unavailable; using derived VMID ${prefer}"
+      echo "::warning::Proxmox VMID preflight unavailable; using derived VMID ${prefer}" >&2
       echo "$prefer"
       return 0
     fi
   else
-    echo "::warning::PROXMOX_VE_* unset; using derived VMID ${prefer}"
+    echo "::warning::PROXMOX_VE_* unset; using derived VMID ${prefer}" >&2
     echo "$prefer"
     return 0
   fi
@@ -158,6 +159,11 @@ if [[ "$MODE" == "apply" ]]; then
     echo "::error::No free sandbox VMID in band 850–899 (cleanup abandoned PR sandboxes)"
     exit 1
   }
+  # Guard against polluted stdout (warnings must never land in TF_VAR_sandbox_vmid).
+  if [[ ! "$VMID" =~ ^[0-9]+$ ]] || [[ "$VMID" -lt 850 || "$VMID" -gt 899 ]]; then
+    echo "::error::pick_sandbox_vmid returned invalid VMID: ${VMID@Q}"
+    exit 1
+  fi
   export TF_VAR_sandbox_vmid="${VMID}"
   echo "sandbox_vmid=${VMID}"
 
