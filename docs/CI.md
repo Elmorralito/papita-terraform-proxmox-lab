@@ -5,18 +5,18 @@
 One orchestrator workflow drives **generic** actions over **changed stacks**
 (not one-off jobs per spoke):
 
-| Layer          | File                                   | Role                                                          |
-| -------------- | -------------------------------------- | ------------------------------------------------------------- |
-| Catalog        | `connectors/stacks.registry.yaml`      | Which roots exist, path triggers, fixture/live/apply flags    |
-| Resolver       | `.github/scripts/resolve_stacks.py`    | Diff → JSON matrices                                          |
-| Orchestrator   | `.github/workflows/terraform.yml`      | Wire detect → validate → plan → policy → atlantis-plan → gate |
-| Validate       | `.github/workflows/tf-validate.yml`    | `fmt` + schema + `terraform validate` (matrix)                |
-| Plan           | `.github/workflows/tf-plan.yml`        | Fixture (ubuntu) + hub MinIO (papita-lab)                     |
-| Live plan      | `.github/workflows/reusable-iac.yml`   | MinIO + Proxmox spoke plan (matrix)                           |
-| Policy         | `.github/workflows/tf-policy.yml`      | OPA/Conftest + Checkov + Trivy (FOSS)                         |
-| Atlantis plan  | `.github/workflows/atlantis-plan.yml`  | GHA-native autoplan from `atlantis.yaml`                      |
-| Atlantis apply | `.github/workflows/atlantis-apply.yml` | Comment `atlantis apply` → deploy → merge → delete branch     |
-| Merge no apply | same workflow                          | Comment `merge no apply` → merge only if no Terraform/IaC     |
+| Layer          | File                                   | Role                                                             |
+| -------------- | -------------------------------------- | ---------------------------------------------------------------- |
+| Catalog        | `connectors/stacks.registry.yaml`      | Which roots exist, path triggers, fixture/live/apply flags       |
+| Resolver       | `.github/scripts/resolve_stacks.py`    | Diff → JSON matrices                                             |
+| Orchestrator   | `.github/workflows/terraform.yml`      | Wire detect → validate → plan → policy → atlantis-plan → gate    |
+| Validate       | `.github/workflows/tf-validate.yml`    | `fmt` + schema + `terraform validate` (matrix)                   |
+| Plan           | `.github/workflows/tf-plan.yml`        | Fixture (ubuntu) + hub MinIO (papita-lab)                        |
+| Live plan      | `.github/workflows/reusable-iac.yml`   | MinIO + Proxmox spoke plan (matrix)                              |
+| Policy         | `.github/workflows/tf-policy.yml`      | OPA/Conftest + Checkov + Trivy (FOSS)                            |
+| Atlantis plan  | `.github/workflows/atlantis-plan.yml`  | GHA-native autoplan from `atlantis.yaml`                         |
+| Atlantis apply | `.github/workflows/atlantis-apply.yml` | Comment `atlantis apply` → merge → apply on main → delete branch |
+| Merge no apply | same workflow                          | Comment `merge no apply` → merge only if no Terraform/IaC        |
 
 Cross-repo clients still use `connectors/clients.registry.yaml` + `dispatch-apply.yml`.
 
@@ -42,7 +42,7 @@ detect-stacks
 terraform-gate  ← always() aggregator (branch-protection check)
 
 # Separate workflow (issue_comment on main):
-atlantis apply     → authorize → apply live projects → merge PR → delete branch
+atlantis apply     → authorize → merge PR → apply live on main → delete branch
 merge no apply     → authorize → refuse if TF/IaC → merge PR → delete branch
 ```
 
