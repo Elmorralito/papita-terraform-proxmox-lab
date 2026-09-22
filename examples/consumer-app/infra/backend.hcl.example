@@ -1,0 +1,17 @@
+# When use_remote_state=true (self-hosted runner):
+#   cp this → backend.hcl OR pass -backend-config for *client* state later.
+# Phase 1 fixture mode does not need this file.
+
+bucket = "papita-tfstate"
+key    = "clients/consumer-app/lab/terraform.tfstate"
+region = "us-east-1"
+
+endpoints = {
+  s3 = "http://100.81.26.61:9000"
+}
+
+skip_credentials_validation = true
+skip_requesting_account_id  = true
+skip_metadata_api_check     = true
+skip_region_validation      = true
+use_path_style              = true

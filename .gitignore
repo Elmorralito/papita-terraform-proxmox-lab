@@ -21,9 +21,14 @@ crash.*.log
 # Remote backend config with secrets/endpoints (use backend.hcl.example)
 backend.hcl
 **/backend.hcl
+backend.generated.tf
+**/backend.generated.tf
 # CI-only local backend override (generated in Actions; never commit)
 **/ci_backend_override.tf
 *.tfstate.ci
+
+# Local secret material (MinIO keys, etc.) — never commit
+.secrets/
 
 # Ignore override files as they are usually used to override resources locally and so
 # are not checked in
@@ -64,3 +69,5 @@ __pycache__/
 .pytest_cache/
 .coverage
 # Keep uv.lock committed for reproducible CI / supply-chain checks
+
+.secrets/

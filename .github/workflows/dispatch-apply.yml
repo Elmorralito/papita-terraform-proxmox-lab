@@ -1,0 +1,248 @@
+# Hub-owned live plan/apply for client spokes.
+# Clients must not hold MinIO/Proxmox secrets.
+#
+# Triggers:
+#   - repository_dispatch papita-iac-plan | papita-iac-apply
+#     (from client papita-after-plan.yml — payload can be client_id + sha only)
+#   - workflow_dispatch (operator; repository optional when client_id is registered)
+#
+# Registry: connectors/clients.registry.yaml (clone_vmid | ostemplate, repository, apply_manage)
+
+name: dispatch-apply
+
+on:
+  repository_dispatch:
+    types: [papita-iac-plan, papita-iac-apply]
+  workflow_dispatch:
+    inputs:
+      client_id:
+        description: Registered client_id (see connectors/clients.registry.yaml)
+        type: string
+        required: true
+      repository:
+        description: Override owner/repo (default from registry)
+        type: string
+        required: false
+        default: ""
+      env_name:
+        type: string
+        required: false
+        default: ""
+      ref:
+        description: Branch, tag, or commit SHA
+        type: string
+        required: false
+        default: main
+      working_directory:
+        type: string
+        required: false
+        default: ""
+      command:
+        description: plan (live) | apply
+        type: choice
+        options: [plan, apply]
+        default: plan
+      manage:
+        description: Override TF_VAR_manage (empty → registry apply_manage on apply)
+        type: string
+        required: false
+        default: ""
+      clone_vmid:
+        description: Override QEMU template VMID (empty → registry)
+        type: string
+        required: false
+        default: ""
+      ostemplate:
+        description: Override LXC vztmpl volume id (empty → registry)
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      repository: ${{ steps.out.outputs.repository }}
+      client_id: ${{ steps.out.outputs.client_id }}
+      env_name: ${{ steps.out.outputs.env_name }}
+      ref: ${{ steps.out.outputs.ref }}
+      working_directory: ${{ steps.out.outputs.working_directory }}
+      manifest: ${{ steps.out.outputs.manifest }}
+      command: ${{ steps.out.outputs.command }}
+      manage: ${{ steps.out.outputs.manage }}
+      clone_vmid: ${{ steps.out.outputs.clone_vmid }}
+      ostemplate: ${{ steps.out.outputs.ostemplate }}
+      guest_kind: ${{ steps.out.outputs.guest_kind }}
+    steps:
+      - name: Checkout hub (registry)
+        uses: actions/checkout@v4
+
+      - name: Install PyYAML
+        run: python3 -m pip install --user pyyaml
+
+      - name: Resolve payload + registry
+        id: out
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_TYPE: ${{ github.event.action }}
+          DISP_REPO: ${{ github.event.client_payload.repository }}
+          DISP_CLIENT: ${{ github.event.client_payload.client_id }}
+          DISP_ENV: ${{ github.event.client_payload.env }}
+          DISP_REF: ${{ github.event.client_payload.ref }}
+          DISP_SHA: ${{ github.event.client_payload.sha }}
+          DISP_WD: ${{ github.event.client_payload.working_directory }}
+          DISP_MANAGE: ${{ github.event.client_payload.manage }}
+          DISP_CLONE: ${{ github.event.client_payload.clone_vmid }}
+          DISP_OSTEMPLATE: ${{ github.event.client_payload.ostemplate }}
+          WD_REPO: ${{ inputs.repository }}
+          WD_CLIENT: ${{ inputs.client_id }}
+          WD_ENV: ${{ inputs.env_name }}
+          WD_REF: ${{ inputs.ref }}
+          WD_WD: ${{ inputs.working_directory }}
+          WD_CMD: ${{ inputs.command }}
+          WD_MANAGE: ${{ inputs.manage }}
+          WD_CLONE: ${{ inputs.clone_vmid }}
+          WD_OSTEMPLATE: ${{ inputs.ostemplate }}
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          python3 - <<'PY' | tee -a "$GITHUB_OUTPUT"
+          import os, sys, yaml
+          from pathlib import Path
+
+          reg = yaml.safe_load(Path("connectors/clients.registry.yaml").read_text())["clients"]
+
+          event = os.environ["EVENT_NAME"]
+          if event == "repository_dispatch":
+              client = os.environ.get("DISP_CLIENT") or ""
+              repo = os.environ.get("DISP_REPO") or ""
+              env_name = os.environ.get("DISP_ENV") or ""
+              ref = os.environ.get("DISP_SHA") or os.environ.get("DISP_REF") or "main"
+              wd = os.environ.get("DISP_WD") or ""
+              cmd = "apply" if os.environ.get("EVENT_TYPE") == "papita-iac-apply" else "plan"
+              manage = os.environ.get("DISP_MANAGE") or ""
+              clone = os.environ.get("DISP_CLONE") or ""
+              ostemplate = os.environ.get("DISP_OSTEMPLATE") or ""
+          else:
+              client = os.environ.get("WD_CLIENT") or ""
+              repo = os.environ.get("WD_REPO") or ""
+              env_name = os.environ.get("WD_ENV") or ""
+              ref = os.environ.get("WD_REF") or "main"
+              wd = os.environ.get("WD_WD") or ""
+              cmd = os.environ.get("WD_CMD") or "plan"
+              manage = os.environ.get("WD_MANAGE") or ""
+              clone = os.environ.get("WD_CLONE") or ""
+              ostemplate = os.environ.get("WD_OSTEMPLATE") or ""
+
+          if not client:
+              print("::error::client_id required", file=sys.stderr)
+              sys.exit(1)
+          if client not in reg:
+              print(
+                  f"::error::client_id {client!r} not in connectors/clients.registry.yaml",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+
+          entry = reg[client]
+          repo = repo or entry["repository"]
+          env_name = env_name or entry.get("env") or "lab"
+          wd = wd or entry.get("working_directory") or "infra"
+          manifest = entry.get("manifest") or ".papita/iac.yaml"
+          guest_kind = (entry.get("guest_kind") or "qemu").lower()
+          clone = str(clone or entry.get("clone_vmid") or "")
+          ostemplate = str(ostemplate or entry.get("ostemplate") or "")
+
+          def as_bool(v, default=False):
+              if v is None or v == "":
+                  return default
+              if isinstance(v, bool):
+                  return v
+              return str(v).lower() in ("1", "true", "yes")
+
+          if cmd == "apply":
+              manage_b = as_bool(manage, default=as_bool(entry.get("apply_manage"), True))
+          else:
+              # Live plan shows create/diff when apply_manage is intended.
+              manage_b = as_bool(manage, default=as_bool(entry.get("apply_manage"), False))
+
+          if cmd == "apply" and manage_b:
+              if guest_kind == "lxc":
+                  if not ostemplate:
+                      print(
+                          "::error::apply+manage (lxc) requires ostemplate in connectors/clients.registry.yaml (or input).",
+                          file=sys.stderr,
+                      )
+                      sys.exit(1)
+              elif not clone:
+                  print(
+                      "::error::apply+manage (qemu) requires clone_vmid in connectors/clients.registry.yaml (or input). Create a Proxmox QEMU template first — see docs/INTEGRATION.md.",
+                      file=sys.stderr,
+                  )
+                  sys.exit(1)
+
+          lines = {
+              "repository": repo,
+              "client_id": client,
+              "env_name": env_name,
+              "ref": ref,
+              "working_directory": wd,
+              "manifest": manifest,
+              "command": cmd,
+              "manage": "true" if manage_b else "false",
+              "clone_vmid": clone,
+              "ostemplate": ostemplate,
+              "guest_kind": guest_kind,
+          }
+          for k, v in lines.items():
+              print(f"{k}={v}")
+          print(
+              f"Resolved: {cmd} {client}@{repo}@{ref} kind={guest_kind} manage={lines['manage']} clone={clone or '-'} ostemplate={ostemplate or '-'}",
+              file=sys.stderr,
+          )
+          PY
+
+  iac-plan:
+    needs: resolve
+    if: ${{ needs.resolve.outputs.command == 'plan' }}
+    uses: ./.github/workflows/reusable-iac.yml
+    with:
+      client_id: ${{ needs.resolve.outputs.client_id }}
+      env_name: ${{ needs.resolve.outputs.env_name }}
+      working_directory: ${{ needs.resolve.outputs.working_directory }}
+      manifest: ${{ needs.resolve.outputs.manifest }}
+      command: plan
+      use_fixture: false
+      source_repository: ${{ needs.resolve.outputs.repository }}
+      source_ref: ${{ needs.resolve.outputs.ref }}
+      manage: ${{ needs.resolve.outputs.manage == 'true' }}
+      clone_vmid: ${{ needs.resolve.outputs.clone_vmid }}
+      ostemplate: ${{ needs.resolve.outputs.ostemplate }}
+      guest_kind: ${{ needs.resolve.outputs.guest_kind }}
+    secrets: inherit
+
+  iac-apply:
+    needs: resolve
+    if: ${{ needs.resolve.outputs.command == 'apply' }}
+    # Optional: add `environment: papita-lab-apply` when the GitHub plan supports Environments.
+    uses: ./.github/workflows/reusable-iac.yml
+    with:
+      client_id: ${{ needs.resolve.outputs.client_id }}
+      env_name: ${{ needs.resolve.outputs.env_name }}
+      working_directory: ${{ needs.resolve.outputs.working_directory }}
+      manifest: ${{ needs.resolve.outputs.manifest }}
+      command: apply
+      use_fixture: false
+      source_repository: ${{ needs.resolve.outputs.repository }}
+      source_ref: ${{ needs.resolve.outputs.ref }}
+      manage: ${{ needs.resolve.outputs.manage == 'true' }}
+      clone_vmid: ${{ needs.resolve.outputs.clone_vmid }}
+      ostemplate: ${{ needs.resolve.outputs.ostemplate }}
+      guest_kind: ${{ needs.resolve.outputs.guest_kind }}
+    secrets: inherit

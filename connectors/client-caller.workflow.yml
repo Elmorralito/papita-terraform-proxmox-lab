@@ -1,0 +1,40 @@
+# Copy into a client repo as `.github/workflows/papita-iac.yml`.
+# Fixture validate/plan only — no MinIO/Proxmox secrets in the client.
+#
+# After a successful plan on main/master, copy also:
+#   connectors/client-after-plan.workflow.yml → .github/workflows/papita-after-plan.yml
+# That workflow repository_dispatches the hub (live plan on papita-lab).
+
+name: papita-iac
+
+on:
+  pull_request:
+    paths:
+      - ".papita/**"
+      - "infra/**"
+  push:
+    branches: [main, master]
+    paths:
+      - ".papita/**"
+      - "infra/**"
+  workflow_dispatch:
+    inputs:
+      command:
+        description: validate | plan (fixture only)
+        type: choice
+        options: [validate, plan]
+        default: plan
+
+permissions:
+  contents: read
+
+jobs:
+  iac:
+    uses: Elmorralito/papita-terraform-proxmox-lab/.github/workflows/reusable-iac.yml@main
+    with:
+      client_id: save-ma-money # change per client
+      env_name: lab
+      working_directory: infra
+      command: ${{ github.event.inputs.command || 'plan' }}
+      # Always fixture on the client — live Terraform is hub-only.
+      use_fixture: true

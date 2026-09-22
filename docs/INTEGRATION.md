@@ -44,14 +44,85 @@ Primary: **`spoke_contract`** (`contract_version = "1"`)
 
 Also exported at root: `unmanaged_guests`, `truenas`, `ha`, `qdevice`, `storage_local`, `meta`.
 
-## Consumer pattern
+## Multi-repo integrator (hooks / CI)
 
-```bash
-make apply
-make consumer-plan   # examples/consumer-app reads ../../envs/lab/terraform.tfstate
+For connecting client app repos (e.g. save-ma-money, Piggies) via reusable workflows and optional `repository_dispatch`, see:
+
+- [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md) — hybrid design
+- [ROADMAP-INTEGRATOR.md](./ROADMAP-INTEGRATOR.md) — Phase 0–4 execution plan
+
+### Phase 1 onboarding (client)
+
+1. Add `.papita/iac.yaml` and vendor hub `connectors/iac.schema.json` → `.papita/iac.schema.json` (private hub; raw GitHub URLs 404 without auth).
+2. Add thin `infra/` root (see `examples/consumer-app/infra`).
+3. Copy `connectors/client-caller.workflow.yml` → `.github/workflows/papita-iac.yml` and set `client_id` (fixture plan only).
+4. Copy `connectors/client-after-plan.workflow.yml` → `.github/workflows/papita-after-plan.yml` and set default `client_id` (or repo variable `PAPITA_CLIENT_ID`).
+5. Client secret **`PAPITA_HUB_DISPATCH_TOKEN`**: fine-grained PAT that can create `repository_dispatch` on this hub only (no MinIO/Proxmox keys in the client).
+6. Call hub reusable workflow with **`use_fixture: true` only**. Live MinIO/Proxmox Terraform is **not** allowed from clients.
+
+Hub self-test: `.github/workflows/integrator-smoke.yml`.
+
+### Live plan / apply (hub only)
+
+All live Terraform (remote state, Proxmox guest create) runs in **this** repo on `papita-lab`.
+
+**Cross-repo hook (automated):**
+
+```text
+Client papita-iac (fixture plan, ubuntu)
+        │ success on main/master
+        ▼
+Client papita-after-plan (workflow_run)
+        │ repository_dispatch  (client_id + sha only)
+        │ secret: PAPITA_HUB_DISPATCH_TOKEN
+        ▼
+Hub dispatch-apply.yml
+        │ resolve connectors/clients.registry.yaml
+        │   → repository, clone_vmid, manage
+        ▼
+  papita-iac-plan  → live plan on papita-lab
+  papita-iac-apply → Environment papita-lab-apply → terraform apply (guest create)
 ```
 
-After shared backend ([docs/STATE.md](STATE.md)), point `terraform_remote_state` at the same S3/MinIO key.
+| Trigger                                      | What runs                                                                          |
+| -------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Fixture plan succeeds on client `main`       | Hub **live plan** (default)                                                        |
+| Client var `PAPITA_AUTO_APPLY=true`          | Same hook sends **apply** (hub fills `clone_vmid` from registry; Environment gate) |
+| Client `workflow_dispatch` `hub_event=apply` | Hub apply                                                                          |
+| Hub operator                                 | `gh workflow run dispatch-apply.yml -f client_id=… -f command=apply`               |
+
+**Hub registry** (`connectors/clients.registry.yaml`): maps `client_id` → `repository`, `guest_kind` (`qemu`|`lxc`), `clone_vmid` or `ostemplate`, `apply_manage`, optional `manifest`. Clients never pass Proxmox/MinIO secrets or template IDs.
+
+**Hub secrets:** `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`, `PAPITA_CLIENT_READ_TOKEN`.
+
+**Hub Environment (optional):** on paid plans, add `environment: papita-lab-apply` to the apply job and require reviewers. Free/personal plans can omit it and gate via `PAPITA_AUTO_APPLY` / manual `hub_event=apply` only.
+
+#### Lab template prerequisite
+
+- **QEMU spokes:** apply clones a Proxmox **template** (`clone_vmid`, registry default **9000**).
+- **LXC spokes (misc-core):** apply needs an **ostemplate** volume id on PVE (registry `ostemplate`).
+
+In-hub misc-core also applies on **push to main** via `.github/workflows/terraform.yml` (`apply-misc-core`) after `plan-misc-core-live`.
+
+### PR merge gate (plan only)
+
+See [CI.md](./CI.md). PRs to `main` must pass `fmt-validate`, fixture example plans, hub MinIO plan, and **`plan-misc-core-live`** on the `papita-lab` runner. **No apply on pull_request.**
+
+### Consumer pattern (this repo)
+
+```bash
+make schema-check
+make consumer-plan   # fixture mode — no MinIO required
+```
+
+Live hub contract (Tailscale + MinIO):
+
+```bash
+cd examples/consumer-app/infra
+export AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=…
+terraform init -backend=false
+terraform plan -var='use_fixture=false' -var='use_remote_state=true'
+```
 
 ## Reconcile after Tailscale / mcp.json restore
 

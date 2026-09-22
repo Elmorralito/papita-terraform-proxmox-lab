@@ -1,0 +1,429 @@
+# Reusable IaC connector.
+# Clients: fixture validate/plan only (ubuntu-latest).
+# Live MinIO/Proxmox plan+apply: hub only via dispatch-apply.yml / terraform.yml (papita-lab).
+
+name: reusable-iac
+
+on:
+  workflow_call:
+    inputs:
+      client_id:
+        type: string
+        required: true
+      env_name:
+        type: string
+        required: false
+        default: lab
+      working_directory:
+        type: string
+        required: false
+        default: infra
+      manifest:
+        description: Path to .papita/iac.yaml (hub in-repo spokes use examples/.../.papita/iac.yaml)
+        type: string
+        required: false
+        default: ".papita/iac.yaml"
+      command:
+        description: validate | plan | apply
+        type: string
+        required: false
+        default: plan
+      use_fixture:
+        type: boolean
+        required: false
+        default: true
+      checkout_hub_example:
+        type: boolean
+        required: false
+        default: false
+      # When set (hub dispatch-apply), checkout this client repo instead of the caller.
+      source_repository:
+        type: string
+        required: false
+        default: ""
+      source_ref:
+        description: Branch, tag, or SHA of source_repository
+        type: string
+        required: false
+        default: ""
+      manage:
+        description: TF_VAR_manage — create Proxmox guest when true
+        type: boolean
+        required: false
+        default: false
+      clone_vmid:
+        description: QEMU template VMID when manage=true (guest_kind=qemu)
+        type: string
+        required: false
+        default: ""
+      ostemplate:
+        description: LXC vztmpl volume id when manage=true (guest_kind=lxc)
+        type: string
+        required: false
+        default: ""
+      guest_kind:
+        description: qemu | lxc — selects clone_vmid vs ostemplate requirement
+        type: string
+        required: false
+        default: qemu
+      terraform_version:
+        type: string
+        required: false
+        default: "1.9.8"
+    secrets:
+      MINIO_ACCESS_KEY:
+        required: false
+      MINIO_SECRET_KEY:
+        required: false
+      PROXMOX_VE_API_TOKEN:
+        required: false
+      PROXMOX_VE_ENDPOINT:
+        required: false
+      # Optional: PAT with contents:read on this hub (client vendoring alternative).
+      PAPITA_HUB_TOKEN:
+        required: false
+      # Hub-only: PAT with contents:read on private client repos (dispatch-apply).
+      PAPITA_CLIENT_READ_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  iac:
+    runs-on: ${{ inputs.use_fixture && 'ubuntu-latest' || fromJSON('["self-hosted","papita-lab"]') }}
+    timeout-minutes: 30
+    steps:
+      - name: Enforce hub-only live Terraform
+        shell: bash
+        env:
+          HUB_REPO: Elmorralito/papita-terraform-proxmox-lab
+          CALLER: ${{ github.repository }}
+          COMMAND: ${{ inputs.command }}
+          USE_FIXTURE: ${{ inputs.use_fixture }}
+        run: |
+          set -euo pipefail
+          if [[ "$CALLER" == "$HUB_REPO" ]]; then
+            echo "hub-owned run ok"
+            exit 0
+          fi
+          if [[ "$COMMAND" == "apply" ]]; then
+            echo "::error::Apply runs only in ${HUB_REPO} (.github/workflows/dispatch-apply.yml). Clients may request apply via repository_dispatch; see docs/INTEGRATION.md."
+            exit 1
+          fi
+          if [[ "$USE_FIXTURE" != "true" ]]; then
+            echo "::error::Live MinIO/Proxmox Terraform (use_fixture=false) runs only in ${HUB_REPO}. Client CI must use fixture plan (use_fixture=true)."
+            exit 1
+          fi
+          echo "client fixture run ok"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.source_repository || github.repository }}
+          ref: ${{ inputs.source_ref || github.sha }}
+          token: ${{ secrets.PAPITA_CLIENT_READ_TOKEN || github.token }}
+
+      - name: Resolve paths
+        id: paths
+        shell: bash
+        env:
+          PAPITA_HUB_TOKEN: ${{ secrets.PAPITA_HUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "${{ inputs.checkout_hub_example }}" == "true" ]]; then
+            echo "manifest=examples/consumer-app/.papita/iac.yaml" >> "$GITHUB_OUTPUT"
+            echo "infra=examples/consumer-app/infra" >> "$GITHUB_OUTPUT"
+            echo "schema=connectors/iac.schema.json" >> "$GITHUB_OUTPUT"
+          else
+            echo "manifest=${{ inputs.manifest }}" >> "$GITHUB_OUTPUT"
+            echo "infra=${{ inputs.working_directory }}" >> "$GITHUB_OUTPUT"
+            if [[ -f .papita/iac.schema.json ]]; then
+              echo "schema=.papita/iac.schema.json" >> "$GITHUB_OUTPUT"
+            elif [[ -f connectors/iac.schema.json ]]; then
+              echo "schema=connectors/iac.schema.json" >> "$GITHUB_OUTPUT"
+            else
+              mkdir -p .papita-hub
+              TOKEN="${PAPITA_HUB_TOKEN:-$GITHUB_TOKEN}"
+              code=$(curl -sS -o .papita-hub/iac.schema.json -w '%{http_code}' \
+                -H "Authorization: Bearer ${TOKEN}" \
+                -H "Accept: application/vnd.github.raw" \
+                -H "X-GitHub-Api-Version: 2022-11-28" \
+                "https://api.github.com/repos/Elmorralito/papita-terraform-proxmox-lab/contents/connectors/iac.schema.json?ref=main")
+              if [[ "$code" != "200" ]]; then
+                echo "::error::Failed to fetch hub iac.schema.json (HTTP ${code}). Vendor as .papita/iac.schema.json or set PAPITA_HUB_TOKEN."
+                exit 1
+              fi
+              echo "schema=.papita-hub/iac.schema.json" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+      - name: Install validators
+        run: |
+          set -euo pipefail
+          python3 -m pip install --user check-jsonschema pyyaml
+          # Self-hosted runners may already have the module on PYTHONPATH without ~/.local/bin.
+          python3 -m check_jsonschema --version
+
+      - name: Validate .papita/iac.yaml
+        shell: bash
+        env:
+          MANIFEST: ${{ steps.paths.outputs.manifest }}
+          SCHEMA: ${{ steps.paths.outputs.schema }}
+          CLIENT_ID: ${{ inputs.client_id }}
+          ENV_NAME: ${{ inputs.env_name }}
+        run: |
+          set -euo pipefail
+          test -f "$MANIFEST"
+          test -f "$SCHEMA"
+          python3 -m check_jsonschema --schemafile "$SCHEMA" "$MANIFEST"
+          python3 - <<'PY'
+          import os, yaml
+          doc = yaml.safe_load(open(os.environ["MANIFEST"]))
+          if doc["metadata"]["client_id"] != os.environ["CLIENT_ID"]:
+              raise SystemExit("client_id mismatch")
+          if doc["metadata"]["env"] != os.environ["ENV_NAME"]:
+              raise SystemExit("env mismatch")
+          print("manifest ok")
+          PY
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ inputs.terraform_version }}
+          terraform_wrapper: false
+
+      - name: Terraform fmt
+        working-directory: ${{ steps.paths.outputs.infra }}
+        run: terraform fmt -check -recursive
+
+      - name: Terraform var exports
+        id: tfvars
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "TF_VAR_use_fixture=${{ inputs.use_fixture }}"
+            echo "TF_VAR_use_remote_state=${{ inputs.use_fixture && 'false' || 'true' }}"
+            echo "TF_VAR_manage=${{ inputs.manage }}"
+          } >> "$GITHUB_ENV"
+          if [[ -n "${{ inputs.clone_vmid }}" ]]; then
+            echo "TF_VAR_clone_vmid=${{ inputs.clone_vmid }}" >> "$GITHUB_ENV"
+          fi
+          if [[ -n "${{ inputs.ostemplate }}" ]]; then
+            echo "TF_VAR_ostemplate=${{ inputs.ostemplate }}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Terraform init
+        working-directory: ${{ steps.paths.outputs.infra }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ "${{ inputs.use_fixture }}" == "true" ]]; then
+            rm -f backend.generated.tf backend.hcl
+            terraform init -input=false -backend=false -reconfigure
+          else
+            test -f backend.hcl || cp backend.hcl.example backend.hcl
+            printf '%s\n' 'terraform {' '  backend "s3" {}' '}' > backend.generated.tf
+            terraform init -input=false -reconfigure -backend-config=backend.hcl
+          fi
+
+      - name: Terraform validate
+        id: validate
+        working-directory: ${{ steps.paths.outputs.infra }}
+        continue-on-error: true
+        run: |
+          set +e
+          terraform validate -no-color 2>&1 | tee "$GITHUB_WORKSPACE/${{ inputs.client_id }}.validate.txt"
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          exit "$code"
+
+      - name: Terraform plan
+        id: plan
+        if: ${{ always() && !cancelled() && (inputs.command == 'plan' || inputs.command == 'apply') && steps.validate.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: ${{ steps.paths.outputs.infra }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PROXMOX_VE_INSECURE: "true"
+          TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+          TF_VAR_proxmox_endpoint: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+        run: |
+          set +e
+          # Exit 0 = no changes, 2 = changes — both OK for plan gate. Only fail on error (1).
+          terraform plan -input=false -no-color -detailed-exitcode -out=tfplan 2>&1 \
+            | tee "$GITHUB_WORKSPACE/${{ inputs.client_id }}.plan-raw.txt"
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          if [[ -f tfplan ]]; then
+            terraform show -no-color tfplan > "$GITHUB_WORKSPACE/${{ inputs.client_id }}.plan.txt" || true
+          else
+            cp "$GITHUB_WORKSPACE/${{ inputs.client_id }}.plan-raw.txt" \
+              "$GITHUB_WORKSPACE/${{ inputs.client_id }}.plan.txt" || true
+          fi
+          # Gate: only exit 1 is failure for PR plan.
+          if [[ "$code" -eq 1 ]]; then
+            exit 1
+          fi
+          echo "plan_exit_code=$code (0=no-diff, 2=diff; both pass for plan)"
+          exit 0
+
+      - name: Upload plan artifact
+        if: ${{ always() && !cancelled() && (inputs.command == 'plan' || inputs.command == 'apply') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-${{ inputs.client_id }}-${{ inputs.command }}-plan
+          path: |
+            ${{ inputs.client_id }}.validate.txt
+            ${{ inputs.client_id }}.plan.txt
+            ${{ inputs.client_id }}.plan-raw.txt
+          if-no-files-found: warn
+
+      - name: Comment validate/plan on PR
+        id: pr_comment
+        if: ${{ always() && !cancelled() && github.event_name == 'pull_request' && (inputs.command == 'plan' || inputs.command == 'validate') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLIENT_ID: ${{ inputs.client_id }}
+          VALIDATE_OUTCOME: ${{ steps.validate.outcome }}
+          VALIDATE_CODE: ${{ steps.validate.outputs.exit_code }}
+          PLAN_OUTCOME: ${{ steps.plan.outcome }}
+          PLAN_CODE: ${{ steps.plan.outputs.exit_code }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          MARKER="<!-- papita-tf-plan:${CLIENT_ID} -->"
+          VFILE="$GITHUB_WORKSPACE/${CLIENT_ID}.validate.txt"
+          PFILE="$GITHUB_WORKSPACE/${CLIENT_ID}.plan.txt"
+          [[ -f "$PFILE" ]] || PFILE="$GITHUB_WORKSPACE/${CLIENT_ID}.plan-raw.txt"
+
+          truncate_block() {
+            local f="$1" max=200
+            if [[ ! -f "$f" ]]; then
+              echo "_No output captured._"
+              return
+            fi
+            local lines
+            lines=$(wc -l < "$f" | tr -d ' ')
+            if [[ "$lines" -gt "$max" ]]; then
+              echo "_Truncated to last ${max} of ${lines} lines._"
+              echo
+              tail -n "$max" "$f"
+            else
+              cat "$f"
+            fi
+          }
+
+          STATUS_EMOJI="✅"
+          if [[ "${VALIDATE_OUTCOME}" != "success" ]] || [[ "${PLAN_OUTCOME}" == "failure" ]]; then
+            STATUS_EMOJI="❌"
+          elif [[ "${PLAN_OUTCOME}" == "skipped" ]]; then
+            STATUS_EMOJI="⚠️"
+          fi
+
+          {
+            echo "$MARKER"
+            echo "## ${STATUS_EMOJI} Terraform \`${CLIENT_ID}\` (validate + plan)"
+            echo
+            echo "- **Run:** [Actions](${RUN_URL})"
+            echo "- **validate:** \`${VALIDATE_OUTCOME}\` (exit ${VALIDATE_CODE:-n/a})"
+            echo "- **plan:** \`${PLAN_OUTCOME:-n/a}\` (exit ${PLAN_CODE:-n/a}; 0=no-diff, 2=diff, 1=error)"
+            echo
+            echo "<details><summary>terraform validate</summary>"
+            echo
+            echo '```'
+            truncate_block "$VFILE"
+            echo '```'
+            echo
+            echo "</details>"
+            echo
+            echo "<details><summary>terraform plan</summary>"
+            echo
+            echo '```'
+            truncate_block "$PFILE"
+            echo '```'
+            echo
+            echo "</details>"
+          } > "$GITHUB_WORKSPACE/${CLIENT_ID}.pr-comment.md"
+
+          BODY=$(cat "$GITHUB_WORKSPACE/${CLIENT_ID}.pr-comment.md")
+          # Find existing sticky comment on this PR.
+          EXISTING=$(gh api "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
+            --paginate \
+            --jq ".[] | select(.body | contains(\"${MARKER}\")) | .id" | head -n1 || true)
+          if [[ -n "${EXISTING}" ]]; then
+            gh api --method PATCH "repos/${{ github.repository }}/issues/comments/${EXISTING}" \
+              -f body="$BODY" >/dev/null
+            echo "Updated sticky comment id=${EXISTING}"
+          else
+            gh api --method POST "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
+              -f body="$BODY" >/dev/null
+            echo "Created sticky comment"
+          fi
+
+      - name: Fail job if validate or plan failed
+        if: ${{ always() && !cancelled() && (inputs.command == 'plan' || inputs.command == 'validate' || inputs.command == 'apply') }}
+        run: |
+          set -euo pipefail
+          v="${{ steps.validate.outcome }}"
+          p="${{ steps.plan.outcome }}"
+          if [[ "$v" == "failure" ]]; then
+            echo "::error::terraform validate failed"
+            exit 1
+          fi
+          # plan skipped when validate failed or command is validate-only — OK
+          if [[ "$p" == "failure" ]]; then
+            echo "::error::terraform plan failed"
+            exit 1
+          fi
+          echo "validate/plan gate ok (validate=$v plan=$p)"
+
+      - name: Block apply on GitHub-hosted runners
+        if: ${{ inputs.command == 'apply' && steps.validate.outcome == 'success' && (steps.plan.outcome == 'success' || steps.plan.outcome == 'skipped') }}
+        run: |
+          set -euo pipefail
+          echo "runner_name=${{ runner.name }}"
+          if [[ "${{ runner.name }}" == GitHub\ Actions* ]]; then
+            echo "::error::apply is blocked on GitHub-hosted runners. Use self-hosted papita-lab (docs/RUNNER.md)."
+            exit 1
+          fi
+          test -n "${{ secrets.PROXMOX_VE_API_TOKEN }}"
+          test -n "${{ secrets.MINIO_ACCESS_KEY }}"
+          KIND="${{ inputs.guest_kind }}"
+          if [[ "${{ inputs.manage }}" == "true" ]]; then
+            if [[ "$KIND" == "lxc" ]]; then
+              if [[ -z "${{ inputs.ostemplate }}" ]]; then
+                echo "::error::manage=true (lxc) requires ostemplate (PVE vztmpl volume id)."
+                exit 1
+              fi
+            elif [[ -z "${{ inputs.clone_vmid }}" ]]; then
+              echo "::error::manage=true (qemu) requires clone_vmid (template VMID)."
+              exit 1
+            fi
+          fi
+
+      - name: Terraform apply
+        if: ${{ inputs.command == 'apply' && steps.validate.outcome == 'success' && (steps.plan.outcome == 'success' || steps.plan.outcome == 'skipped') }}
+        working-directory: ${{ steps.paths.outputs.infra }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PROXMOX_VE_INSECURE: "true"
+          TF_VAR_use_fixture: "false"
+          TF_VAR_use_remote_state: "true"
+          TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+          TF_VAR_proxmox_endpoint: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+        run: terraform apply -input=false -auto-approve tfplan
