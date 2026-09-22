@@ -290,7 +290,7 @@ jobs:
 
       - name: Upload plan artifact
         if: ${{ always() && !cancelled() && (inputs.command == 'plan' || inputs.command == 'apply') }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: terraform-${{ inputs.client_id }}-${{ inputs.command }}-plan
           path: |
