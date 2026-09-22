@@ -56,6 +56,28 @@ merge no apply     → authorize → refuse if TF/IaC → merge PR → delete br
 | `terraform-gate` | always (reports verdict)                       | —                                             |
 | `atlantis-apply` | PR comment `atlantis apply` / `merge no apply` | unauthorized / TF on no-apply / not mergeable |
 
+## Job dependencies
+
+```text
+detect-stacks
+    └─ validate          (only if tf=true)
+           ├─ plan-fixture   (if fixture_count≠0; skipped if validate failed)
+           ├─ plan-hub       (if hub_count≠0; skipped if validate failed)
+           └─ plan-live      (if live_count≠0; skipped if validate failed)
+                  ├─ sandbox-apply   (PR only; needs validate + plans OK; plan-live must succeed)
+                  └─ apply           (main only; needs validate + plans OK)
+terraform-gate  ← always() aggregator over the above (branch-protection check)
+```
+
+| Downstream       | Runs when upstream…                                              | Blocked when…                          |
+| ---------------- | ---------------------------------------------------------------- | -------------------------------------- |
+| `plan-*`         | `validate` succeeded (GHA `needs`; no `always()`)                | `validate` failed/cancelled/skip       |
+| `sandbox-apply`  | validate success; fixture/hub success\|skipped; **live success** | any plan **failure**; live not success |
+| `apply`          | validate success; each plan success\|skipped                     | any plan **failure**/cancelled         |
+| `terraform-gate` | always (reports verdict)                                         | — (fails the check if ups failed)      |
+
+Empty plan matrices → job `skipped` (OK). That is distinct from skip-after-upstream-failure.
+
 ## PR → main (merge gate)
 
 | Job              | Runner                      | Purpose                                               |
