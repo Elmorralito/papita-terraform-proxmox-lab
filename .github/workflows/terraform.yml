@@ -1,9 +1,12 @@
-# Orchestrator: detect changed stacks → generic validate / plan / apply.
-# Never apply on pull_request. Apply only on push to main/master for apply_on_main stacks.
+# Orchestrator: detect changed stacks → generic validate / plan / policy / atlantis-plan.
+# Production deploy: PR comment `atlantis apply` (atlantis-apply.yml) — not push-to-main.
+#   Flow: apply live stacks → merge PR → delete branch (docs/ATLANTIS.md).
 #
-# Stack catalog: connectors/stacks.registry.yaml
-# Live spoke engine: reusable-iac.yml
-# Generic actions: tf-validate.yml, tf-plan.yml, tf-apply.yml
+# Dependency contract (docs/CI.md):
+#   detect-stacks → validate → plans + policy + atlantis-plan → terraform-gate
+# Downstream never runs on upstream failure/cancelled. Optional plan jobs may be
+# skipped (empty matrix).
+# terraform-gate is the only pure aggregator (always()).
 
 name: terraform
 
@@ -15,12 +18,21 @@ on:
       - "**/.terraform.lock.hcl"
       - "connectors/stacks.registry.yaml"
       - "connectors/clients.registry.yaml"
+      - "atlantis.yaml"
+      - "policy/**"
+      - "stacks/**/.papita/iac.yaml"
       - ".github/workflows/terraform.yml"
       - ".github/workflows/tf-validate.yml"
       - ".github/workflows/tf-plan.yml"
       - ".github/workflows/tf-apply.yml"
+      - ".github/workflows/tf-policy.yml"
+      - ".github/workflows/atlantis-plan.yml"
       - ".github/workflows/reusable-iac.yml"
       - ".github/scripts/resolve_stacks.py"
+      - ".github/scripts/atlantis_resolve.py"
+      - ".github/scripts/atlantis_ci_plan.sh"
+      - ".github/scripts/tf_policy_gate.sh"
+      - ".github/scripts/tfplan_apply_dry_run.sh"
   push:
     branches: [main, master]
     paths:
@@ -28,12 +40,21 @@ on:
       - "**/.terraform.lock.hcl"
       - "connectors/stacks.registry.yaml"
       - "connectors/clients.registry.yaml"
+      - "atlantis.yaml"
+      - "policy/**"
+      - "stacks/**/.papita/iac.yaml"
       - ".github/workflows/terraform.yml"
       - ".github/workflows/tf-validate.yml"
       - ".github/workflows/tf-plan.yml"
       - ".github/workflows/tf-apply.yml"
+      - ".github/workflows/tf-policy.yml"
+      - ".github/workflows/atlantis-plan.yml"
       - ".github/workflows/reusable-iac.yml"
       - ".github/scripts/resolve_stacks.py"
+      - ".github/scripts/atlantis_resolve.py"
+      - ".github/scripts/atlantis_ci_plan.sh"
+      - ".github/scripts/tf_policy_gate.sh"
+      - ".github/scripts/tfplan_apply_dry_run.sh"
   workflow_dispatch:
 
 concurrency:
@@ -103,6 +124,7 @@ jobs:
   validate:
     name: validate
     needs: [detect-stacks]
+    # Skipped when no TF changes; failure blocks all plans via needs (no always()).
     if: needs.detect-stacks.outputs.tf == 'true'
     uses: ./.github/workflows/tf-validate.yml
     with:
@@ -111,13 +133,12 @@ jobs:
       run_fmt: true
       run_schema: true
 
+  # Plans: no always() — if validate failed/cancelled, GHA skips these automatically.
   plan-fixture:
     name: plan-fixture
     needs: [detect-stacks, validate]
     if: |
-      always() &&
       needs.detect-stacks.outputs.tf == 'true' &&
-      needs.validate.result == 'success' &&
       needs.detect-stacks.outputs.fixture_count != '0'
     uses: ./.github/workflows/tf-plan.yml
     with:
@@ -129,9 +150,7 @@ jobs:
     name: plan-hub
     needs: [detect-stacks, validate]
     if: |
-      always() &&
       needs.detect-stacks.outputs.tf == 'true' &&
-      needs.validate.result == 'success' &&
       needs.detect-stacks.outputs.hub_count != '0'
     uses: ./.github/workflows/tf-plan.yml
     with:
@@ -144,9 +163,7 @@ jobs:
     name: plan-live (${{ matrix.id }})
     needs: [detect-stacks, validate]
     if: |
-      always() &&
       needs.detect-stacks.outputs.tf == 'true' &&
-      needs.validate.result == 'success' &&
       needs.detect-stacks.outputs.live_count != '0' &&
       github.actor != 'dependabot[bot]'
     strategy:
@@ -169,25 +186,28 @@ jobs:
       terraform_version: "1.9.8"
     secrets: inherit
 
-  apply:
-    name: apply
-    needs: [detect-stacks, validate, plan-fixture, plan-hub, plan-live]
+  # FOSS policy gate (OPA/Checkov/Trivy) — parallel with plans.
+  policy:
+    name: policy
+    needs: [detect-stacks, validate]
+    if: needs.detect-stacks.outputs.tf == 'true'
+    uses: ./.github/workflows/tf-policy.yml
+    secrets: inherit
+
+  # GHA-native Atlantis autoplan (atlantis.yaml) — PR + push when TF changes.
+  atlantis-plan:
+    name: atlantis-plan
+    needs: [detect-stacks, validate]
     if: |
-      always() &&
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
       needs.detect-stacks.outputs.tf == 'true' &&
-      needs.detect-stacks.outputs.apply_count != '0' &&
-      needs.validate.result == 'success' &&
-      (needs.plan-fixture.result == 'success' || needs.plan-fixture.result == 'skipped') &&
-      (needs.plan-hub.result == 'success' || needs.plan-hub.result == 'skipped') &&
-      (needs.plan-live.result == 'success' || needs.plan-live.result == 'skipped')
-    uses: ./.github/workflows/tf-apply.yml
+      github.actor != 'dependabot[bot]'
+    uses: ./.github/workflows/atlantis-plan.yml
     with:
-      stacks_json: ${{ needs.detect-stacks.outputs.apply_matrix }}
       terraform_version: "1.9.8"
     secrets: inherit
 
+  # Aggregator only — must run even when upstreams fail so branch protection gets a verdict.
+  # Deploy/merge is NOT here: PR comments `atlantis apply` | `merge no apply` (atlantis-apply.yml).
   terraform-gate:
     name: terraform-gate
     needs:
@@ -196,11 +216,14 @@ jobs:
       - plan-fixture
       - plan-hub
       - plan-live
+      - policy
+      - atlantis-plan
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Aggregate Terraform CI gate
+        id: aggregate
         shell: bash
         run: |
           set -euo pipefail
@@ -212,20 +235,107 @@ jobs:
             echo "No Terraform stack changes — validate/plan skipped by design."
             exit 0
           fi
+
           fail=0
           for outcome in \
             "${{ needs.validate.result }}" \
             "${{ needs.plan-fixture.result }}" \
             "${{ needs.plan-hub.result }}" \
-            "${{ needs.plan-live.result }}"; do
+            "${{ needs.plan-live.result }}" \
+            "${{ needs.policy.result }}" \
+            "${{ needs.atlantis-plan.result }}"; do
             if [[ "$outcome" == "failure" || "$outcome" == "cancelled" ]]; then
               fail=1
             fi
           done
-          # Skipped plan jobs are OK when their matrix was empty.
+
+          # Only demand policy when validate succeeded (otherwise skip is expected).
+          if [[ "${{ needs.policy.result }}" == "skipped" \
+            && "${{ needs.validate.result }}" == "success" ]]; then
+            echo "::error::policy was skipped but tf=true and validate succeeded"
+            fail=1
+          fi
+
+          # Atlantis autoplan: required when validate succeeded (Dependabot exempt via job if).
+          if [[ "${{ needs.atlantis-plan.result }}" == "skipped" \
+            && "${{ needs.validate.result }}" == "success" \
+            && "${{ github.actor }}" != "dependabot[bot]" ]]; then
+            echo "::error::atlantis-plan was skipped but tf=true and validate succeeded"
+            fail=1
+          fi
+
           if [[ "$fail" -eq 1 ]]; then
             echo "::error::One or more Terraform jobs failed"
-            echo "stacks=${{ needs.detect-stacks.outputs.stack_ids }}"
+            echo "stacks=${{ needs.detect-stacks.outputs.stack_ids }} policy=${{ needs.policy.result }} atlantis=${{ needs.atlantis-plan.result }}"
+            echo "validate=${{ needs.validate.result }} fixture=${{ needs.plan-fixture.result }} hub=${{ needs.plan-hub.result }} live=${{ needs.plan-live.result }}"
             exit 1
           fi
-          echo "Terraform validate/plan gate passed (stacks=${{ needs.detect-stacks.outputs.stack_ids }})."
+          echo "Terraform gate passed (stacks=${{ needs.detect-stacks.outputs.stack_ids }} policy=${{ needs.policy.result }} atlantis=${{ needs.atlantis-plan.result }})."
+
+      - name: Comment next merge step on PR
+        if: always() && !cancelled() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          TF: ${{ needs.detect-stacks.outputs.tf }}
+          AGG_OUTCOME: ${{ steps.aggregate.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          STACKS: ${{ needs.detect-stacks.outputs.stack_ids }}
+        run: |
+          set -euo pipefail
+          MARKER="<!-- papita-merge-next -->"
+          BODY_FILE=$(mktemp)
+          {
+            echo "$MARKER"
+            if [[ "$AGG_OUTCOME" != "success" ]]; then
+              echo "## ⛔ Next: fix CI before merge"
+              echo
+              echo "\`terraform-gate\` did not pass — do **not** comment \`atlantis apply\` or \`merge no apply\` yet."
+              echo
+              echo "- **Run:** [Actions](${RUN_URL})"
+            elif [[ "$TF" == "true" ]]; then
+              echo "## ✅ Next: \`atlantis apply\`"
+              echo
+              echo "Plans finished and \`terraform-gate\` is green (stacks: \`${STACKS:-n/a}\`)."
+              echo
+              echo "Comment on this PR (exact, start of line):"
+              echo
+              echo '```text'
+              echo 'atlantis apply'
+              echo '```'
+              echo
+              echo "→ deploy live stacks (if any) → **merge** → delete branch."
+              echo
+              echo "Do **not** use the GitHub Merge button. Do **not** use \`merge no apply\` while this PR has Terraform/IaC."
+            else
+              echo "## ✅ Next: \`merge no apply\`"
+              echo
+              echo "No Terraform stack changes in this PR; \`terraform-gate\` is green."
+              echo
+              echo "Comment on this PR (exact, start of line):"
+              echo
+              echo '```text'
+              echo 'merge no apply'
+              echo '```'
+              echo
+              echo "→ merge → delete branch (no deploy)."
+              echo
+              echo "Do **not** use the GitHub Merge button. If you later add Terraform, use \`atlantis apply\` instead."
+            fi
+            echo
+            echo "_Details: [docs/ATLANTIS.md](${{ github.server_url }}/${{ github.repository }}/blob/main/docs/ATLANTIS.md)_"
+            echo
+            echo "Run: ${RUN_URL}"
+          } >"$BODY_FILE"
+          BODY=$(cat "$BODY_FILE")
+          rm -f "$BODY_FILE"
+          EXISTING=$(gh api "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
+            --paginate \
+            --jq ".[] | select(.body | contains(\"${MARKER}\")) | .id" | head -n1 || true)
+          if [[ -n "${EXISTING}" ]]; then
+            gh api --method PATCH "repos/${{ github.repository }}/issues/comments/${EXISTING}" \
+              -f body="$BODY" >/dev/null
+          else
+            gh api --method POST "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
+              -f body="$BODY" >/dev/null
+          fi

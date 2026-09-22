@@ -72,6 +72,7 @@ def any_tf(changed: list[str]) -> bool:
 def enrich_from_clients(stack_id: str, stack: dict, clients: dict) -> dict:
     cid = stack.get("client_id") or stack_id
     entry = (clients.get("clients") or {}).get(cid) or {}
+    env = entry.get("env") or stack.get("env") or "lab"
     out = {
         "id": stack_id,
         "client_id": cid,
@@ -87,11 +88,18 @@ def enrich_from_clients(stack_id: str, stack: dict, clients: dict) -> dict:
         "clone_vmid": str(entry.get("clone_vmid") or ""),
         "oci_self_pull": as_bool(entry.get("oci_self_pull"), False),
         "manage": as_bool(entry.get("apply_manage"), False),
-        "env_name": entry.get("env") or stack.get("env") or "lab",
+        "env_name": env,
         "fixture": as_bool(stack.get("fixture"), False),
         "live": as_bool(stack.get("live"), False),
         "hub_plan": as_bool(stack.get("hub_plan"), False),
         "apply_on_main": as_bool(stack.get("apply_on_main"), False),
+        "sandbox_apply_on_pr": as_bool(stack.get("sandbox_apply_on_pr"), False),
+        # Production state key under MinIO (sandbox inserts /pr-<N>/ before filename).
+        "state_key": str(
+            stack.get("state_key")
+            or entry.get("state_key")
+            or f"clients/{cid}/{env}/terraform.tfstate"
+        ),
     }
     return out
 
@@ -110,6 +118,8 @@ def to_matrix_row(s: dict) -> dict:
         "oci_self_pull": "true" if s["oci_self_pull"] else "false",
         "manage": "true" if s["manage"] else "false",
         "env_name": s["env_name"],
+        "state_key": s["state_key"],
+        "sandbox_apply_on_pr": "true" if s["sandbox_apply_on_pr"] else "false",
     }
 
 
@@ -130,7 +140,10 @@ def main() -> int:
     changed: list[str] = []
     if not select_all:
         if not args.base or not args.head:
-            print("::error::--base and --head required unless --all / workflow_dispatch", file=sys.stderr)
+            print(
+                "::error::--base and --head required unless --all / workflow_dispatch",
+                file=sys.stderr,
+            )
             return 1
         if args.base == "0000000000000000000000000000000000000000":
             select_all = True
@@ -154,6 +167,12 @@ def main() -> int:
     hub = [to_matrix_row(s) for s in selected if s["hub_plan"]]
     live = [to_matrix_row(s) for s in selected if s["live"]]
     apply = [to_matrix_row(s) for s in selected if s["apply_on_main"]]
+    # Sandbox candidates: opt-in spokes with live Proxmox (workflow gates to pull_request).
+    sandbox = [
+        to_matrix_row(s)
+        for s in selected
+        if s["sandbox_apply_on_pr"] and s["live"] and s["kind"] != "hub"
+    ]
 
     result = {
         "tf": "true" if tf_changed else "false",
@@ -163,11 +182,13 @@ def main() -> int:
         "hub_matrix": hub,
         "live_matrix": live,
         "apply_matrix": apply,
+        "sandbox_matrix": sandbox,
         "validate_count": str(len(validate)),
         "fixture_count": str(len(fixture)),
         "hub_count": str(len(hub)),
         "live_count": str(len(live)),
         "apply_count": str(len(apply)),
+        "sandbox_count": str(len(sandbox)),
     }
 
     if args.json:
@@ -184,11 +205,13 @@ def main() -> int:
         f"hub_count={result['hub_count']}",
         f"live_count={result['live_count']}",
         f"apply_count={result['apply_count']}",
+        f"sandbox_count={result['sandbox_count']}",
         f"validate_matrix={json.dumps(validate, separators=(',', ':'))}",
         f"fixture_matrix={json.dumps(fixture, separators=(',', ':'))}",
         f"hub_matrix={json.dumps(hub, separators=(',', ':'))}",
         f"live_matrix={json.dumps(live, separators=(',', ':'))}",
         f"apply_matrix={json.dumps(apply, separators=(',', ':'))}",
+        f"sandbox_matrix={json.dumps(sandbox, separators=(',', ':'))}",
     ]
     text = "\n".join(lines) + "\n"
     if gh:
@@ -197,7 +220,8 @@ def main() -> int:
     print(
         f"Resolved stacks={result['stack_ids'] or '-'} "
         f"validate={result['validate_count']} fixture={result['fixture_count']} "
-        f"hub={result['hub_count']} live={result['live_count']} apply={result['apply_count']}",
+        f"hub={result['hub_count']} live={result['live_count']} apply={result['apply_count']} "
+        f"sandbox={result['sandbox_count']}",
         file=sys.stderr,
     )
     return 0

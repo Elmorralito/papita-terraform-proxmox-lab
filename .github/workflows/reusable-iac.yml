@@ -281,10 +281,10 @@ jobs:
       # Atmos-inspired: after plan, verify saved tfplan is applyable (show -json +
       # tag charset) and print the exact apply command — no provider mutations.
       # See https://atmos.tools/cli/commands/terraform/apply (--dry-run / --planfile).
+      # Hard fail: replaces ephemeral sandbox apply as the “would this apply?” gate.
       - name: Apply dry-run (planfile readiness)
         id: apply_dry_run
         if: ${{ always() && !cancelled() && (inputs.command == 'plan' || inputs.command == 'apply') && steps.plan.outcome == 'success' }}
-        continue-on-error: true
         working-directory: ${{ steps.paths.outputs.infra }}
         run: /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
 
@@ -365,6 +365,21 @@ jobs:
             echo '```'
             echo
             echo "</details>"
+            echo
+            if [[ "${VALIDATE_OUTCOME}" == "success" && "${PLAN_OUTCOME}" == "success" ]]; then
+              echo "### Next"
+              echo
+              echo "When CI is green (\`terraform-gate\`), comment on this PR:"
+              echo
+              echo '```text'
+              echo 'atlantis apply'
+              echo '```'
+              echo
+              echo "→ deploy (if live) → merge → delete branch. Docs/CI-only PRs use \`merge no apply\` instead."
+              echo "Do **not** use the GitHub Merge button."
+            else
+              echo "_Fix validate/plan before commenting \`atlantis apply\` / \`merge no apply\`._"
+            fi
           } > "$GITHUB_WORKSPACE/${CLIENT_ID}.pr-comment.md"
 
           BODY=$(cat "$GITHUB_WORKSPACE/${CLIENT_ID}.pr-comment.md")
@@ -407,23 +422,34 @@ jobs:
 
       - name: Block apply on GitHub-hosted runners
         if: ${{ inputs.command == 'apply' && steps.validate.outcome == 'success' && steps.plan.outcome == 'success' && steps.apply_dry_run.outcome == 'success' }}
+        env:
+          RUNNER_NAME: ${{ runner.name }}
+          MANAGE: ${{ inputs.manage }}
+          GUEST_KIND: ${{ inputs.guest_kind }}
+          OSTEMPLATE: ${{ inputs.ostemplate }}
+          OCI_SELF_PULL: ${{ inputs.oci_self_pull }}
+          CLONE_VMID: ${{ inputs.clone_vmid }}
+          HAS_PROXMOX_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN != '' }}
+          HAS_MINIO_KEY: ${{ secrets.MINIO_ACCESS_KEY != '' }}
         run: |
           set -euo pipefail
-          echo "runner_name=${{ runner.name }}"
-          if [[ "${{ runner.name }}" == GitHub\ Actions* ]]; then
+          echo "runner_name=${RUNNER_NAME}"
+          # Compare via env so actionlint/shellcheck do not expand ${{ runner.name }} statically (SC2193).
+          if [[ "$RUNNER_NAME" == "GitHub Actions"* ]]; then
             echo "::error::apply is blocked on GitHub-hosted runners. Use self-hosted papita-lab (docs/RUNNER.md)."
             exit 1
           fi
-          test -n "${{ secrets.PROXMOX_VE_API_TOKEN }}"
-          test -n "${{ secrets.MINIO_ACCESS_KEY }}"
-          KIND="${{ inputs.guest_kind }}"
-          if [[ "${{ inputs.manage }}" == "true" ]]; then
-            if [[ "$KIND" == "lxc" ]]; then
-              if [[ -z "${{ inputs.ostemplate }}" && "${{ inputs.oci_self_pull }}" != "true" ]]; then
+          if [[ "$HAS_PROXMOX_TOKEN" != "true" || "$HAS_MINIO_KEY" != "true" ]]; then
+            echo "::error::PROXMOX_VE_API_TOKEN and MINIO_ACCESS_KEY secrets are required for apply."
+            exit 1
+          fi
+          if [[ "$MANAGE" == "true" ]]; then
+            if [[ "$GUEST_KIND" == "lxc" ]]; then
+              if [[ -z "$OSTEMPLATE" && "$OCI_SELF_PULL" != "true" ]]; then
                 echo "::error::manage=true (lxc) requires ostemplate (PVE vztmpl volume id) or oci_self_pull=true."
                 exit 1
               fi
-            elif [[ -z "${{ inputs.clone_vmid }}" ]]; then
+            elif [[ -z "$CLONE_VMID" ]]; then
               echo "::error::manage=true (qemu) requires clone_vmid (template VMID)."
               exit 1
             fi

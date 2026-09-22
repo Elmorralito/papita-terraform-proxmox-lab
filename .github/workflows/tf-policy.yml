@@ -1,0 +1,94 @@
+# FOSS policy / security gates (OPA Conftest, Checkov, Trivy).
+# Replaces mandatory PR sandbox apply+destroy — see policy/README.md.
+name: tf-policy
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  policy:
+    name: policy (opa/checkov/trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Conftest (OPA)
+        env:
+          CONFTEST_VERSION: "0.70.1"
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/tf_policy_gate.sh
+          .github/scripts/tf_policy_gate.sh
+
+      # Scan each Terraform root separately — scanning repo "." yields parse errors
+      # and 0 checks on this monorepo (Proxmox modules + multiple roots).
+      - name: Checkov (stacks)
+        id: checkov_stacks
+        uses: bridgecrewio/checkov-action@444c9db6fa75e2d9c19ebf1fde7322089be9009e # v12
+        with:
+          directory: stacks
+          framework: terraform
+          soft_fail: true
+          compact: true
+          quiet: false
+          output_format: cli
+          download_external_modules: false
+          skip_path: .terraform
+
+      - name: Checkov (modules)
+        id: checkov_modules
+        uses: bridgecrewio/checkov-action@444c9db6fa75e2d9c19ebf1fde7322089be9009e # v12
+        with:
+          directory: modules
+          framework: terraform
+          soft_fail: true
+          compact: true
+          quiet: false
+          output_format: cli
+          download_external_modules: false
+          skip_path: .terraform
+
+      - name: Checkov (envs)
+        id: checkov_envs
+        uses: bridgecrewio/checkov-action@444c9db6fa75e2d9c19ebf1fde7322089be9009e # v12
+        with:
+          directory: envs
+          framework: terraform
+          soft_fail: true
+          compact: true
+          quiet: false
+          output_format: cli
+          download_external_modules: false
+          skip_path: .terraform
+
+      - name: Checkov summary
+        if: always()
+        run: |
+          set -euo pipefail
+          {
+            echo "## Checkov"
+            echo
+            echo "| Root | Outcome |"
+            echo "| ---- | ------- |"
+            echo "| stacks | \`${{ steps.checkov_stacks.outcome }}\` |"
+            echo "| modules | \`${{ steps.checkov_modules.outcome }}\` |"
+            echo "| envs | \`${{ steps.checkov_envs.outcome }}\` |"
+            echo
+            echo "_soft_fail=true until Proxmox-specific noise is curated (policy/README.md)._"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Trivy config without SARIF (Code Scanning may be unavailable on this plan).
+      - name: Trivy config (IaC misconfig)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: true
+          skip-dirs: .git,.terraform,.cache,node_modules,examples

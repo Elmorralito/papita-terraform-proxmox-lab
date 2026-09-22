@@ -150,11 +150,16 @@ variable "password_length" {
 variable "guest_replace_generation" {
   type        = number
   description = <<-EOT
-    Bump to force destroy/recreate of the CT. Required when migrating disk layout
-    (PVE cannot shrink rootfs; Debian LXC 128G → OCI 16G root + 128G PGDATA mount).
-    Also replaces HA so the CT is not held "started" across the force-stop/recreate.
+    Bump to force destroy/recreate of the CT via replace_triggered_by.
+    Required when migrating disk layout (PVE cannot shrink rootfs; Debian LXC
+    128G → OCI 16G root + 128G PGDATA mount).
+
+    Note: the first apply that *creates* terraform_data.guest_replace does not
+    replace an already-managed CT — only a later change to this value does.
+    After a failed in-place shrink, bump this (default already advanced for the
+    OCI cutover) so the next apply destroys and recreates CT 230.
   EOT
-  default     = 2
+  default     = 3
 }
 
 variable "timeout_delete" {
@@ -278,9 +283,12 @@ resource "proxmox_oci_image" "postgres" {
 }
 
 # Bump guest_replace_generation to replace the CT (PVE cannot shrink rootfs in-place).
+# Creating this resource alone does not replace an existing CT; changing input does.
 resource "terraform_data" "guest_replace" {
   count = var.manage ? 1 : 0
-  input = var.guest_replace_generation
+
+  triggers_replace = [var.guest_replace_generation]
+  input            = var.guest_replace_generation
 }
 
 resource "proxmox_virtual_environment_container" "postgres" {
