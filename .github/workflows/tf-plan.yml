@@ -1,0 +1,158 @@
+# Generic Terraform plan — fixture (ubuntu) or hub MinIO (papita-lab).
+# Live Proxmox spoke plans use reusable-iac.yml (called from terraform.yml matrix).
+name: tf-plan
+
+on:
+  workflow_call:
+    inputs:
+      mode:
+        description: fixture | hub
+        type: string
+        required: true
+      stacks_json:
+        description: JSON array of stack rows from resolve_stacks.py
+        type: string
+        required: true
+      terraform_version:
+        type: string
+        required: false
+        default: "1.9.8"
+    secrets:
+      MINIO_ACCESS_KEY:
+        required: false
+      MINIO_SECRET_KEY:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan-fixture:
+    name: plan-fixture (${{ matrix.id }})
+    if: inputs.mode == 'fixture' && inputs.stacks_json != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(inputs.stacks_json) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ inputs.terraform_version }}
+          terraform_wrapper: false
+
+      - name: terraform plan (fixture)
+        working-directory: ${{ matrix.working_directory }}
+        run: |
+          set -euo pipefail
+          terraform init -input=false -backend=false -reconfigure
+          set +e
+          terraform plan -input=false -no-color -detailed-exitcode \
+            -var='use_fixture=true' -var='use_remote_state=false' \
+            -out=tfplan
+          code=$?
+          set -e
+          # 0=no-diff, 2=diff — both OK; 1=error
+          if [[ "$code" -eq 1 ]]; then
+            exit 1
+          fi
+          terraform show -no-color tfplan > "$GITHUB_WORKSPACE/${{ matrix.id }}.plan.txt"
+          /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
+
+      - name: Upload plan artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: tfplan-fixture-${{ matrix.id }}
+          path: ${{ matrix.id }}.plan.txt
+          if-no-files-found: error
+
+  plan-hub:
+    name: plan-hub (${{ matrix.id }})
+    if: inputs.mode == 'hub' && inputs.stacks_json != '[]'
+    runs-on: [self-hosted, papita-lab]
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(inputs.stacks_json) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.working_directory }}
+    steps:
+      - name: Check MinIO credentials
+        id: minio
+        working-directory: ${{ github.workspace }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${AWS_ACCESS_KEY_ID}" || -z "${AWS_SECRET_ACCESS_KEY}" ]]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping hub MinIO plan — credentials unavailable (expected for Dependabot/fork PRs)."
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.minio.outputs.available == 'true'
+
+      - uses: hashicorp/setup-terraform@v4
+        if: steps.minio.outputs.available == 'true'
+        with:
+          terraform_version: ${{ inputs.terraform_version }}
+          terraform_wrapper: false
+
+      - name: Prepare backend.hcl
+        if: steps.minio.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          cp backend.hcl.example backend.hcl
+          grep -q 'papita-tfstate' backend.hcl
+
+      - name: Terraform init (MinIO)
+        if: steps.minio.outputs.available == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          TF_DATA_DIR: ${{ runner.temp }}/tfdata-${{ matrix.id }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$TF_DATA_DIR"
+          terraform init -input=false -reconfigure -backend-config=backend.hcl
+
+      - name: Terraform plan (hub — no apply)
+        if: steps.minio.outputs.available == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          TF_DATA_DIR: ${{ runner.temp }}/tfdata-${{ matrix.id }}
+        run: |
+          set -euo pipefail
+          set +e
+          terraform plan -input=false -no-color -detailed-exitcode -out=tfplan
+          code=$?
+          set -e
+          if [[ "$code" -eq 1 ]]; then
+            exit 1
+          fi
+          terraform show -no-color tfplan > "$GITHUB_WORKSPACE/${{ matrix.id }}.plan.txt"
+          echo "Hub plan exit code: $code (0=no-diff, 2=diff; both pass)"
+          /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
+
+      - name: Upload hub plan artifact
+        if: steps.minio.outputs.available == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tfplan-hub-${{ matrix.id }}
+          path: ${{ matrix.id }}.plan.txt
+          if-no-files-found: error
+
+      - name: Guard — never apply on pull_request
+        if: github.event_name == 'pull_request'
+        working-directory: ${{ github.workspace }}
+        run: |
+          echo "PR gate complete: plan only. Apply is blocked on pull_request."

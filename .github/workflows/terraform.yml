@@ -1,5 +1,9 @@
-# Merge gate: fmt / validate / plan. Never apply on pull_request.
-# Live misc-core plan on PR (self-hosted); apply on push to main only.
+# Orchestrator: detect changed stacks → generic validate / plan / apply.
+# Never apply on pull_request. Apply only on push to main/master for apply_on_main stacks.
+#
+# Stack catalog: connectors/stacks.registry.yaml
+# Live spoke engine: reusable-iac.yml
+# Generic actions: tf-validate.yml, tf-plan.yml, tf-apply.yml
 
 name: terraform
 
@@ -9,20 +13,31 @@ on:
     paths:
       - "**/*.tf"
       - "**/.terraform.lock.hcl"
+      - "connectors/stacks.registry.yaml"
+      - "connectors/clients.registry.yaml"
       - ".github/workflows/terraform.yml"
+      - ".github/workflows/tf-validate.yml"
+      - ".github/workflows/tf-plan.yml"
+      - ".github/workflows/tf-apply.yml"
       - ".github/workflows/reusable-iac.yml"
+      - ".github/scripts/resolve_stacks.py"
   push:
     branches: [main, master]
     paths:
       - "**/*.tf"
       - "**/.terraform.lock.hcl"
+      - "connectors/stacks.registry.yaml"
+      - "connectors/clients.registry.yaml"
       - ".github/workflows/terraform.yml"
+      - ".github/workflows/tf-validate.yml"
+      - ".github/workflows/tf-plan.yml"
+      - ".github/workflows/tf-apply.yml"
       - ".github/workflows/reusable-iac.yml"
+      - ".github/scripts/resolve_stacks.py"
   workflow_dispatch:
 
 concurrency:
   group: terraform-${{ github.workflow }}-${{ github.ref }}
-  # Never cancel an in-flight apply on main.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -34,356 +49,153 @@ env:
   TF_VERSION: "1.9.8"
 
 jobs:
-  detect-tf-changes:
-    name: detect-tf-changes
+  detect-stacks:
+    name: detect-stacks
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      tf: ${{ steps.changes.outputs.tf }}
+      tf: ${{ steps.resolve.outputs.tf }}
+      stack_ids: ${{ steps.resolve.outputs.stack_ids }}
+      validate_matrix: ${{ steps.resolve.outputs.validate_matrix }}
+      fixture_matrix: ${{ steps.resolve.outputs.fixture_matrix }}
+      hub_matrix: ${{ steps.resolve.outputs.hub_matrix }}
+      live_matrix: ${{ steps.resolve.outputs.live_matrix }}
+      apply_matrix: ${{ steps.resolve.outputs.apply_matrix }}
+      validate_count: ${{ steps.resolve.outputs.validate_count }}
+      fixture_count: ${{ steps.resolve.outputs.fixture_count }}
+      hub_count: ${{ steps.resolve.outputs.hub_count }}
+      live_count: ${{ steps.resolve.outputs.live_count }}
+      apply_count: ${{ steps.resolve.outputs.apply_count }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - name: Detect .tf file changes
-        id: changes
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "tf=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            BASE="${{ github.event.pull_request.base.sha }}"
-            HEAD="${{ github.event.pull_request.head.sha }}"
-          else
-            BASE="${{ github.event.before }}"
-            HEAD="${{ github.sha }}"
-            if [[ "$BASE" == "0000000000000000000000000000000000000000" ]]; then
-              echo "tf=true" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-          fi
-          changed="$(git diff --name-only --diff-filter=ACDMR "$BASE" "$HEAD" || true)"
-          if echo "$changed" | grep -E '\.tf$' >/dev/null; then
-            echo "tf=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "tf=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No .tf files added, modified, or deleted — skipping Terraform validate/plan jobs."
-          fi
-
-  quality:
-    name: fmt-validate
-    needs: detect-tf-changes
-    if: needs.detect-tf-changes.outputs.tf == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: ${{ env.TF_VERSION }}
-          terraform_wrapper: false
-
-      - name: fmt
-        run: terraform fmt -check -recursive
-
-      - name: init hub (no backend)
-        working-directory: envs/lab
-        run: terraform init -input=false -backend=false
-
-      - name: validate hub
-        working-directory: envs/lab
-        run: terraform validate
-
-  plan-examples:
-    name: plan-examples-fixture
-    needs: [detect-tf-changes, quality]
-    if: needs.detect-tf-changes.outputs.tf == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: ${{ env.TF_VERSION }}
-          terraform_wrapper: false
-
-      - name: Install schema tools
-        run: pip install --user check-jsonschema pyyaml
-
-      - name: Validate .papita manifests
-        run: |
-          set -euo pipefail
-          check-jsonschema --schemafile connectors/iac.schema.json examples/consumer-app/.papita/iac.yaml
-          check-jsonschema --schemafile connectors/iac.schema.json examples/client-save-ma-money/.papita/iac.yaml
-          check-jsonschema --schemafile connectors/iac.schema.json examples/misc-core/.papita/iac.yaml
-
-      - name: Plan consumer-app (fixture)
-        working-directory: examples/consumer-app/infra
-        run: |
-          set -euo pipefail
-          terraform init -input=false -backend=false
-          terraform plan -input=false -no-color \
-            -var='use_fixture=true' -var='use_remote_state=false' \
-            -out=tfplan
-          terraform show -no-color tfplan > "$GITHUB_WORKSPACE/consumer-app.plan.txt"
-          /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
-
-      - name: Plan save-ma-money scaffold (fixture)
-        working-directory: examples/client-save-ma-money/infra
-        run: |
-          set -euo pipefail
-          terraform init -input=false -backend=false
-          terraform plan -input=false -no-color \
-            -var='use_fixture=true' -var='use_remote_state=false' \
-            -out=tfplan
-          terraform show -no-color tfplan > "$GITHUB_WORKSPACE/save-ma-money.plan.txt"
-          /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
-
-      - name: Plan misc-core (fixture)
-        working-directory: examples/misc-core/infra
-        run: |
-          set -euo pipefail
-          terraform init -input=false -backend=false -reconfigure
-          terraform plan -input=false -no-color \
-            -var='use_fixture=true' -var='use_remote_state=false' \
-            -out=tfplan
-          terraform show -no-color tfplan > "$GITHUB_WORKSPACE/misc-core.plan.txt"
-          /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
-
-      - name: Upload example plan artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: terraform-example-plans
-          path: |
-            consumer-app.plan.txt
-            save-ma-money.plan.txt
-            misc-core.plan.txt
-          if-no-files-found: error
-
-  plan-hub:
-    name: plan-hub-minio
-    needs: [detect-tf-changes, quality]
-    if: needs.detect-tf-changes.outputs.tf == 'true'
-    # Remote MinIO state — requires lab network (Tailscale on runner host).
-    # Dependabot/fork PRs do not receive repository secrets; succeed without planning.
-    runs-on: [self-hosted, papita-lab]
-    timeout-minutes: 25
-    defaults:
-      run:
-        working-directory: envs/lab
-    steps:
-      - name: Check MinIO credentials
-        id: minio
-        working-directory: ${{ github.workspace }}
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${AWS_ACCESS_KEY_ID}" || -z "${AWS_SECRET_ACCESS_KEY}" ]]; then
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Skipping hub MinIO plan — credentials unavailable (expected for Dependabot/fork PRs)."
-          else
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: actions/checkout@v7
-        if: steps.minio.outputs.available == 'true'
-
-      - uses: hashicorp/setup-terraform@v4
-        if: steps.minio.outputs.available == 'true'
-        with:
-          terraform_version: ${{ env.TF_VERSION }}
-          terraform_wrapper: false
-
-      - name: Prepare backend.hcl
-        if: steps.minio.outputs.available == 'true'
-        run: |
-          set -euo pipefail
-          cp backend.hcl.example backend.hcl
-          # Ensure no embedded keys; credentials come from env only
-          grep -q 'papita-tfstate' backend.hcl
-
-      - name: Terraform init (MinIO)
-        if: steps.minio.outputs.available == 'true'
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
-          TF_DATA_DIR: ${{ runner.temp }}/tfdata-lab
-        run: |
-          set -euo pipefail
-          mkdir -p "$TF_DATA_DIR"
-          terraform init -input=false -reconfigure -backend-config=backend.hcl
-
-      - name: Terraform plan (hub — no apply)
-        if: steps.minio.outputs.available == 'true'
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
-          TF_DATA_DIR: ${{ runner.temp }}/tfdata-lab
-        run: |
-          set -euo pipefail
-          # Exit 0 = no changes, 2 = changes — both OK for PR gate. Only fail on error.
-          set +e
-          terraform plan -input=false -no-color -detailed-exitcode -out=tfplan
-          code=$?
-          set -e
-          if [[ "$code" -eq 1 ]]; then
-            exit 1
-          fi
-          terraform show -no-color tfplan > "$GITHUB_WORKSPACE/hub-lab.plan.txt"
-          echo "Hub plan exit code: $code (0=no-diff, 2=diff; both pass)"
-          /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
-
-      - name: Upload hub plan artifact
-        if: steps.minio.outputs.available == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: terraform-hub-plan
-          path: hub-lab.plan.txt
-          if-no-files-found: error
-
-      - name: Guard — never apply on pull_request
-        if: github.event_name == 'pull_request'
-        working-directory: ${{ github.workspace }}
-        run: |
-          echo "PR gate complete: plan only. Apply is blocked on pull_request."
-
-  resolve-misc-core:
-    name: resolve-misc-core
-    needs: [detect-tf-changes, quality]
-    if: needs.detect-tf-changes.outputs.tf == 'true'
-    runs-on: ubuntu-latest
-    outputs:
-      working_directory: ${{ steps.out.outputs.working_directory }}
-      manifest: ${{ steps.out.outputs.manifest }}
-      manage: ${{ steps.out.outputs.manage }}
-      ostemplate: ${{ steps.out.outputs.ostemplate }}
-      guest_kind: ${{ steps.out.outputs.guest_kind }}
-      env_name: ${{ steps.out.outputs.env_name }}
-      apply_paths: ${{ steps.paths.outputs.misc_core }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Detect misc-core path changes
-        id: paths
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            BASE="${{ github.event.pull_request.base.sha }}"
-            HEAD="${{ github.event.pull_request.head.sha }}"
-          elif [[ "${{ github.event_name }}" == "push" ]]; then
-            BASE="${{ github.event.before }}"
-            HEAD="${{ github.sha }}"
-            # First push / force may have zero before.
-            if [[ "$BASE" == "0000000000000000000000000000000000000000" ]]; then
-              BASE="$(git rev-list --max-parents=0 HEAD | tail -1)"
-            fi
-          else
-            echo "misc_core=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          changed="$(git diff --name-only --diff-filter=ACDMR "$BASE" "$HEAD" || true)"
-          if echo "$changed" | grep -E '\.tf$' >/dev/null && echo "$changed" | grep -Eq \
-            '^(examples/misc-core/|modules/misc-core/|modules/lxc-guest/)'; then
-            echo "misc_core=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "misc_core=false" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Install PyYAML
         run: python3 -m pip install --user pyyaml
 
-      - name: Resolve registry entry
-        id: out
+      - name: Resolve stack matrices
+        id: resolve
         shell: bash
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          python3 - <<'PY' | tee -a "$GITHUB_OUTPUT"
-          import yaml
-          from pathlib import Path
-          entry = yaml.safe_load(Path("connectors/clients.registry.yaml").read_text())["clients"]["misc-core"]
-          print(f"working_directory={entry.get('working_directory', 'examples/misc-core/infra')}")
-          print(f"manifest={entry.get('manifest', 'examples/misc-core/.papita/iac.yaml')}")
-          print(f"env_name={entry.get('env', 'lab')}")
-          print(f"guest_kind={(entry.get('guest_kind') or 'lxc').lower()}")
-          print(f"ostemplate={entry.get('ostemplate') or ''}")
-          manage = entry.get("apply_manage", True)
-          print(f"manage={'true' if manage else 'false'}")
-          PY
+          export PATH="$HOME/.local/bin:$PATH"
+          BASE=""
+          HEAD=""
+          EXTRA=()
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            EXTRA+=(--all)
+          elif [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+            HEAD="${{ github.event.pull_request.head.sha }}"
+          else
+            BASE="${{ github.event.before }}"
+            HEAD="${{ github.sha }}"
+          fi
+          if [[ ${#EXTRA[@]} -eq 0 ]]; then
+            python3 .github/scripts/resolve_stacks.py --base "$BASE" --head "$HEAD"
+          else
+            python3 .github/scripts/resolve_stacks.py "${EXTRA[@]}"
+          fi
 
-  plan-misc-core-live:
-    name: plan-misc-core-live
-    needs: [detect-tf-changes, quality, resolve-misc-core]
+  validate:
+    name: validate
+    needs: [detect-stacks]
+    if: needs.detect-stacks.outputs.tf == 'true'
+    uses: ./.github/workflows/tf-validate.yml
+    with:
+      stacks_json: ${{ needs.detect-stacks.outputs.validate_matrix }}
+      terraform_version: "1.9.8"
+      run_fmt: true
+      run_schema: true
+
+  plan-fixture:
+    name: plan-fixture
+    needs: [detect-stacks, validate]
     if: |
       always() &&
-      needs.detect-tf-changes.outputs.tf == 'true' &&
-      needs.quality.result == 'success' &&
-      needs.resolve-misc-core.result == 'success' &&
-      needs.resolve-misc-core.outputs.apply_paths == 'true' &&
-      github.actor != 'dependabot[bot]' &&
-      (
-        github.event_name == 'workflow_dispatch' ||
-        github.event_name == 'pull_request' ||
-        github.event_name == 'push'
-      )
-    uses: ./.github/workflows/reusable-iac.yml
+      needs.detect-stacks.outputs.tf == 'true' &&
+      needs.validate.result == 'success' &&
+      needs.detect-stacks.outputs.fixture_count != '0'
+    uses: ./.github/workflows/tf-plan.yml
     with:
-      client_id: misc-core
-      env_name: ${{ needs.resolve-misc-core.outputs.env_name }}
-      working_directory: ${{ needs.resolve-misc-core.outputs.working_directory }}
-      manifest: ${{ needs.resolve-misc-core.outputs.manifest }}
-      command: plan
-      use_fixture: false
-      manage: ${{ needs.resolve-misc-core.outputs.manage == 'true' }}
-      ostemplate: ${{ needs.resolve-misc-core.outputs.ostemplate }}
-      guest_kind: ${{ needs.resolve-misc-core.outputs.guest_kind }}
+      mode: fixture
+      stacks_json: ${{ needs.detect-stacks.outputs.fixture_matrix }}
+      terraform_version: "1.9.8"
+
+  plan-hub:
+    name: plan-hub
+    needs: [detect-stacks, validate]
+    if: |
+      always() &&
+      needs.detect-stacks.outputs.tf == 'true' &&
+      needs.validate.result == 'success' &&
+      needs.detect-stacks.outputs.hub_count != '0'
+    uses: ./.github/workflows/tf-plan.yml
+    with:
+      mode: hub
+      stacks_json: ${{ needs.detect-stacks.outputs.hub_matrix }}
       terraform_version: "1.9.8"
     secrets: inherit
 
-  apply-misc-core:
-    name: apply-misc-core
-    needs: [detect-tf-changes, quality, resolve-misc-core, plan-misc-core-live]
+  plan-live:
+    name: plan-live (${{ matrix.id }})
+    needs: [detect-stacks, validate]
     if: |
       always() &&
-      needs.detect-tf-changes.outputs.tf == 'true' &&
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
-      needs.quality.result == 'success' &&
-      needs.resolve-misc-core.result == 'success' &&
-      needs.resolve-misc-core.outputs.apply_paths == 'true' &&
-      needs.plan-misc-core-live.result == 'success'
+      needs.detect-stacks.outputs.tf == 'true' &&
+      needs.validate.result == 'success' &&
+      needs.detect-stacks.outputs.live_count != '0' &&
+      github.actor != 'dependabot[bot]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.detect-stacks.outputs.live_matrix) }}
     uses: ./.github/workflows/reusable-iac.yml
     with:
-      client_id: misc-core
-      env_name: ${{ needs.resolve-misc-core.outputs.env_name }}
-      working_directory: ${{ needs.resolve-misc-core.outputs.working_directory }}
-      manifest: ${{ needs.resolve-misc-core.outputs.manifest }}
-      command: apply
+      client_id: ${{ matrix.client_id }}
+      env_name: ${{ matrix.env_name }}
+      working_directory: ${{ matrix.working_directory }}
+      manifest: ${{ matrix.manifest }}
+      command: plan
       use_fixture: false
-      manage: ${{ needs.resolve-misc-core.outputs.manage == 'true' }}
-      ostemplate: ${{ needs.resolve-misc-core.outputs.ostemplate }}
-      guest_kind: ${{ needs.resolve-misc-core.outputs.guest_kind }}
+      manage: ${{ matrix.manage == 'true' }}
+      ostemplate: ${{ matrix.ostemplate }}
+      clone_vmid: ${{ matrix.clone_vmid }}
+      oci_self_pull: ${{ matrix.oci_self_pull == 'true' }}
+      guest_kind: ${{ matrix.guest_kind }}
+      terraform_version: "1.9.8"
+    secrets: inherit
+
+  apply:
+    name: apply
+    needs: [detect-stacks, validate, plan-fixture, plan-hub, plan-live]
+    if: |
+      always() &&
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
+      needs.detect-stacks.outputs.tf == 'true' &&
+      needs.detect-stacks.outputs.apply_count != '0' &&
+      needs.validate.result == 'success' &&
+      (needs.plan-fixture.result == 'success' || needs.plan-fixture.result == 'skipped') &&
+      (needs.plan-hub.result == 'success' || needs.plan-hub.result == 'skipped') &&
+      (needs.plan-live.result == 'success' || needs.plan-live.result == 'skipped')
+    uses: ./.github/workflows/tf-apply.yml
+    with:
+      stacks_json: ${{ needs.detect-stacks.outputs.apply_matrix }}
       terraform_version: "1.9.8"
     secrets: inherit
 
   terraform-gate:
     name: terraform-gate
     needs:
-      - detect-tf-changes
-      - quality
-      - plan-examples
+      - detect-stacks
+      - validate
+      - plan-fixture
       - plan-hub
-      - resolve-misc-core
-      - plan-misc-core-live
+      - plan-live
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -392,27 +204,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "${{ needs.detect-tf-changes.result }}" != "success" ]]; then
-            echo "::error::detect-tf-changes did not succeed"
+          if [[ "${{ needs.detect-stacks.result }}" != "success" ]]; then
+            echo "::error::detect-stacks did not succeed"
             exit 1
           fi
-          if [[ "${{ needs.detect-tf-changes.outputs.tf }}" != "true" ]]; then
-            echo "No .tf changes in this event — validate/plan jobs skipped by design."
+          if [[ "${{ needs.detect-stacks.outputs.tf }}" != "true" ]]; then
+            echo "No Terraform stack changes — validate/plan skipped by design."
             exit 0
           fi
           fail=0
           for outcome in \
-            "${{ needs.quality.result }}" \
-            "${{ needs.plan-examples.result }}" \
+            "${{ needs.validate.result }}" \
+            "${{ needs.plan-fixture.result }}" \
             "${{ needs.plan-hub.result }}" \
-            "${{ needs.resolve-misc-core.result }}" \
-            "${{ needs.plan-misc-core-live.result }}"; do
+            "${{ needs.plan-live.result }}"; do
             if [[ "$outcome" == "failure" || "$outcome" == "cancelled" ]]; then
               fail=1
             fi
           done
+          # Skipped plan jobs are OK when their matrix was empty.
           if [[ "$fail" -eq 1 ]]; then
             echo "::error::One or more Terraform jobs failed"
+            echo "stacks=${{ needs.detect-stacks.outputs.stack_ids }}"
             exit 1
           fi
-          echo "Terraform validate/plan gate passed."
+          echo "Terraform validate/plan gate passed (stacks=${{ needs.detect-stacks.outputs.stack_ids }})."

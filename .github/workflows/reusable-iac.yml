@@ -66,6 +66,11 @@ on:
         type: string
         required: false
         default: qemu
+      oci_self_pull:
+        description: When true, module pulls OCI image itself (no ostemplate required for lxc)
+        type: boolean
+        required: false
+        default: false
       terraform_version:
         type: string
         required: false
@@ -419,8 +424,8 @@ jobs:
           KIND="${{ inputs.guest_kind }}"
           if [[ "${{ inputs.manage }}" == "true" ]]; then
             if [[ "$KIND" == "lxc" ]]; then
-              if [[ -z "${{ inputs.ostemplate }}" ]]; then
-                echo "::error::manage=true (lxc) requires ostemplate (PVE vztmpl volume id)."
+              if [[ -z "${{ inputs.ostemplate }}" && "${{ inputs.oci_self_pull }}" != "true" ]]; then
+                echo "::error::manage=true (lxc) requires ostemplate (PVE vztmpl volume id) or oci_self_pull=true."
                 exit 1
               fi
             elif [[ -z "${{ inputs.clone_vmid }}" ]]; then

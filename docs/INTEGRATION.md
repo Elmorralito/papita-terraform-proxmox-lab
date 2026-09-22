@@ -91,7 +91,9 @@ Hub dispatch-apply.yml
 | Client `workflow_dispatch` `hub_event=apply` | Hub apply                                                                          |
 | Hub operator                                 | `gh workflow run dispatch-apply.yml -f client_id=… -f command=apply`               |
 
-**Hub registry** (`connectors/clients.registry.yaml`): maps `client_id` → `repository`, `guest_kind` (`qemu`|`lxc`), `clone_vmid` or `ostemplate`, `apply_manage`, optional `manifest`. Clients never pass Proxmox/MinIO secrets or template IDs.
+**Hub registry** (`connectors/clients.registry.yaml`): maps `client_id` → `repository`, `guest_kind` (`qemu`|`lxc`), `clone_vmid` or `ostemplate` (or `oci_self_pull: true` for module-managed OCI pulls), `apply_manage`, optional `manifest`. Clients never pass Proxmox/MinIO secrets or template IDs.
+
+**In-hub CI stacks** (`connectors/stacks.registry.yaml`): path-triggered validate/plan/apply matrices consumed by `.github/workflows/terraform.yml` (generic `tf-validate` / `tf-plan` / `tf-apply` + live `reusable-iac`).
 
 **Hub secrets:** `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`, `PAPITA_CLIENT_READ_TOKEN`.
 
@@ -100,13 +102,13 @@ Hub dispatch-apply.yml
 #### Lab template prerequisite
 
 - **QEMU spokes:** apply clones a Proxmox **template** (`clone_vmid`, registry default **9000**).
-- **LXC spokes (misc-core):** apply needs an **ostemplate** volume id on PVE (registry `ostemplate`).
+- **LXC / OCI spokes (misc-core):** either registry `ostemplate` **or** `oci_self_pull: true` (module pulls official postgres OCI into `truenas-nfs-media`).
 
-In-hub misc-core also applies on **push to main** via `.github/workflows/terraform.yml` (`apply-misc-core`) after `plan-misc-core-live`.
+In-hub stacks with `apply_on_main: true` (see `connectors/stacks.registry.yaml`) apply on **push to main** via `.github/workflows/terraform.yml` → `tf-apply.yml` after generic validate/plan succeed.
 
 ### PR merge gate (plan only)
 
-See [CI.md](./CI.md). PRs to `main` must pass `fmt-validate`, fixture example plans, hub MinIO plan, and **`plan-misc-core-live`** on the `papita-lab` runner. **No apply on pull_request.**
+See [CI.md](./CI.md). Prefer required check **`terraform-gate`**. Selected stacks get generic validate + fixture/hub/live plans. **No apply on pull_request.**
 
 ### Consumer pattern (this repo)
 

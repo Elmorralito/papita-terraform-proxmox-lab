@@ -34,14 +34,15 @@ clients:
     apply_manage: false
     prefer_apply_after_plan: false
 
-  # In-hub misc-core PostgreSQL LXC (plan on PR, apply on main via terraform.yml).
+  # In-hub misc-core PostgreSQL OCI CT.
+  # CI: connectors/stacks.registry.yaml (path-triggered generic validate/plan/apply).
+  # Module pulls docker.io/library/postgres into truenas-nfs-media (no ostemplate).
   misc-core:
     repository: Elmorralito/papita-terraform-proxmox-lab
     env: lab
     working_directory: examples/misc-core/infra
     manifest: examples/misc-core/.papita/iac.yaml
     guest_kind: lxc
-    # Present on cluster (also mirrored on local):
-    ostemplate: truenas-nfs-media:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst
+    oci_self_pull: true
     apply_manage: true
     prefer_apply_after_plan: false
