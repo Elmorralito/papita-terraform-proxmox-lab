@@ -24,8 +24,11 @@ application container** (Proxmox VE 9.1+ / `proxmox_oci_image`) from the officia
 
 ## Migration note
 
-Replacing the previous Debian LXC at VMID 230 with this OCI CT is a **replace**.
-Back up / destroy the old guest before apply; empty PGDATA is required for image init.
+Replacing the previous Debian LXC at VMID 230 with this OCI CT is a **replace**
+(PVE cannot shrink the existing 128G rootfs to 16G). Bump
+`guest_replace_generation` (default already set for the OCI cutover) so Terraform
+destroys and recreates the guest with 16G root + 128G PGDATA mount. Back up any
+data first; empty PGDATA is required for image init.
 
 <!-- BEGIN_TF_DOCS -->
 misc-core — lab "core" misc services.
@@ -46,6 +49,7 @@ Default asset: HA PostgreSQL OCI application container on LAN
 | ---- | ------- |
 | <a name="provider_proxmox"></a> [proxmox](#provider\_proxmox) | 0.113.1 |
 | <a name="provider_random"></a> [random](#provider\_random) | 3.9.1 |
+| <a name="provider_terraform"></a> [terraform](#provider\_terraform) | n/a |
 
 ## Modules
 
@@ -60,6 +64,7 @@ No modules.
 | [proxmox_oci_image.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/oci_image) | resource |
 | [proxmox_virtual_environment_container.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/virtual_environment_container) | resource |
 | [random_password.postgres](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/password) | resource |
+| [terraform_data.guest_replace](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
 
 ## Inputs
 
@@ -69,6 +74,7 @@ No modules.
 | <a name="input_credential_rotation_epoch"></a> [credential\_rotation\_epoch](#input\_credential\_rotation\_epoch) | Bump to regenerate POSTGRES\_PASSWORD in Terraform state and CT env.<br/>Official image only applies POSTGRES\_PASSWORD on first init of an empty<br/>PGDATA volume — after data exists, also run ALTER ROLE inside the CT<br/>(see credentials\_rotation output). | `number` | `1` | no |
 | <a name="input_data_disk_gb"></a> [data\_disk\_gb](#input\_data\_disk\_gb) | Persistent PGDATA volume size (GiB) on HA storage. | `number` | `128` | no |
 | <a name="input_dns_servers"></a> [dns\_servers](#input\_dns\_servers) | n/a | `list(string)` | <pre>[<br/>  "172.16.0.1"<br/>]</pre> | no |
+| <a name="input_guest_replace_generation"></a> [guest\_replace\_generation](#input\_guest\_replace\_generation) | Bump to force destroy/recreate of the CT. Required when migrating disk layout<br/>(PVE cannot shrink rootfs; Debian LXC 128G → OCI 16G root + 128G PGDATA mount). | `number` | `2` | no |
 | <a name="input_ha_nodes"></a> [ha\_nodes](#input\_ha\_nodes) | PVE nodes for HA node-affinity (PVE 9+; replaces legacy ha\_group). | `list(string)` | n/a | yes |
 | <a name="input_ipv4_address"></a> [ipv4\_address](#input\_ipv4\_address) | Static LAN address as CIDR (host bits + mask matching lan). | `string` | `"172.16.20.10/16"` | no |
 | <a name="input_lan_cidr"></a> [lan\_cidr](#input\_lan\_cidr) | Used to validate ipv4\_address is inside the lab LAN. | `string` | n/a | yes |
