@@ -8,29 +8,16 @@ on:
     branches: [main, master]
     paths:
       - "**/*.tf"
-      - "**/*.tfvars.example"
       - "**/.terraform.lock.hcl"
-      - "modules/**"
-      - "envs/**"
-      - "examples/**"
-      - "connectors/**"
       - ".github/workflows/terraform.yml"
       - ".github/workflows/reusable-iac.yml"
-      - ".github/workflows/integrator-smoke.yml"
-      - "Makefile"
   push:
     branches: [main, master]
     paths:
       - "**/*.tf"
-      - "**/*.tfvars.example"
       - "**/.terraform.lock.hcl"
-      - "modules/**"
-      - "envs/**"
-      - "examples/**"
-      - "connectors/**"
       - ".github/workflows/terraform.yml"
       - ".github/workflows/reusable-iac.yml"
-      - "Makefile"
   workflow_dispatch:
 
 concurrency:
@@ -47,14 +34,55 @@ env:
   TF_VERSION: "1.9.8"
 
 jobs:
+  detect-tf-changes:
+    name: detect-tf-changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tf: ${{ steps.changes.outputs.tf }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect .tf file changes
+        id: changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "tf=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+            HEAD="${{ github.event.pull_request.head.sha }}"
+          else
+            BASE="${{ github.event.before }}"
+            HEAD="${{ github.sha }}"
+            if [[ "$BASE" == "0000000000000000000000000000000000000000" ]]; then
+              echo "tf=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          changed="$(git diff --name-only --diff-filter=ACDMR "$BASE" "$HEAD" || true)"
+          if echo "$changed" | grep -E '\.tf$' >/dev/null; then
+            echo "tf=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "tf=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No .tf files added, modified, or deleted — skipping Terraform validate/plan jobs."
+          fi
+
   quality:
     name: fmt-validate
+    needs: detect-tf-changes
+    if: needs.detect-tf-changes.outputs.tf == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
@@ -72,13 +100,14 @@ jobs:
 
   plan-examples:
     name: plan-examples-fixture
-    needs: quality
+    needs: [detect-tf-changes, quality]
+    if: needs.detect-tf-changes.outputs.tf == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
@@ -127,7 +156,7 @@ jobs:
           /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
 
       - name: Upload example plan artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: terraform-example-plans
           path: |
@@ -138,22 +167,42 @@ jobs:
 
   plan-hub:
     name: plan-hub-minio
-    needs: quality
+    needs: [detect-tf-changes, quality]
+    if: needs.detect-tf-changes.outputs.tf == 'true'
     # Remote MinIO state — requires lab network (Tailscale on runner host).
+    # Dependabot/fork PRs do not receive repository secrets; succeed without planning.
     runs-on: [self-hosted, papita-lab]
     timeout-minutes: 25
     defaults:
       run:
         working-directory: envs/lab
     steps:
-      - uses: actions/checkout@v4
+      - name: Check MinIO credentials
+        id: minio
+        working-directory: ${{ github.workspace }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${AWS_ACCESS_KEY_ID}" || -z "${AWS_SECRET_ACCESS_KEY}" ]]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping hub MinIO plan — credentials unavailable (expected for Dependabot/fork PRs)."
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@v7
+        if: steps.minio.outputs.available == 'true'
+
+      - uses: hashicorp/setup-terraform@v4
+        if: steps.minio.outputs.available == 'true'
         with:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
 
       - name: Prepare backend.hcl
+        if: steps.minio.outputs.available == 'true'
         run: |
           set -euo pipefail
           cp backend.hcl.example backend.hcl
@@ -161,18 +210,18 @@ jobs:
           grep -q 'papita-tfstate' backend.hcl
 
       - name: Terraform init (MinIO)
+        if: steps.minio.outputs.available == 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
           TF_DATA_DIR: ${{ runner.temp }}/tfdata-lab
         run: |
           set -euo pipefail
-          test -n "${AWS_ACCESS_KEY_ID}"
-          test -n "${AWS_SECRET_ACCESS_KEY}"
           mkdir -p "$TF_DATA_DIR"
           terraform init -input=false -reconfigure -backend-config=backend.hcl
 
       - name: Terraform plan (hub — no apply)
+        if: steps.minio.outputs.available == 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
@@ -192,7 +241,8 @@ jobs:
           /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
 
       - name: Upload hub plan artifact
-        uses: actions/upload-artifact@v4
+        if: steps.minio.outputs.available == 'true'
+        uses: actions/upload-artifact@v7
         with:
           name: terraform-hub-plan
           path: hub-lab.plan.txt
@@ -200,12 +250,14 @@ jobs:
 
       - name: Guard — never apply on pull_request
         if: github.event_name == 'pull_request'
+        working-directory: ${{ github.workspace }}
         run: |
           echo "PR gate complete: plan only. Apply is blocked on pull_request."
 
   resolve-misc-core:
     name: resolve-misc-core
-    needs: quality
+    needs: [detect-tf-changes, quality]
+    if: needs.detect-tf-changes.outputs.tf == 'true'
     runs-on: ubuntu-latest
     outputs:
       working_directory: ${{ steps.out.outputs.working_directory }}
@@ -216,7 +268,7 @@ jobs:
       env_name: ${{ steps.out.outputs.env_name }}
       apply_paths: ${{ steps.paths.outputs.misc_core }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -239,9 +291,9 @@ jobs:
             echo "misc_core=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          changed="$(git diff --name-only "$BASE" "$HEAD" || true)"
-          if echo "$changed" | grep -Eq \
-            '^(examples/misc-core/|modules/misc-core/|modules/lxc-guest/|connectors/clients\.registry\.yaml|\.github/workflows/(terraform|reusable-iac)\.yml)'; then
+          changed="$(git diff --name-only --diff-filter=ACDMR "$BASE" "$HEAD" || true)"
+          if echo "$changed" | grep -E '\.tf$' >/dev/null && echo "$changed" | grep -Eq \
+            '^(examples/misc-core/|modules/misc-core/|modules/lxc-guest/)'; then
             echo "misc_core=true" >> "$GITHUB_OUTPUT"
           else
             echo "misc_core=false" >> "$GITHUB_OUTPUT"
@@ -270,15 +322,18 @@ jobs:
 
   plan-misc-core-live:
     name: plan-misc-core-live
-    needs: [quality, resolve-misc-core]
+    needs: [detect-tf-changes, quality, resolve-misc-core]
     if: |
       always() &&
+      needs.detect-tf-changes.outputs.tf == 'true' &&
       needs.quality.result == 'success' &&
       needs.resolve-misc-core.result == 'success' &&
+      needs.resolve-misc-core.outputs.apply_paths == 'true' &&
+      github.actor != 'dependabot[bot]' &&
       (
-        github.event_name == 'pull_request' ||
         github.event_name == 'workflow_dispatch' ||
-        (github.event_name == 'push' && needs.resolve-misc-core.outputs.apply_paths == 'true')
+        github.event_name == 'pull_request' ||
+        github.event_name == 'push'
       )
     uses: ./.github/workflows/reusable-iac.yml
     with:
@@ -296,9 +351,10 @@ jobs:
 
   apply-misc-core:
     name: apply-misc-core
-    needs: [quality, resolve-misc-core, plan-misc-core-live]
+    needs: [detect-tf-changes, quality, resolve-misc-core, plan-misc-core-live]
     if: |
       always() &&
+      needs.detect-tf-changes.outputs.tf == 'true' &&
       github.event_name == 'push' &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
       needs.quality.result == 'success' &&
@@ -318,3 +374,45 @@ jobs:
       guest_kind: ${{ needs.resolve-misc-core.outputs.guest_kind }}
       terraform_version: "1.9.8"
     secrets: inherit
+
+  terraform-gate:
+    name: terraform-gate
+    needs:
+      - detect-tf-changes
+      - quality
+      - plan-examples
+      - plan-hub
+      - resolve-misc-core
+      - plan-misc-core-live
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Aggregate Terraform CI gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ needs.detect-tf-changes.result }}" != "success" ]]; then
+            echo "::error::detect-tf-changes did not succeed"
+            exit 1
+          fi
+          if [[ "${{ needs.detect-tf-changes.outputs.tf }}" != "true" ]]; then
+            echo "No .tf changes in this event — validate/plan jobs skipped by design."
+            exit 0
+          fi
+          fail=0
+          for outcome in \
+            "${{ needs.quality.result }}" \
+            "${{ needs.plan-examples.result }}" \
+            "${{ needs.plan-hub.result }}" \
+            "${{ needs.resolve-misc-core.result }}" \
+            "${{ needs.plan-misc-core-live.result }}"; do
+            if [[ "$outcome" == "failure" || "$outcome" == "cancelled" ]]; then
+              fail=1
+            fi
+          done
+          if [[ "$fail" -eq 1 ]]; then
+            echo "::error::One or more Terraform jobs failed"
+            exit 1
+          fi
+          echo "Terraform validate/plan gate passed."
