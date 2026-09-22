@@ -1,6 +1,6 @@
 # GHA-native Atlantis merge authority — PR comments only (docs/ATLANTIS.md).
 # Commands (exact, start of line):
-#   atlantis apply   → authorize → apply live → merge → delete branch
+#   atlantis apply   → authorize → merge → apply live on main → delete branch
 #   merge no apply   → authorize → refuse if Terraform/IaC touched → merge → delete
 # IMPORTANT: issue_comment workflows only run from the default branch.
 # This file must exist on main for comments to trigger.
@@ -108,7 +108,7 @@ jobs:
           echo "command=${COMMAND}" >> "$GITHUB_OUTPUT"
 
           if [[ "$COMMAND" == "apply" ]]; then
-            ack_command "$LABEL" "validating, then deploy → merge → delete branch."
+            ack_command "$LABEL" "validating, then merge → apply on main → delete branch."
           else
             ack_command "$LABEL" "validating (no Terraform/IaC), then merge → delete branch."
           fi
@@ -248,7 +248,7 @@ jobs:
 
           BODY_FILE=$(mktemp)
           if [[ "$COMMAND" == "apply" ]]; then
-            echo "✅ **${LABEL}** CI green — deploying (if live projects), then merge + delete branch." >"$BODY_FILE"
+            echo "✅ **${LABEL}** CI green — merging, then applying live projects on main (if any)." >"$BODY_FILE"
           else
             echo "✅ **${LABEL}** CI green — checking for Terraform/IaC, then merge + delete branch." >"$BODY_FILE"
           fi
@@ -329,13 +329,62 @@ jobs:
             echo "terraform_touch=false"
           } >> "$GITHUB_OUTPUT"
 
-  apply:
-    name: atlantis apply (${{ matrix.name }})
+  merge:
+    name: merge + delete branch
     needs: [gate]
     if: |
       needs.gate.outputs.should_run == 'true' &&
+      needs.gate.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Merge PR and delete branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ needs.gate.outputs.pr_number }}
+          HEAD_REF: ${{ needs.gate.outputs.head_ref }}
+          COMMAND: ${{ needs.gate.outputs.command }}
+          COUNT: ${{ needs.gate.outputs.count }}
+        run: |
+          set -euo pipefail
+          if [[ "$COMMAND" == "merge-no-apply" ]]; then
+            NOTE="_Merged via \`merge no apply\` (no Terraform/IaC deploy)._"
+            TITLE="Merge no apply"
+          elif [[ "$COUNT" == "0" ]]; then
+            NOTE="_No live Atlantis projects matched this PR — merge only (nothing to deploy)._"
+            TITLE="Atlantis apply"
+          else
+            NOTE="_PR merged to \`${{ needs.gate.outputs.base_ref }}\`; live apply runs next on \`papita-lab\`._"
+            TITLE="Atlantis apply"
+          fi
+
+          if ! gh pr merge "$PR" --merge --delete-branch; then
+            echo "::warning::gh pr merge --delete-branch failed; trying merge then delete ref"
+            gh pr merge "$PR" --merge
+            gh api --method DELETE "repos/${{ github.repository }}/git/refs/heads/${HEAD_REF}" || true
+          fi
+
+          BODY_FILE=$(mktemp)
+          {
+            echo "✅ **${TITLE}** — PR #${PR} merged and branch \`${HEAD_REF}\` deleted."
+            echo
+            echo "${NOTE}"
+            echo
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } > "$BODY_FILE"
+          gh api --method POST "repos/${{ github.repository }}/issues/${PR}/comments" \
+            -F body=@"$BODY_FILE" >/dev/null
+          rm -f "$BODY_FILE"
+
+  apply:
+    name: atlantis apply (${{ matrix.name }})
+    needs: [gate, merge]
+    if: |
+      needs.gate.outputs.should_run == 'true' &&
       needs.gate.outputs.command == 'apply' &&
-      needs.gate.outputs.count != '0'
+      needs.gate.outputs.count != '0' &&
+      needs.merge.result == 'success'
     runs-on: [self-hosted, papita-lab]
     timeout-minutes: 45
     strategy:
@@ -346,7 +395,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.gate.outputs.head_sha }}
+          # Apply the merged tip of the base branch (not the deleted PR head).
+          ref: ${{ needs.gate.outputs.base_ref }}
+          fetch-depth: 1
 
       - uses: hashicorp/setup-terraform@v4
         with:
@@ -375,7 +426,7 @@ jobs:
           test -n "${PROXMOX_VE_API_TOKEN}"
           test -n "${PROXMOX_VE_ENDPOINT}"
           # Prefer apply helper from the workflow revision (default branch). Fall
-          # back to the PR-head copy so applies work before that helper lands on main.
+          # back to the checked-out main tree so applies work once the helper lands.
           git fetch --no-tags --depth=1 origin "${{ github.sha }}"
           if git cat-file -e "${{ github.sha }}:.github/scripts/atlantis_ci_apply.sh" 2>/dev/null; then
             git checkout "${{ github.sha }}" -- .github/scripts/atlantis_ci_apply.sh
@@ -393,18 +444,18 @@ jobs:
           if-no-files-found: warn
 
   finish:
-    name: merge + delete branch
-    needs: [gate, apply]
+    name: report result
+    needs: [gate, merge, apply]
     if: |
       always() &&
       !cancelled() &&
       needs.gate.outputs.should_run == 'true' &&
       needs.gate.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
-      - name: Comment failure
-        if: needs.apply.result == 'failure' || needs.apply.result == 'cancelled'
+      - name: Comment merge failure
+        if: needs.merge.result == 'failure' || needs.merge.result == 'cancelled'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -412,49 +463,45 @@ jobs:
         run: |
           set -euo pipefail
           gh api --method POST "repos/${{ github.repository }}/issues/${PR}/comments" \
-            -f body="❌ **Atlantis apply** failed — PR not merged. See [Actions run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})." >/dev/null
+            -f body="❌ **Merge** failed — PR not merged / apply not run. See [Actions run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})." >/dev/null
           exit 1
 
-      - name: Merge PR and delete branch
+      - name: Comment apply failure
         if: |
-          needs.apply.result == 'success' ||
-          (needs.apply.result == 'skipped' && needs.gate.outputs.command == 'merge-no-apply') ||
-          (needs.apply.result == 'skipped' && needs.gate.outputs.command == 'apply' && needs.gate.outputs.count == '0')
+          needs.merge.result == 'success' &&
+          (needs.apply.result == 'failure' || needs.apply.result == 'cancelled')
         env:
           GH_TOKEN: ${{ github.token }}
-          # finish has no checkout; `gh pr merge` needs an explicit repo.
           GH_REPO: ${{ github.repository }}
           PR: ${{ needs.gate.outputs.pr_number }}
-          HEAD_REF: ${{ needs.gate.outputs.head_ref }}
+        run: |
+          set -euo pipefail
+          gh api --method POST "repos/${{ github.repository }}/issues/${PR}/comments" \
+            -f body="⚠️ **Atlantis apply** failed after merge — code is on \`${{ needs.gate.outputs.base_ref }}\` but live deploy did not finish. See [Actions run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Re-run via \`dispatch-apply.yml\` or a follow-up PR." >/dev/null
+          exit 1
+
+      - name: Comment apply success
+        if: |
+          needs.merge.result == 'success' &&
+          (needs.apply.result == 'success' ||
+           (needs.apply.result == 'skipped' && needs.gate.outputs.command == 'merge-no-apply') ||
+           (needs.apply.result == 'skipped' && needs.gate.outputs.command == 'apply' && needs.gate.outputs.count == '0'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ needs.gate.outputs.pr_number }}
           COMMAND: ${{ needs.gate.outputs.command }}
           COUNT: ${{ needs.gate.outputs.count }}
         run: |
           set -euo pipefail
           if [[ "$COMMAND" == "merge-no-apply" ]]; then
-            NOTE="_Merged via \`merge no apply\` (no Terraform/IaC deploy)._"
-            TITLE="Merge no apply"
+            BODY="✅ **Merge no apply** complete — no live deploy."
           elif [[ "$COUNT" == "0" ]]; then
-            NOTE="_No live Atlantis projects matched this PR — merge only (nothing to deploy)._"
-            TITLE="Atlantis apply"
+            BODY="✅ **Atlantis apply** complete — merged; no live projects to deploy."
           else
-            NOTE="_Deployed via \`atlantis apply\` on self-hosted \`papita-lab\`._"
-            TITLE="Atlantis apply"
+            BODY="✅ **Atlantis apply** complete — merged to \`${{ needs.gate.outputs.base_ref }}\` and live deploy finished on \`papita-lab\`."
           fi
-
-          if ! gh pr merge "$PR" --merge --delete-branch; then
-            echo "::warning::gh pr merge --delete-branch failed; trying merge then delete ref"
-            gh pr merge "$PR" --merge
-            gh api --method DELETE "repos/${{ github.repository }}/git/refs/heads/${HEAD_REF}" || true
-          fi
-
-          BODY_FILE=$(mktemp)
-          {
-            echo "✅ **${TITLE}** complete — PR #${PR} merged and branch \`${HEAD_REF}\` deleted."
-            echo
-            echo "${NOTE}"
-            echo
-            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          } > "$BODY_FILE"
           gh api --method POST "repos/${{ github.repository }}/issues/${PR}/comments" \
-            -F body=@"$BODY_FILE" >/dev/null
-          rm -f "$BODY_FILE"
+            -f body="${BODY}
+
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >/dev/null
