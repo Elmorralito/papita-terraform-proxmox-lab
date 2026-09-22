@@ -186,7 +186,7 @@ jobs:
       terraform_version: "1.9.8"
     secrets: inherit
 
-  # FOSS policy gate (OPA/Checkov/Trivy) + optional Infracost — parallel with plans.
+  # FOSS policy gate (OPA/Checkov/Trivy) — parallel with plans.
   policy:
     name: policy
     needs: [detect-stacks, validate]

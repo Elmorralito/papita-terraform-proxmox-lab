@@ -1,12 +1,9 @@
-# FOSS policy / security / cost gates (OPA Conftest, Checkov, Trivy, optional Infracost).
+# FOSS policy / security gates (OPA Conftest, Checkov, Trivy).
 # Replaces mandatory PR sandbox apply+destroy — see policy/README.md.
 name: tf-policy
 
 on:
   workflow_call:
-    secrets:
-      INFRACOST_API_KEY:
-        required: false
 
 permissions:
   contents: read
@@ -95,92 +92,3 @@ jobs:
           exit-code: "1"
           ignore-unfixed: true
           skip-dirs: .git,.terraform,.cache,node_modules,examples
-
-  # Optional cost estimate — visible skip when INFRACOST_API_KEY is unset.
-  infracost:
-    name: infracost (optional)
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: "1.9.8"
-          terraform_wrapper: false
-
-      - name: Detect Infracost API key
-        id: key
-        env:
-          INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
-        run: |
-          set -euo pipefail
-          if [[ -n "${INFRACOST_API_KEY:-}" ]]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-            echo "INFRACOST_API_KEY is set — will run fixture-plan cost breakdown"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::INFRACOST_API_KEY unset — skipping Infracost (add repo secret to enable)"
-            {
-              echo "## Infracost"
-              echo
-              echo "Skipped: repository secret \`INFRACOST_API_KEY\` is not configured."
-              echo "Get a free key at https://www.infracost.io/ and add it under Settings → Secrets."
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Setup Infracost
-        if: steps.key.outputs.present == 'true'
-        uses: infracost/actions/setup@e9d6e6cd65e168e76b0de50ff9957d2fe8bb1832 # v3
-        with:
-          api-key: ${{ secrets.INFRACOST_API_KEY }}
-
-      - name: Fixture plan JSON for Infracost (misc-core)
-        if: steps.key.outputs.present == 'true'
-        working-directory: stacks/misc-core/infra
-        env:
-          TF_DATA_DIR: ${{ runner.temp }}/tf-infracost-misc-core
-        run: |
-          set -euo pipefail
-          mkdir -p "$TF_DATA_DIR"
-          terraform init -input=false -backend=false -reconfigure
-          set +e
-          terraform plan -input=false -no-color -detailed-exitcode \
-            -var='use_fixture=true' -var='use_remote_state=false' \
-            -out=tfplan.infracost
-          code=$?
-          set -e
-          if [[ "$code" -eq 1 ]]; then
-            echo "::error::terraform plan for Infracost failed"
-            exit 1
-          fi
-          terraform show -json tfplan.infracost > "$GITHUB_WORKSPACE/misc-core.infracost-plan.json"
-
-      - name: Infracost breakdown + PR comment
-        if: steps.key.outputs.present == 'true'
-        env:
-          INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          # Proxmox/custom resources often show as unsupported — still posts a real Infracost comment.
-          infracost breakdown \
-            --path "$GITHUB_WORKSPACE/misc-core.infracost-plan.json" \
-            --format json \
-            --out-file /tmp/infracost.json
-          infracost output --path /tmp/infracost.json --format table | tee /tmp/infracost.txt
-          {
-            echo "## Infracost"
-            echo
-            echo '```'
-            cat /tmp/infracost.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          infracost comment github \
-            --path /tmp/infracost.json \
-            --repo "$GITHUB_REPOSITORY" \
-            --pull-request "${{ github.event.pull_request.number }}" \
-            --github-token "$GITHUB_TOKEN" \
-            --behavior update
