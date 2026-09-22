@@ -66,7 +66,8 @@ variable "sandbox_pr" {
   nullable    = true
 
   validation {
-    condition     = var.sandbox_pr == null || var.sandbox_pr > 0
+    # Ternary avoids evaluating `> 0` when null (TF || still evaluates both sides).
+    condition     = var.sandbox_pr == null ? true : var.sandbox_pr > 0
     error_message = "sandbox_pr must be null or a positive PR number."
   }
 }
@@ -78,7 +79,7 @@ variable "sandbox_vmid" {
   nullable    = true
 
   validation {
-    condition     = var.sandbox_vmid == null || (var.sandbox_vmid >= 850 && var.sandbox_vmid <= 899)
+    condition     = var.sandbox_vmid == null ? true : (var.sandbox_vmid >= 850 && var.sandbox_vmid <= 899)
     error_message = "sandbox_vmid must be null or in band 850–899."
   }
 }
