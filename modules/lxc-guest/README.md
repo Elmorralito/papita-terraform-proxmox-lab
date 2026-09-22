@@ -65,6 +65,7 @@ No modules.
 | <a name="input_started"></a> [started](#input\_started) | n/a | `bool` | `true` | no |
 | <a name="input_storage"></a> [storage](#input\_storage) | PVE storage for rootfs. Use HA-capable shared storage (e.g. truenas-nfs-main) when ha\_enabled. | `string` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | Proxmox guest tags (alphanumeric, '.', '\_', '-' only; no '='). | `list(string)` | `[]` | no |
+| <a name="input_timeout_delete"></a> [timeout\_delete](#input\_timeout\_delete) | Seconds allowed for CT destroy/replace. BPG always force-stops (ForceStop) before<br/>delete; this budget must exceed the PVE shutdown+force window (provider uses timeout-5). | `number` | `300` | no |
 | <a name="input_unprivileged"></a> [unprivileged](#input\_unprivileged) | n/a | `bool` | `true` | no |
 | <a name="input_vmid"></a> [vmid](#input\_vmid) | n/a | `number` | n/a | yes |
 

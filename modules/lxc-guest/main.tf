@@ -73,6 +73,15 @@ variable "started" {
   default = true
 }
 
+variable "timeout_delete" {
+  type        = number
+  description = <<-EOT
+    Seconds allowed for CT destroy/replace. BPG always force-stops (ForceStop) before
+    delete; this budget must exceed the PVE shutdown+force window (provider uses timeout-5).
+  EOT
+  default     = 300
+}
+
 variable "description" {
   type    = string
   default = "Managed by papita-terraform-proxmox-lab"
@@ -187,6 +196,11 @@ resource "proxmox_virtual_environment_container" "guest" {
   unprivileged = var.unprivileged
 
   start_on_boot = true
+
+  # BPG has no stop_on_destroy for CTs; containerDelete always Shutdown(ForceStop=true).
+  # Raise timeout_delete so hung OCI/LXC guests still force-stop during replace.
+  timeout_delete   = var.timeout_delete
+  purge_on_destroy = true
 
   cpu {
     cores = var.cores

@@ -38,8 +38,10 @@ No modules.
 | <a name="input_name"></a> [name](#input\_name) | n/a | `string` | n/a | yes |
 | <a name="input_node"></a> [node](#input\_node) | n/a | `string` | n/a | yes |
 | <a name="input_started"></a> [started](#input\_started) | n/a | `bool` | `true` | no |
+| <a name="input_stop_on_destroy"></a> [stop\_on\_destroy](#input\_stop\_on\_destroy) | Force-stop (not ACPI shutdown) the VM before destroy/replace. Required for hung guests. | `bool` | `true` | no |
 | <a name="input_storage"></a> [storage](#input\_storage) | n/a | `string` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | Proxmox guest tags (alphanumeric, '.', '\_', '-' only; no '='). | `list(string)` | `[]` | no |
+| <a name="input_timeout_stop_vm"></a> [timeout\_stop\_vm](#input\_timeout\_stop\_vm) | Seconds to wait for VM stop during destroy/replace. | `number` | `300` | no |
 | <a name="input_vmid"></a> [vmid](#input\_vmid) | n/a | `number` | n/a | yes |
 
 ## Outputs
