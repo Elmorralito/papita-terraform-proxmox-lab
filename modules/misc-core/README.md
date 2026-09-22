@@ -37,6 +37,8 @@ This module:
 3. Enrolls HA (`state = started`) only after that patch so the first start has
    `POSTGRES_*`.
 4. Uses `lifecycle.ignore_changes = [started]` so HA owns power without TF drift.
+5. Sets `network_interface.host_managed = true` so PVE applies static IP/gw
+   (OCI entrypoint does not bring up `eth0`).
 
 Do **not** bump `guest_replace_generation` solely to “fix” missing env —
 recreate hits the same create path; the bootstrap provisioner is the fix.
