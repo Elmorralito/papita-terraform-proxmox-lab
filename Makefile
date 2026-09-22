@@ -1,8 +1,7 @@
-.PHONY: fmt fmt-check init validate plan apply consumer-init consumer-plan schema-check smm-plan misc-core-plan
+.PHONY: fmt fmt-check init validate plan apply schema-check misc-core-plan stacks-resolve
 
 ENV := envs/lab
-CONSUMER := examples/consumer-app/infra
-MISC_CORE := examples/misc-core/infra
+MISC_CORE := stacks/misc-core/infra
 
 fmt:
 	terraform fmt -recursive
@@ -24,19 +23,11 @@ apply: init
 
 schema-check:
 	pip install -q check-jsonschema pyyaml
-	check-jsonschema --schemafile connectors/iac.schema.json examples/consumer-app/.papita/iac.yaml
-	check-jsonschema --schemafile connectors/iac.schema.json examples/client-save-ma-money/.papita/iac.yaml
-	check-jsonschema --schemafile connectors/iac.schema.json examples/misc-core/.papita/iac.yaml
+	check-jsonschema --schemafile connectors/iac.schema.json stacks/misc-core/.papita/iac.yaml
 
-consumer-init:
-	cd $(CONSUMER) && terraform init -input=false -backend=false
-
-consumer-plan: consumer-init
-	cd $(CONSUMER) && terraform plan -input=false -var='use_fixture=true' -var='use_remote_state=false'
-
-smm-plan:
-	cd examples/client-save-ma-money/infra && terraform init -input=false -backend=false && \
-	  terraform plan -input=false -var='use_fixture=true' -var='use_remote_state=false'
+stacks-resolve:
+	python3 -m pip install -q pyyaml
+	python3 .github/scripts/resolve_stacks.py --all --json
 
 misc-core-plan:
 	cd $(MISC_CORE) && terraform init -input=false -backend=false -reconfigure && \

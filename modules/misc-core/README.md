@@ -1,59 +1,89 @@
 # misc-core
 
-Composed module for lab **core misc** services. Ships a **PostgreSQL LXC** with fixed sizing:
+Composed module for lab **core misc** services. Ships an **HA PostgreSQL OCI
+application container** (Proxmox VE 9.1+ / `proxmox_oci_image`) from the official
+[`postgres`](https://hub.docker.com/_/postgres) image.
 
 | Spec | Value |
 |------|--------|
-| CPU | 2 |
-| RAM | 4 GiB |
-| Disk | 128 GiB |
-| HA | enrolled (`ha_group`, shared storage) |
+| CPU / RAM | 2 / 4 GiB |
+| Rootfs | 16 GiB on HA storage (`truenas-nfs-main`) |
+| PGDATA mount | 128 GiB on HA storage at `/var/lib/postgresql` (18+: data under `…/18/docker`) |
+| OCI pull store | `truenas-nfs-media` (vztmpl) |
+| Default image | `docker.io/library/postgres:18` |
+| HA | enrolled (`ha_group`) |
 | Network | static LAN + gateway from facts |
 | NIC FW | enabled (egress policy enforced on edge) |
 
-Wraps [`../lxc-guest`](../lxc-guest). PostgreSQL packages are **not** installed by Terraform — see `postgres` output for bootstrap intent.
+## Credentials
+
+- `random_password` generates `POSTGRES_PASSWORD` (sensitive TF state).
+- Same value is injected as CT `environment_variables` (replicated via Proxmox pmxcfs).
+- Sensitive output: `postgres_credentials`.
+- Rotation: bump `credential_rotation_epoch`, then `ALTER ROLE` if PGDATA already exists (see `credentials_rotation` output). Official image ignores `POSTGRES_PASSWORD` after first init.
+
+## Migration note
+
+Replacing the previous Debian LXC at VMID 230 with this OCI CT is a **replace**.
+Back up / destroy the old guest before apply; empty PGDATA is required for image init.
 
 <!-- BEGIN_TF_DOCS -->
-misc-core — lab “core” misc services.
-Default asset: HA PostgreSQL LXC on LAN (2 CPU / 4 GiB / 128 GiB).
+misc-core — lab "core" misc services.
+Default asset: HA PostgreSQL OCI application container on LAN
+(official docker.io/library/postgres image -> truenas-nfs-media vztmpl).
 
 ## Requirements
 
 | Name | Version |
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0 |
-| <a name="requirement_proxmox"></a> [proxmox](#requirement\_proxmox) | ~> 0.73.0 |
+| <a name="requirement_proxmox"></a> [proxmox](#requirement\_proxmox) | ~> 0.113.1 |
+| <a name="requirement_random"></a> [random](#requirement\_random) | ~> 3.6 |
 
 ## Providers
 
-No providers.
+| Name | Version |
+| ---- | ------- |
+| <a name="provider_proxmox"></a> [proxmox](#provider\_proxmox) | 0.113.1 |
+| <a name="provider_random"></a> [random](#provider\_random) | 3.9.1 |
 
 ## Modules
 
-| Name | Source | Version |
-| ---- | ------ | ------- |
-| <a name="module_postgres_lxc"></a> [postgres\_lxc](#module\_postgres\_lxc) | ../lxc-guest | n/a |
+No modules.
 
 ## Resources
 
-No resources.
+| Name | Type |
+| ---- | ---- |
+| [proxmox_haresource.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/haresource) | resource |
+| [proxmox_oci_image.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/oci_image) | resource |
+| [proxmox_virtual_environment_container.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/virtual_environment_container) | resource |
+| [random_password.postgres](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/password) | resource |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_bridge"></a> [bridge](#input\_bridge) | n/a | `string` | n/a | yes |
+| <a name="input_credential_rotation_epoch"></a> [credential\_rotation\_epoch](#input\_credential\_rotation\_epoch) | Bump to regenerate POSTGRES\_PASSWORD in Terraform state and CT env.<br/>Official image only applies POSTGRES\_PASSWORD on first init of an empty<br/>PGDATA volume — after data exists, also run ALTER ROLE inside the CT<br/>(see credentials\_rotation output). | `number` | `1` | no |
+| <a name="input_data_disk_gb"></a> [data\_disk\_gb](#input\_data\_disk\_gb) | Persistent PGDATA volume size (GiB) on HA storage. | `number` | `128` | no |
 | <a name="input_dns_servers"></a> [dns\_servers](#input\_dns\_servers) | n/a | `list(string)` | <pre>[<br/>  "172.16.0.1"<br/>]</pre> | no |
 | <a name="input_ha_group"></a> [ha\_group](#input\_ha\_group) | n/a | `string` | n/a | yes |
 | <a name="input_ipv4_address"></a> [ipv4\_address](#input\_ipv4\_address) | Static LAN address as CIDR (host bits + mask matching lan). | `string` | `"172.16.20.10/16"` | no |
 | <a name="input_lan_cidr"></a> [lan\_cidr](#input\_lan\_cidr) | Used to validate ipv4\_address is inside the lab LAN. | `string` | n/a | yes |
 | <a name="input_lan_gateway"></a> [lan\_gateway](#input\_lan\_gateway) | n/a | `string` | n/a | yes |
-| <a name="input_manage"></a> [manage](#input\_manage) | n/a | `bool` | `false` | no |
+| <a name="input_manage"></a> [manage](#input\_manage) | When true, pull OCI image and create the Proxmox CT. | `bool` | `false` | no |
 | <a name="input_name"></a> [name](#input\_name) | n/a | `string` | `"misc-core-postgres"` | no |
 | <a name="input_node"></a> [node](#input\_node) | n/a | `string` | n/a | yes |
-| <a name="input_ostemplate"></a> [ostemplate](#input\_ostemplate) | n/a | `string` | `null` | no |
+| <a name="input_oci_datastore_id"></a> [oci\_datastore\_id](#input\_oci\_datastore\_id) | PVE storage that accepts vztmpl/OCI pulls (truenas-nfs-media). | `string` | `"truenas-nfs-media"` | no |
+| <a name="input_password_length"></a> [password\_length](#input\_password\_length) | n/a | `number` | `32` | no |
+| <a name="input_postgres_db"></a> [postgres\_db](#input\_postgres\_db) | POSTGRES\_DB created on first init. | `string` | `"postgres"` | no |
+| <a name="input_postgres_oci_file_name"></a> [postgres\_oci\_file\_name](#input\_postgres\_oci\_file\_name) | Stored vztmpl filename on oci\_datastore\_id. | `string` | `"postgres-18-oci.tar"` | no |
+| <a name="input_postgres_oci_reference"></a> [postgres\_oci\_reference](#input\_postgres\_oci\_reference) | OCI image reference (Docker Hub official postgres). Pin a major/minor tag. | `string` | `"docker.io/library/postgres:18"` | no |
 | <a name="input_postgres_port"></a> [postgres\_port](#input\_postgres\_port) | n/a | `number` | `5432` | no |
-| <a name="input_storage"></a> [storage](#input\_storage) | Must be HA-capable shared storage (truenas-nfs-main). | `string` | n/a | yes |
+| <a name="input_postgres_user"></a> [postgres\_user](#input\_postgres\_user) | POSTGRES\_USER (superuser created on first init). | `string` | `"postgres"` | no |
+| <a name="input_root_disk_gb"></a> [root\_disk\_gb](#input\_root\_disk\_gb) | CT rootfs size (GiB). PGDATA lives on a separate mount. | `number` | `16` | no |
+| <a name="input_storage"></a> [storage](#input\_storage) | HA-capable shared storage for rootfs + PGDATA mount (truenas-nfs-main). | `string` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | n/a | `list(string)` | <pre>[<br/>  "project-misc-core",<br/>  "role-postgres",<br/>  "env-lab"<br/>]</pre> | no |
 | <a name="input_vmid"></a> [vmid](#input\_vmid) | n/a | `number` | `230` | no |
 
@@ -61,10 +91,13 @@ No resources.
 
 | Name | Description |
 | ---- | ----------- |
-| <a name="output_ha_resource_id"></a> [ha\_resource\_id](#output\_ha\_resource\_id) | n/a |
+| <a name="output_credentials_rotation"></a> [credentials\_rotation](#output\_credentials\_rotation) | How to rotate POSTGRES\_PASSWORD after PGDATA is initialized. |
+| <a name="output_ha_resource_id"></a> [ha\_resource\_id](#output\_ha\_resource\_id) | HA resource id when enrolled. |
 | <a name="output_name"></a> [name](#output\_name) | n/a |
-| <a name="output_planned_guest"></a> [planned\_guest](#output\_planned\_guest) | n/a |
-| <a name="output_postgres"></a> [postgres](#output\_postgres) | PostgreSQL intent (install is post-create; not done by Terraform). |
-| <a name="output_vm_id"></a> [vm\_id](#output\_vm\_id) | n/a |
+| <a name="output_oci_image_id"></a> [oci\_image\_id](#output\_oci\_image\_id) | Pulled OCI vztmpl volume id when manage=true. |
+| <a name="output_planned_guest"></a> [planned\_guest](#output\_planned\_guest) | Normalized OCI/LXC guest request (stub or live). |
+| <a name="output_postgres"></a> [postgres](#output\_postgres) | PostgreSQL OCI runtime intent (non-secret). |
+| <a name="output_postgres_credentials"></a> [postgres\_credentials](#output\_postgres\_credentials) | Generated DB credentials (sensitive). Prefer TF state / CT env; do not commit. |
+| <a name="output_vm_id"></a> [vm\_id](#output\_vm\_id) | Created container id when manage=true. |
 | <a name="output_vmid"></a> [vmid](#output\_vmid) | n/a |
 <!-- END_TF_DOCS -->

@@ -38,7 +38,7 @@ Never paste secrets (backend.hcl, tfvars, API tokens).
 ```text
 modules/cluster-facts (facts only)
   → envs/lab (spoke_contract outputs + remote state)
-    → examples/consumer-app (remote state consumer)
+    → stacks/misc-core (in-hub stack) or external client remote-state consumer
 ```
 
 - Guests are not managed in this MVP (inventory facts only).

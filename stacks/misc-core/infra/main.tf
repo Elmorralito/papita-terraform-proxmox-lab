@@ -27,18 +27,20 @@ locals {
 module "postgres" {
   source = "../../../modules/misc-core"
 
-  vmid         = 230
-  name         = "misc-core-postgres"
-  node         = local.lab.entry_node
-  bridge       = local.lab.default_bridge
-  storage      = local.lab.ha_disk_storage
-  ha_group     = local.lab.ha_group
-  lan_gateway  = local.lab.network.lan_gateway
-  lan_cidr     = local.lab.network.lan_cidr
-  ipv4_address = var.ipv4_address
-  dns_servers  = [local.lab.network.lan_gateway]
-  manage       = var.manage
-  ostemplate   = var.ostemplate
+  vmid                      = 230
+  name                      = "misc-core-postgres"
+  node                      = local.lab.entry_node
+  bridge                    = local.lab.default_bridge
+  storage                   = local.lab.ha_disk_storage
+  oci_datastore_id          = local.lab.storage_ids.media
+  ha_group                  = local.lab.ha_group
+  lan_gateway               = local.lab.network.lan_gateway
+  lan_cidr                  = local.lab.network.lan_cidr
+  ipv4_address              = var.ipv4_address
+  dns_servers               = [local.lab.network.lan_gateway]
+  manage                    = var.manage
+  credential_rotation_epoch = var.credential_rotation_epoch
+  postgres_oci_reference    = var.postgres_oci_reference
 }
 
 output "cluster_name" {
@@ -61,10 +63,27 @@ output "postgres" {
   value = module.postgres.postgres
 }
 
+output "postgres_credentials" {
+  value     = module.postgres.postgres_credentials
+  sensitive = true
+}
+
+output "credentials_rotation" {
+  value = module.postgres.credentials_rotation
+}
+
+output "oci_image_id" {
+  value = module.postgres.oci_image_id
+}
+
 output "ha_group" {
   value = local.lab.ha_group
 }
 
 output "ha_disk_storage" {
   value = local.lab.ha_disk_storage
+}
+
+output "media_storage" {
+  value = local.lab.storage_ids.media
 }

@@ -1,10 +1,15 @@
 /**
- * misc-core — lab “core” misc services.
- * Default asset: HA PostgreSQL LXC on LAN (2 CPU / 4 GiB / 128 GiB).
+ * misc-core — lab "core" misc services.
+ * Default asset: HA PostgreSQL OCI application container on LAN
+ * (official docker.io/library/postgres image -> truenas-nfs-media vztmpl).
  */
 
 variable "vmid" {
-  type    = number
+  type = number
+  validation {
+    condition     = var.vmid >= 200 && var.vmid <= 899
+    error_message = "vmid must be in apps band 200–899."
+  }
   default = 230
 }
 
@@ -23,7 +28,13 @@ variable "bridge" {
 
 variable "storage" {
   type        = string
-  description = "Must be HA-capable shared storage (truenas-nfs-main)."
+  description = "HA-capable shared storage for rootfs + PGDATA mount (truenas-nfs-main)."
+}
+
+variable "oci_datastore_id" {
+  type        = string
+  description = "PVE storage that accepts vztmpl/OCI pulls (truenas-nfs-media)."
+  default     = "truenas-nfs-media"
 }
 
 variable "ha_group" {
@@ -51,13 +62,9 @@ variable "dns_servers" {
 }
 
 variable "manage" {
-  type    = bool
-  default = false
-}
-
-variable "ostemplate" {
-  type    = string
-  default = null
+  type        = bool
+  description = "When true, pull OCI image and create the Proxmox CT."
+  default     = false
 }
 
 variable "tags" {
@@ -82,14 +89,117 @@ variable "postgres_port" {
   default = 5432
 }
 
+variable "postgres_oci_reference" {
+  type        = string
+  description = "OCI image reference (Docker Hub official postgres). Pin a major/minor tag."
+  default     = "docker.io/library/postgres:18"
+}
+
+variable "postgres_oci_file_name" {
+  type        = string
+  description = "Stored vztmpl filename on oci_datastore_id."
+  default     = "postgres-18-oci.tar"
+}
+
+variable "postgres_user" {
+  type        = string
+  description = "POSTGRES_USER (superuser created on first init)."
+  default     = "postgres"
+}
+
+variable "postgres_db" {
+  type        = string
+  description = "POSTGRES_DB created on first init."
+  default     = "postgres"
+}
+
+variable "root_disk_gb" {
+  type        = number
+  description = "CT rootfs size (GiB). PGDATA lives on a separate mount."
+  default     = 16
+}
+
+variable "data_disk_gb" {
+  type        = number
+  description = "Persistent PGDATA volume size (GiB) on HA storage."
+  default     = 128
+}
+
+variable "credential_rotation_epoch" {
+  type        = number
+  description = <<-EOT
+    Bump to regenerate POSTGRES_PASSWORD in Terraform state and CT env.
+    Official image only applies POSTGRES_PASSWORD on first init of an empty
+    PGDATA volume — after data exists, also run ALTER ROLE inside the CT
+    (see credentials_rotation output).
+  EOT
+  default     = 1
+}
+
+variable "password_length" {
+  type    = number
+  default = 32
+}
+
 locals {
   lan_prefix_len = split("/", var.lan_cidr)[1]
   guest_host     = cidrhost(var.ipv4_address, 0)
-  # Network address of guest when masked with LAN prefix must equal LAN network.
-  guest_network = cidrhost("${local.guest_host}/${local.lan_prefix_len}", 0)
-  lan_network   = cidrhost(var.lan_cidr, 0)
-}
+  guest_network  = cidrhost("${local.guest_host}/${local.lan_prefix_len}", 0)
+  lan_network    = cidrhost(var.lan_cidr, 0)
+  static_ip      = var.ipv4_address != "dhcp"
 
+  # Injected into CT conf (pmxcfs-replicated). Sensitive values also live in TF state.
+  # Postgres 18+: do NOT set PGDATA to /var/lib/postgresql/data (image default is
+  # /var/lib/postgresql/<major>/docker; VOLUME is /var/lib/postgresql).
+  postgres_major = try(regex("postgres:([0-9]+)", var.postgres_oci_reference)[0], "18")
+  postgres_env = {
+    POSTGRES_USER     = var.postgres_user
+    POSTGRES_DB       = var.postgres_db
+    POSTGRES_PASSWORD = random_password.postgres.result
+  }
+
+  postgres_data_mount = "/var/lib/postgresql"
+  postgres_pgdata     = "/var/lib/postgresql/${local.postgres_major}/docker"
+
+  planned_guest = {
+    vmid             = var.vmid
+    name             = var.name
+    node             = var.node
+    bridge           = var.bridge
+    storage          = var.storage
+    oci_datastore_id = var.oci_datastore_id
+    oci_reference    = var.postgres_oci_reference
+    cores            = 2
+    memory_mb        = 4096
+    root_disk_gb     = var.root_disk_gb
+    data_disk_gb     = var.data_disk_gb
+    tags             = var.tags
+    managed          = var.manage
+    ipv4_address     = var.ipv4_address
+    ipv4_gateway     = var.lan_gateway
+    ha_enabled       = true
+    ha_group         = var.ha_group
+    firewall         = true
+    unprivileged     = true
+    phase            = var.manage ? "live" : "stub"
+    guest_kind       = "oci-lxc"
+    egress_policy    = "lan_reachable; deny_wan_except_updates (enforce on pfSense / PVE FW)"
+    credential_store = "tf_state_sensitive + proxmox_ct_environment (pmxcfs)"
+  }
+
+  postgres = {
+    role               = "postgresql"
+    image              = var.postgres_oci_reference
+    listen_intent      = "bind LAN only (do not expose WAN)"
+    port               = var.postgres_port
+    user               = var.postgres_user
+    database           = var.postgres_db
+    data_path          = local.postgres_pgdata
+    data_mount         = local.postgres_data_mount
+    bootstrap          = "Official OCI image initializes on first start when PGDATA is empty (18+: under /var/lib/postgresql/18/docker)."
+    egress_enforcement = "NIC firewall flag on; WAN deny-except-updates must be implemented on pfSense (VMID 100) / edge FW — see stacks/misc-core README."
+  }
+}
 check "guest_ip_in_lan_cidr" {
   assert {
     condition     = local.guest_network == local.lan_network
@@ -97,61 +207,171 @@ check "guest_ip_in_lan_cidr" {
   }
 }
 
-module "postgres_lxc" {
-  source = "../lxc-guest"
-
-  vmid         = var.vmid
-  name         = var.name
-  node         = var.node
-  bridge       = var.bridge
-  storage      = var.storage
-  cores        = 2
-  memory_mb    = 4096
-  disk_gb      = 128
-  tags         = var.tags
-  manage       = var.manage
-  ostemplate   = var.ostemplate
-  os_type      = "debian"
-  ipv4_address = var.ipv4_address
-  ipv4_gateway = var.lan_gateway
-  dns_servers  = var.dns_servers
-  ha_enabled   = true
-  ha_group     = var.ha_group
-  firewall     = true
-  description  = "misc-core PostgreSQL LXC (HA, LAN-only intent)"
-}
-
-locals {
-  postgres = {
-    role               = "postgresql"
-    listen_intent      = "bind LAN only (do not expose WAN)"
-    port               = var.postgres_port
-    bootstrap          = "After CT is up: apt update && apt install -y postgresql; set listen_addresses to LAN IP; restrict pg_hba to lan_cidr."
-    egress_enforcement = "NIC firewall flag on; WAN deny-except-updates must be implemented on pfSense (VMID 100) / edge FW — see examples/misc-core README."
+check "gateway_required_for_static_ip" {
+  assert {
+    condition     = !local.static_ip || var.lan_gateway != null
+    error_message = "Static ipv4_address requires lan_gateway."
   }
 }
 
+resource "random_password" "postgres" {
+  length           = var.password_length
+  special          = true
+  override_special = "!#$%&*()-_=+[]{}<>:?"
+  min_lower        = 2
+  min_upper        = 2
+  min_numeric      = 2
+  min_special      = 2
+
+  keepers = {
+    rotation_epoch = var.credential_rotation_epoch
+  }
+}
+
+resource "proxmox_oci_image" "postgres" {
+  count = var.manage ? 1 : 0
+
+  node_name           = var.node
+  datastore_id        = var.oci_datastore_id
+  reference           = var.postgres_oci_reference
+  file_name           = var.postgres_oci_file_name
+  overwrite           = false
+  overwrite_unmanaged = true
+  upload_timeout      = 900
+}
+
+resource "proxmox_virtual_environment_container" "postgres" {
+  count = var.manage ? 1 : 0
+
+  description   = "misc-core PostgreSQL OCI CT (HA, LAN-only intent)"
+  tags          = sort(var.tags)
+  node_name     = var.node
+  vm_id         = var.vmid
+  started       = true
+  unprivileged  = true
+  start_on_boot = true
+
+  # OCI app containers: nesting often required for image runtime quirks.
+  features {
+    nesting = true
+  }
+
+  cpu {
+    cores = 2
+  }
+
+  memory {
+    dedicated = 4096
+    swap      = 0
+  }
+
+  disk {
+    datastore_id = var.storage
+    size         = var.root_disk_gb
+  }
+
+  # Persist Postgres files on HA shared storage (PG 18+ VOLUME is /var/lib/postgresql).
+  mount_point {
+    volume = var.storage
+    size   = "${var.data_disk_gb}G"
+    path   = local.postgres_data_mount
+    backup = true
+  }
+
+  network_interface {
+    name     = "eth0"
+    bridge   = var.bridge
+    firewall = true
+  }
+
+  initialization {
+    hostname = var.name
+    dns {
+      servers = var.dns_servers
+    }
+    ip_config {
+      ipv4 {
+        address = var.ipv4_address
+        gateway = local.static_ip ? var.lan_gateway : null
+      }
+    }
+  }
+
+  operating_system {
+    template_file_id = proxmox_oci_image.postgres[0].id
+    type             = "unmanaged"
+  }
+
+  # Stored in CT config on the Proxmox cluster (pmxcfs). Also in TF state as sensitive.
+  environment_variables = local.postgres_env
+
+  depends_on = [proxmox_oci_image.postgres]
+}
+
+resource "proxmox_haresource" "postgres" {
+  count = var.manage ? 1 : 0
+
+  resource_id = "ct:${var.vmid}"
+  group       = var.ha_group
+  state       = "started"
+  comment     = "Managed by papita-terraform-proxmox-lab (misc-core OCI postgres)"
+
+  depends_on = [proxmox_virtual_environment_container.postgres]
+}
+
 output "planned_guest" {
-  value = module.postgres_lxc.planned_guest
+  description = "Normalized OCI/LXC guest request (stub or live)."
+  value       = local.planned_guest
 }
 
 output "postgres" {
-  description = "PostgreSQL intent (install is post-create; not done by Terraform)."
+  description = "PostgreSQL OCI runtime intent (non-secret)."
   value       = local.postgres
 }
 
+output "postgres_credentials" {
+  description = "Generated DB credentials (sensitive). Prefer TF state / CT env; do not commit."
+  sensitive   = true
+  value = {
+    username         = var.postgres_user
+    password         = random_password.postgres.result
+    database         = var.postgres_db
+    port             = var.postgres_port
+    host             = local.guest_host
+    rotation_epoch   = var.credential_rotation_epoch
+    storage_backends = ["terraform_state_sensitive", "proxmox_ct_environment_pmxcfs"]
+  }
+}
+
+output "credentials_rotation" {
+  description = "How to rotate POSTGRES_PASSWORD after PGDATA is initialized."
+  value = {
+    bump_variable = "credential_rotation_epoch"
+    effect        = "Regenerates random_password, updates TF state + CT environment_variables (pmxcfs)."
+    limitation    = "Official postgres image ignores POSTGRES_PASSWORD when PGDATA already exists."
+    follow_up     = "Inside the CT (or via LAN client as superuser): ALTER ROLE \"${var.postgres_user}\" WITH PASSWORD '<new>'; then restart CT if needed."
+  }
+}
+
+output "oci_image_id" {
+  description = "Pulled OCI vztmpl volume id when manage=true."
+  value       = try(proxmox_oci_image.postgres[0].id, null)
+}
+
 output "vmid" {
-  value = module.postgres_lxc.vmid
+  value = var.vmid
 }
 
 output "name" {
-  value = module.postgres_lxc.name
+  value = var.name
 }
 
 output "vm_id" {
-  value = module.postgres_lxc.vm_id
+  description = "Created container id when manage=true."
+  value       = try(proxmox_virtual_environment_container.postgres[0].vm_id, null)
 }
 
 output "ha_resource_id" {
-  value = module.postgres_lxc.ha_resource_id
+  description = "HA resource id when enrolled."
+  value       = try(proxmox_haresource.postgres[0].resource_id, null)
 }

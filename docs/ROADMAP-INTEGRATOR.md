@@ -19,14 +19,14 @@ Follow-on plan for [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md). T
 
 ## Phase 1 — MVP connector (validate + plan only)
 
-| #   | Task                                           | Exit check                        | Status |
-| --- | ---------------------------------------------- | --------------------------------- | ------ |
-| 1.1 | `connectors/iac.schema.json`                   | Schema validates example manifest | Done   |
-| 1.2 | `.github/workflows/reusable-iac.yml`           | Callable; hub smoke workflow      | Done   |
-| 1.3 | `connectors/client-caller.workflow.yml`        | Template for clients              | Done   |
-| 1.4 | `examples/consumer-app` + `.papita` + `infra/` | `make consumer-plan` green        | Done   |
-| 1.5 | Stub `modules/qemu-guest`                      | validate/plan, no live VM         | Done   |
-| 1.6 | `docs/INTEGRATION.md` onboarding               | Documented                        | Done   |
+| #   | Task                                        | Exit check                        | Status                        |
+| --- | ------------------------------------------- | --------------------------------- | ----------------------------- |
+| 1.1 | `connectors/iac.schema.json`                | Schema validates example manifest | Done                          |
+| 1.2 | `.github/workflows/reusable-iac.yml`        | Callable; hub smoke workflow      | Done                          |
+| 1.3 | `connectors/client-caller.workflow.yml`     | Template for clients              | Done                          |
+| 1.4 | In-hub stack pattern (`.papita` + `infra/`) | Fixture plan green                | Done (now `stacks/misc-core`) |
+| 1.5 | Stub `modules/qemu-guest`                   | validate/plan, no live VM         | Done                          |
+| 1.6 | `docs/INTEGRATION.md` onboarding            | Documented                        | Done                          |
 
 **Deliverable:** any client can call hub workflow and get a plan against hub contract without mutating Proxmox.
 
@@ -39,7 +39,7 @@ Follow-on plan for [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md). T
 | 2.1 | Real `modules/qemu-guest` (clone + manage flag)       | Module validates; manage=false plan OK      | Done (no live VM yet)                                |
 | 2.2 | Apply path in reusable-iac (blocked on GitHub-hosted) | Requires secrets + non-GH runner            | Done — hub-only gate                                 |
 | 2.3 | Optional dispatch-apply                               | Hub clones client; plan/apply on papita-lab | **Done** — registry + Environment `papita-lab-apply` |
-| 2.4 | Pilot scaffold `examples/client-save-ma-money`        | Fixture plan OK; copy into client later     | Done (scaffold)                                      |
+| 2.4 | Pilot client `save-ma-money` (external repo)          | Fixture plan via hub dispatch               | Done (scaffold; examples/ removed)                   |
 | 2.5 | Client state key in MinIO                             | After first live apply                      | Pending                                              |
 
 **Deliverable:** one real client workload on Proxmox via the integrator.

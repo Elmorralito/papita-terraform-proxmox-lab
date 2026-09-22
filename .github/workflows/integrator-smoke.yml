@@ -1,4 +1,4 @@
-# Hub self-test for Phase 1 reusable connector (fixture mode, no MinIO/Proxmox).
+# Hub self-test for reusable-iac connector (fixture mode, no MinIO/Proxmox).
 
 name: integrator-smoke
 
@@ -6,16 +6,16 @@ on:
   pull_request:
     paths:
       - "connectors/**"
-      - "examples/consumer-app/**"
-      - "modules/qemu-guest/**"
+      - "stacks/misc-core/**"
+      - "modules/misc-core/**"
       - ".github/workflows/reusable-iac.yml"
       - ".github/workflows/integrator-smoke.yml"
   push:
     branches: [main, master]
     paths:
       - "connectors/**"
-      - "examples/consumer-app/**"
-      - "modules/qemu-guest/**"
+      - "stacks/misc-core/**"
+      - "modules/misc-core/**"
       - ".github/workflows/reusable-iac.yml"
       - ".github/workflows/integrator-smoke.yml"
   workflow_dispatch:
@@ -27,9 +27,11 @@ jobs:
   smoke:
     uses: ./.github/workflows/reusable-iac.yml
     with:
-      client_id: consumer-app
+      client_id: misc-core
       env_name: lab
-      working_directory: examples/consumer-app/infra
+      working_directory: stacks/misc-core/infra
+      manifest: stacks/misc-core/.papita/iac.yaml
       command: plan
       use_fixture: true
-      checkout_hub_example: true
+      oci_self_pull: true
+      guest_kind: lxc
