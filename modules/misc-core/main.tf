@@ -320,11 +320,13 @@ resource "terraform_data" "guest_replace" {
 resource "proxmox_virtual_environment_container" "postgres" {
   count = var.manage ? 1 : 0
 
-  description   = "misc-core PostgreSQL OCI CT (HA, LAN-only intent)"
-  tags          = sort(var.tags)
-  node_name     = var.node
-  vm_id         = var.vmid
-  started       = true
+  description = "misc-core PostgreSQL OCI CT (HA, LAN-only intent)"
+  tags        = sort(var.tags)
+  node_name   = var.node
+  vm_id       = var.vmid
+  # OCI create ignores environment_variables (bpg#2789). Create stopped so we do not
+  # wait forever for "running"; HA starts the guest after oci_env_bootstrap patches env.
+  started       = false
   unprivileged  = true
   start_on_boot = true
 
@@ -400,6 +402,41 @@ resource "proxmox_virtual_environment_container" "postgres" {
   depends_on = [proxmox_oci_image.postgres]
 
   lifecycle {
+    # HA owns power state; ignore Read(started=running) vs config(false) drift.
+    ignore_changes = [started]
+    replace_triggered_by = [
+      terraform_data.guest_replace[0],
+    ]
+  }
+}
+
+# POST-create env PUT so postgres has POSTGRES_* before HA starts the CT (bpg#2789).
+resource "terraform_data" "oci_env_bootstrap" {
+  count = var.manage ? 1 : 0
+
+  input = {
+    id    = proxmox_virtual_environment_container.postgres[0].id
+    node  = var.node
+    vmid  = var.vmid
+    epoch = var.credential_rotation_epoch
+    gen   = var.guest_replace_generation
+  }
+
+  provisioner "local-exec" {
+    when        = create
+    interpreter = ["python3"]
+    command     = "${path.module}/scripts/patch_oci_ct_env.py"
+    environment = {
+      CT_NODE     = var.node
+      CT_VMID     = tostring(var.vmid)
+      CT_ENV_JSON = jsonencode(local.postgres_env)
+      # PROXMOX_VE_ENDPOINT / PROXMOX_VE_API_TOKEN / PROXMOX_VE_INSECURE from Atlantis apply env.
+    }
+  }
+
+  depends_on = [proxmox_virtual_environment_container.postgres]
+
+  lifecycle {
     replace_triggered_by = [
       terraform_data.guest_replace[0],
     ]
@@ -414,7 +451,10 @@ resource "proxmox_haresource" "postgres" {
   state       = "started"
   comment     = "Managed by papita-terraform-proxmox-lab (misc-core OCI postgres)"
 
-  depends_on = [proxmox_virtual_environment_container.postgres]
+  depends_on = [
+    proxmox_virtual_environment_container.postgres,
+    terraform_data.oci_env_bootstrap,
+  ]
 
   # Tear down HA with the CT on guest_replace so HA cannot keep/restart it mid-destroy.
   lifecycle {

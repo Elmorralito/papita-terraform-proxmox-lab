@@ -17,7 +17,7 @@
 | Image | `docker.io/library/postgres:18` (pinned) |
 | HA | node-affinity rule (`ha_nodes`, PVE 9+) |
 | LAN IP (default) | `172.16.20.10/16` via `vmbr0` |
-| Credentials | random → TF state (sensitive) + CT env (pmxcfs); OCI create may need a 2nd apply (bpg#2789) |
+| Credentials | random → TF state + CT env; OCI create uses post-create env PUT then HA start (bpg#2789) |
 | Egress | NIC FW flag on; **WAN deny except updates** → pfSense / edge FW |
 
 ## CI (hub)
