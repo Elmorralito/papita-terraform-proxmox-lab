@@ -206,4 +206,4 @@ Neither client has Proxmox TF today — pilot adds thin `infra/` + caller only, 
 - Replacing `papita-proxmox-lab` bootstrap/HA/NFS scripts
 - Managing pfSense / QDevice / TrueNAS pools from client pipelines
 - Recreating guests 100/101
-- Atlantis/TFC on day one
+- Atlantis/TFC on day one (PR **sandbox** prove-then-destroy is GHA-native; see [SANDBOX-PR-APPLY.md](./SANDBOX-PR-APPLY.md))

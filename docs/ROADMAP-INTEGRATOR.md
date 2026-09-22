@@ -62,7 +62,7 @@ Follow-on plan for [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md). T
 
 ## Phase 4 — Stretch (only if needed)
 
-- Atlantis or similar for PR-driven apply UX
+- Atlantis or similar for PR-driven apply UX (optional; GHA sandbox prove-then-destroy covers apply confidence — [SANDBOX-PR-APPLY.md](./SANDBOX-PR-APPLY.md))
 - LXC module, DNS, NFS mount helpers
 - Promotion lab → staging keys
 - Policy-as-code (OPA/Conftest) on `.papita/iac.yaml`

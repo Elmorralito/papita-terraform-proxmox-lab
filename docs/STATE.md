@@ -2,15 +2,16 @@
 
 ## Current
 
-| Item        | Value                                                         |
-| ----------- | ------------------------------------------------------------- |
-| Backend     | MinIO S3 API (`backend "s3" {}` in `envs/lab`)                |
-| Endpoint    | Tailscale `http://100.64.0.61:9000` (LAN `172.16.0.99:9000`) |
-| Bucket      | `papita-tfstate`                                              |
-| Hub key     | `proxmox-lab/lab/terraform.tfstate`                           |
-| Client keys | `clients/<client_id>/<env>/terraform.tfstate`                 |
-| Lockfile    | Commit `envs/lab/.terraform.lock.hcl`                         |
-| Git         | never commit `*.tfstate`, `backend.hcl`, `.secrets/`          |
+| Item        | Value                                                                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend     | MinIO S3 API (`backend "s3" {}` in `envs/lab`)                                                                                                |
+| Endpoint    | Tailscale `http://100.64.0.61:9000` (LAN `172.16.0.99:9000`)                                                                                 |
+| Bucket      | `papita-tfstate`                                                                                                                              |
+| Hub key     | `proxmox-lab/lab/terraform.tfstate`                                                                                                           |
+| Client keys | `clients/<client_id>/<env>/terraform.tfstate`                                                                                                 |
+| PR sandbox  | `clients/<client_id>/<env>/pr-<N>/terraform.tfstate` (ephemeral 8G/8G guests, VMID 850–899; see [SANDBOX-PR-APPLY.md](./SANDBOX-PR-APPLY.md)) |
+| Lockfile    | Commit `envs/lab/.terraform.lock.hcl`                                                                                                         |
+| Git         | never commit `*.tfstate`, `backend.hcl`, `.secrets/`                                                                                          |
 
 ## Credentials
 
