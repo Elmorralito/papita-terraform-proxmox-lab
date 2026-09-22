@@ -5,19 +5,52 @@
 One orchestrator workflow drives **generic** actions over **changed stacks**
 (not one-off jobs per spoke):
 
-| Layer        | File                                 | Role                                                       |
-| ------------ | ------------------------------------ | ---------------------------------------------------------- |
-| Catalog      | `connectors/stacks.registry.yaml`    | Which roots exist, path triggers, fixture/live/apply flags |
-| Resolver     | `.github/scripts/resolve_stacks.py`  | Diff → JSON matrices                                       |
-| Orchestrator | `.github/workflows/terraform.yml`    | Wire detect → validate → plan → apply                      |
-| Validate     | `.github/workflows/tf-validate.yml`  | `fmt` + schema + `terraform validate` (matrix)             |
-| Plan         | `.github/workflows/tf-plan.yml`      | Fixture (ubuntu) + hub MinIO (papita-lab)                  |
-| Live plan    | `.github/workflows/reusable-iac.yml` | MinIO + Proxmox spoke plan (matrix)                        |
-| Apply        | `.github/workflows/tf-apply.yml`     | Main-only apply via reusable-iac (matrix)                  |
+| Layer          | File                                   | Role                                                          |
+| -------------- | -------------------------------------- | ------------------------------------------------------------- |
+| Catalog        | `connectors/stacks.registry.yaml`      | Which roots exist, path triggers, fixture/live flags          |
+| Resolver       | `.github/scripts/resolve_stacks.py`    | Diff → JSON matrices                                          |
+| Orchestrator   | `.github/workflows/terraform.yml`      | Wire detect → validate → plan → policy → atlantis-plan → gate |
+| Validate       | `.github/workflows/tf-validate.yml`    | `fmt` + schema + `terraform validate` (matrix)                |
+| Plan           | `.github/workflows/tf-plan.yml`        | Fixture (ubuntu) + hub MinIO (papita-lab)                     |
+| Live plan      | `.github/workflows/reusable-iac.yml`   | MinIO + Proxmox spoke plan (matrix)                           |
+| Policy         | `.github/workflows/tf-policy.yml`      | OPA/Conftest + Checkov + Trivy                                |
+| Atlantis plan  | `.github/workflows/atlantis-plan.yml`  | GHA-native autoplan from `atlantis.yaml`                      |
+| Atlantis apply | `.github/workflows/atlantis-apply.yml` | Comment `atlantis apply` → deploy → merge → delete branch     |
+| Merge no apply | same workflow                          | Comment `merge no apply` → merge only if no Terraform/IaC     |
 
 Cross-repo clients still use `connectors/clients.registry.yaml` + `dispatch-apply.yml`.
 
-**Never apply on `pull_request`.** Plan exit code `2` (diff) is allowed; only errors fail the gate.
+**Production deploy / merge is not the GitHub Merge button.** After CI is green:
+
+- Terraform / stacks: comment **`atlantis apply`** ([ATLANTIS.md](./ATLANTIS.md))
+- Docs / CI / policy only: comment **`merge no apply`** (refuses if TF/IaC touched)
+
+Plan exit code `2` (diff) is allowed; only errors fail the gate.
+
+## Job dependencies
+
+```text
+detect-stacks
+    └─ validate          (only if tf=true)
+           ├─ plan-fixture   (if fixture_count≠0; skipped if validate failed)
+           ├─ plan-hub       (if hub_count≠0; skipped if validate failed)
+           ├─ plan-live      (if live_count≠0; skipped if validate failed)
+           ├─ policy         (OPA/Checkov/Trivy; parallel with plans)
+           └─ atlantis-plan  (GHA-native Atlantis autoplan; Dependabot exempt)
+terraform-gate  ← always() aggregator (branch-protection check)
+
+# Separate workflow (issue_comment on main):
+atlantis apply     → authorize → apply live projects → merge PR → delete branch
+merge no apply     → authorize → refuse if TF/IaC → merge PR → delete branch
+```
+
+| Downstream       | Runs when upstream…                            | Blocked when…                                 |
+| ---------------- | ---------------------------------------------- | --------------------------------------------- |
+| `plan-*`         | `validate` succeeded                           | `validate` failed/cancelled/skip              |
+| `policy`         | `validate` succeeded                           | `validate` failed                             |
+| `atlantis-plan`  | `validate` succeeded (not Dependabot)          | `validate` failed / Dependabot                |
+| `terraform-gate` | always (reports verdict)                       | —                                             |
+| `atlantis-apply` | PR comment `atlantis apply` / `merge no apply` | unauthorized / TF on no-apply / not mergeable |
 
 ## PR → main (merge gate)
 
@@ -28,6 +61,8 @@ Cross-repo clients still use `connectors/clients.registry.yaml` + `dispatch-appl
 | `plan-fixture`   | `ubuntu-latest`             | Offline plans for selected fixture stacks        |
 | `plan-hub`       | `[self-hosted, papita-lab]` | Hub MinIO plan when hub stack selected           |
 | `plan-live`      | `[self-hosted, papita-lab]` | Live spoke plans (e.g. misc-core) when selected  |
+| `policy`         | `ubuntu-latest`             | Conftest (OPA) + Checkov + Trivy config          |
+| `atlantis-plan`  | ubuntu / `papita-lab`       | Automatic Atlantis autoplan (`atlantis.yaml`)    |
 | `terraform-gate` | `ubuntu-latest`             | Aggregate; also passes when no TF changes        |
 
 ### Required secrets (repo)
@@ -40,26 +75,35 @@ Cross-repo clients still use `connectors/clients.registry.yaml` + `dispatch-appl
 
 ### Branch protection
 
-Prefer a **single** required check: **`terraform-gate`**.
+Prefer a **single** required check: **`terraform-gate`** (when branch protection is available).
+**Block human merges** via ruleset when on GitHub Pro/public — see [ATLANTIS.md](./ATLANTIS.md#branch-protection--ruleset-block-ui-merges).
+Private Free repos cannot enable rulesets; treat comment-only merge as policy until then.
 
-(Older names `plan-misc-core-live` / `plan-examples-fixture` were removed.)
+## Deploy / merge
 
-## Main / deploy
+1. PR CI green (`terraform-gate`)
+2. Comment on the PR:
 
-On **push to `main`/`master`**, for stacks with `apply_on_main: true` that match the diff:
+   ```text
+   atlantis apply
+   ```
 
-1. Same validate + plan path as PR
-2. `apply` → `tf-apply.yml` → `reusable-iac` (`command=apply`)
+   or (non-Terraform only):
 
-Today that is **misc-core** (see stacks registry). Concurrency does not cancel in-flight apply on main.
+   ```text
+   merge no apply
+   ```
 
-Manual / cross-repo: `gh workflow run dispatch-apply.yml -f client_id=misc-core -f command=plan|apply`
+3. `atlantis-apply.yml` applies (when needed), merges, deletes the head branch.
+
+Manual / cross-repo break-glass: `gh workflow run dispatch-apply.yml -f client_id=misc-core -f command=plan|apply`
 
 ## Adding a stack
 
-1. Add an entry under `connectors/stacks.registry.yaml` (`paths`, `fixture` / `live` / `apply_on_main`).
-2. If live/apply: also register under `connectors/clients.registry.yaml` (`client_id`, guest fields).
-3. No new workflow job is required — the matrix picks it up when paths change.
+1. Add an entry under `connectors/stacks.registry.yaml` (`paths`, `fixture` / `live`).
+2. If live: also register under `connectors/clients.registry.yaml` (`client_id`, guest fields).
+3. Register the project in root `atlantis.yaml` (autoplan + applyable live workflow).
+4. Put spoke intent in `.papita/iac.yaml` so Conftest policies under `policy/iac/` apply.
 
 ## Local parity
 
@@ -67,6 +111,8 @@ Manual / cross-repo: `gh workflow run dispatch-apply.yml -f client_id=misc-core 
 make fmt-check schema-check
 make stacks-resolve          # show matrices for --all
 TF_DATA_DIR=/tmp/tf-ci make misc-core-plan
+/bin/bash .github/scripts/tf_policy_gate.sh   # needs network for Conftest download
+python3 .github/scripts/atlantis_resolve.py --all --applyable-only --json
 
 # Hub MinIO plan (needs Tailscale + .secrets/minio-tf.env):
 set -a && source .secrets/minio-tf.env && set +a

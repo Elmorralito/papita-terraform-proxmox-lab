@@ -1,8 +1,9 @@
-# GHA-native Atlantis apply — triggered by PR comment: atlantis apply
-# Flow: authorize → resolve projects → terraform apply (live) → merge PR → delete branch.
-# Replaces push-to-main apply for in-hub stacks (docs/ATLANTIS.md).
+# GHA-native Atlantis merge authority — PR comments only (docs/ATLANTIS.md).
+# Commands (exact, start of line):
+#   atlantis apply   → authorize → apply live → merge → delete branch
+#   merge no apply   → authorize → refuse if Terraform/IaC touched → merge → delete
 # IMPORTANT: issue_comment workflows only run from the default branch.
-# This file must exist on main for `atlantis apply` comments to trigger.
+# This file must exist on main for comments to trigger.
 name: atlantis-apply
 
 on:
@@ -31,12 +32,13 @@ jobs:
     timeout-minutes: 35
     outputs:
       should_run: ${{ steps.parse.outputs.should_run }}
+      command: ${{ steps.parse.outputs.command }}
       pr_number: ${{ steps.parse.outputs.pr_number }}
       head_sha: ${{ steps.parse.outputs.head_sha }}
       head_ref: ${{ steps.parse.outputs.head_ref }}
       base_ref: ${{ steps.parse.outputs.base_ref }}
-      matrix: ${{ steps.resolve.outputs.matrix }}
-      count: ${{ steps.resolve.outputs.count }}
+      matrix: ${{ steps.resolve.outputs.matrix || steps.no_tf.outputs.matrix || '[]' }}
+      count: ${{ steps.resolve.outputs.count || steps.no_tf.outputs.count || '0' }}
     steps:
       - name: Parse comment + load PR
         id: parse
@@ -54,14 +56,16 @@ jobs:
         run: |
           set -euo pipefail
           echo "should_run=false" >> "$GITHUB_OUTPUT"
+          echo "command=" >> "$GITHUB_OUTPUT"
 
           comment_fail() {
-            local msg="$1"
+            local label="$1"
+            local msg="$2"
             echo "::error::${msg}"
             local f
             f=$(mktemp)
             {
-              printf '%s\n' "❌ **Atlantis apply** blocked: ${msg}"
+              printf '%s\n' "❌ **${label}** blocked: ${msg}"
               echo
               echo "Run: ${RUN_URL}"
             } >"$f"
@@ -71,14 +75,15 @@ jobs:
             exit 1
           }
 
-          ack_apply() {
-            # React on the triggering comment + reply with this Actions run (immediate feedback).
+          ack_command() {
+            local label="$1"
+            local detail="$2"
             gh api --method POST "repos/${{ github.repository }}/issues/comments/${COMMENT_ID}/reactions" \
               -f content="rocket" >/dev/null || true
             local f
             f=$(mktemp)
             {
-              echo "🚀 **Atlantis apply** received from \`@${COMMENT_USER}\` — validating, then deploy → merge → delete branch."
+              echo "🚀 **${label}** received from \`@${COMMENT_USER}\` — ${detail}"
               echo
               echo "Run: ${RUN_URL}"
             } >"$f"
@@ -87,18 +92,31 @@ jobs:
             rm -f "$f"
           }
 
-          # Exact Atlantis CLI style: line starts with "atlantis apply"
-          if ! printf '%s\n' "$COMMENT_BODY" | grep -qiE '^[[:space:]]*atlantis[[:space:]]+apply([[:space:]]|$)'; then
-            echo "Comment is not an atlantis apply command — skipping"
+          COMMAND=""
+          LABEL=""
+          if printf '%s\n' "$COMMENT_BODY" | grep -qiE '^[[:space:]]*atlantis[[:space:]]+apply([[:space:]]|$)'; then
+            COMMAND="apply"
+            LABEL="Atlantis apply"
+          elif printf '%s\n' "$COMMENT_BODY" | grep -qiE '^[[:space:]]*merge[[:space:]]+no[[:space:]]+apply([[:space:]]|$)'; then
+            COMMAND="merge-no-apply"
+            LABEL="Merge no apply"
+          else
+            echo "Comment is not an atlantis apply / merge no apply command — skipping"
             exit 0
           fi
 
-          ack_apply
+          echo "command=${COMMAND}" >> "$GITHUB_OUTPUT"
+
+          if [[ "$COMMAND" == "apply" ]]; then
+            ack_command "$LABEL" "validating, then deploy → merge → delete branch."
+          else
+            ack_command "$LABEL" "validating (no Terraform/IaC), then merge → delete branch."
+          fi
 
           case "$ASSOCIATION" in
             OWNER|MEMBER|COLLABORATOR) ;;
             *)
-              comment_fail "refused for \`@${COMMENT_USER}\` (need OWNER/MEMBER/COLLABORATOR)."
+              comment_fail "$LABEL" "refused for \`@${COMMENT_USER}\` (need OWNER/MEMBER/COLLABORATOR)."
               ;;
           esac
 
@@ -111,20 +129,19 @@ jobs:
           HEAD_REPO=$(echo "$PR_JSON" | jq -r .head.repo.full_name)
 
           if [[ "$STATE" != "open" ]]; then
-            comment_fail "PR #${ISSUE_NUMBER} is not open."
+            comment_fail "$LABEL" "PR #${ISSUE_NUMBER} is not open."
           fi
           if [[ "$DRAFT" == "true" ]]; then
-            comment_fail "refused on draft PR."
+            comment_fail "$LABEL" "refused on draft PR."
           fi
           if [[ "$HEAD_REPO" != "${{ github.repository }}" ]]; then
-            comment_fail "refused for fork PRs."
+            comment_fail "$LABEL" "refused for fork PRs."
           fi
           if [[ "$BASE_REF" != "main" && "$BASE_REF" != "master" ]]; then
-            comment_fail "only allowed targeting main/master (base=${BASE_REF})."
+            comment_fail "$LABEL" "only allowed targeting main/master (base=${BASE_REF})."
           fi
 
           # Wait until every PR CI check (except this workflow) has finished successfully.
-          # Polls statusCheckRollup — same data as the PR Checks box.
           echo "::group::Wait for CI checks on ${HEAD_SHA}"
           deadline=$((SECONDS + 1800)) # 30m
           announced_wait=0
@@ -163,13 +180,13 @@ jobs:
               bad=$(echo "$ROLLUP" | jq -r '
                 [.[] | select(.conclusion | IN("FAILURE","ERROR","CANCELLED","TIMED_OUT","ACTION_REQUIRED","STARTUP_FAILURE","STALE"))]
                 | map("`" + .name + "`=" + .conclusion) | join(", ")')
-              comment_fail "CI checks failed: ${bad}."
+              comment_fail "$LABEL" "CI checks failed: ${bad}."
             fi
 
             if [[ "$count" -eq 0 || "$pending" -gt 0 ]]; then
               if [[ "$SECONDS" -ge "$deadline" ]]; then
                 if [[ "$count" -eq 0 ]]; then
-                  comment_fail "no CI checks reported on head SHA \`${HEAD_SHA:0:7}\` after waiting."
+                  comment_fail "$LABEL" "no CI checks reported on head SHA \`${HEAD_SHA:0:7}\` after waiting."
                 fi
                 still=$(echo "$ROLLUP" | jq -r '
                   [.[] | select(
@@ -177,13 +194,13 @@ jobs:
                     or (.conclusion | IN("PENDING","QUEUED","IN_PROGRESS","WAITING","REQUESTED","EXPECTED"))
                     or (.conclusion == "" and (.status | IN("COMPLETED") | not))
                   )] | map("`" + .name + "`") | join(", ")')
-                comment_fail "timed out waiting for CI: ${still}."
+                comment_fail "$LABEL" "timed out waiting for CI: ${still}."
               fi
               if [[ "$announced_wait" -eq 0 ]]; then
                 announced_wait=1
                 f=$(mktemp)
                 {
-                  echo "⏳ **Atlantis apply** waiting for all CI checks to finish green on \`${HEAD_SHA:0:7}\`…"
+                  echo "⏳ **${LABEL}** waiting for all CI checks to finish green on \`${HEAD_SHA:0:7}\`…"
                   echo
                   echo "Run: ${RUN_URL}"
                 } >"$f"
@@ -195,18 +212,16 @@ jobs:
               continue
             fi
 
-            # Every remaining check must be an allowed success-class conclusion.
             if [[ "$ok" -ne "$count" ]]; then
               odd=$(echo "$ROLLUP" | jq -r '
                 [.[] | select(.conclusion | IN("SUCCESS","SKIPPED","NEUTRAL","NONE") | not)]
                 | map("`" + .name + "`=" + .conclusion) | join(", ")')
-              comment_fail "unexpected CI conclusions: ${odd}."
+              comment_fail "$LABEL" "unexpected CI conclusions: ${odd}."
             fi
 
-            # Hard-require terraform-gate among completed successes
             gate_ok=$(echo "$ROLLUP" | jq '[.[] | select(.name == "terraform-gate" and .conclusion == "SUCCESS")] | length')
             if [[ "$gate_ok" -lt 1 ]]; then
-              comment_fail "\`terraform-gate\` did not succeed on \`${HEAD_SHA:0:7}\`."
+              comment_fail "$LABEL" "\`terraform-gate\` did not succeed on \`${HEAD_SHA:0:7}\`."
             fi
 
             echo "All CI checks completed successfully."
@@ -214,14 +229,13 @@ jobs:
           done
           echo "::endgroup::"
 
-          # Re-check mergeability after CI settled.
           MERGEABLE=$(gh api "repos/${{ github.repository }}/pulls/${ISSUE_NUMBER}" --jq .mergeable)
           if [[ "$MERGEABLE" == "null" ]]; then
             sleep 3
             MERGEABLE=$(gh api "repos/${{ github.repository }}/pulls/${ISSUE_NUMBER}" --jq .mergeable)
           fi
           if [[ "$MERGEABLE" == "false" ]]; then
-            comment_fail "PR is not mergeable (resolve conflicts)."
+            comment_fail "$LABEL" "PR is not mergeable (resolve conflicts)."
           fi
 
           {
@@ -233,11 +247,15 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
           BODY_FILE=$(mktemp)
+          if [[ "$COMMAND" == "apply" ]]; then
+            echo "✅ **${LABEL}** CI green — deploying (if live projects), then merge + delete branch." >"$BODY_FILE"
+          else
+            echo "✅ **${LABEL}** CI green — checking for Terraform/IaC, then merge + delete branch." >"$BODY_FILE"
+          fi
           {
-            echo "✅ **Atlantis apply** CI green — deploying, then merge + delete branch."
             echo
             echo "Run: ${RUN_URL}"
-          } > "$BODY_FILE"
+          } >>"$BODY_FILE"
           gh api --method POST "repos/${{ github.repository }}/issues/${ISSUE_NUMBER}/comments" \
             -F body=@"$BODY_FILE" >/dev/null
           rm -f "$BODY_FILE"
@@ -248,29 +266,76 @@ jobs:
           fetch-depth: 0
           ref: ${{ steps.parse.outputs.head_sha }}
 
+      - name: Pin resolve tooling to workflow revision
+        if: steps.parse.outputs.should_run == 'true'
+        run: |
+          set -euo pipefail
+          # issue_comment always runs the workflow from default branch; keep the
+          # matching atlantis_resolve.py even when the PR head is behind.
+          git fetch --no-tags --depth=1 origin "${{ github.sha }}"
+          git checkout "${{ github.sha }}" -- .github/scripts/atlantis_resolve.py
+          chmod +x .github/scripts/atlantis_resolve.py
+
       - name: Install PyYAML
         if: steps.parse.outputs.should_run == 'true'
         run: python3 -m pip install --user pyyaml
 
       - name: Resolve applyable Atlantis projects
         id: resolve
-        if: steps.parse.outputs.should_run == 'true'
+        if: steps.parse.outputs.should_run == 'true' && steps.parse.outputs.command == 'apply'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           export PATH="$HOME/.local/bin:$PATH"
-          chmod +x .github/scripts/atlantis_resolve.py
           BASE_SHA=$(gh api "repos/${{ github.repository }}/pulls/${{ steps.parse.outputs.pr_number }}" --jq .base.sha)
           python3 .github/scripts/atlantis_resolve.py \
             --base "$BASE_SHA" \
             --head "${{ steps.parse.outputs.head_sha }}" \
             --applyable-only
 
+      - name: Refuse merge no apply when Terraform/IaC touched
+        id: no_tf
+        if: steps.parse.outputs.should_run == 'true' && steps.parse.outputs.command == 'merge-no-apply'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ steps.parse.outputs.pr_number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          BASE_SHA=$(gh api "repos/${{ github.repository }}/pulls/${ISSUE_NUMBER}" --jq .base.sha)
+          if ! python3 .github/scripts/atlantis_resolve.py \
+            --base "$BASE_SHA" \
+            --head "${{ steps.parse.outputs.head_sha }}" \
+            --require-no-terraform; then
+            f=$(mktemp)
+            {
+              echo "❌ **Merge no apply** blocked: this PR touches Terraform/IaC (planned or deployable)."
+              echo
+              echo "Use \`atlantis apply\` instead (or remove Terraform changes)."
+              echo
+              echo "Run: ${RUN_URL}"
+            } >"$f"
+            gh api --method POST "repos/${{ github.repository }}/issues/${ISSUE_NUMBER}/comments" \
+              -F body=@"$f" >/dev/null || true
+            rm -f "$f"
+            exit 1
+          fi
+          # Empty apply matrix so finish treats this as merge-only.
+          {
+            echo "count=0"
+            echo "matrix=[]"
+            echo "terraform_touch=false"
+          } >> "$GITHUB_OUTPUT"
+
   apply:
     name: atlantis apply (${{ matrix.name }})
     needs: [gate]
-    if: needs.gate.outputs.should_run == 'true' && needs.gate.outputs.count != '0'
+    if: |
+      needs.gate.outputs.should_run == 'true' &&
+      needs.gate.outputs.command == 'apply' &&
+      needs.gate.outputs.count != '0'
     runs-on: [self-hosted, papita-lab]
     timeout-minutes: 45
     strategy:
@@ -344,22 +409,31 @@ jobs:
           exit 1
 
       - name: Merge PR and delete branch
-        if: needs.apply.result == 'success' || (needs.apply.result == 'skipped' && needs.gate.outputs.count == '0')
+        if: |
+          needs.apply.result == 'success' ||
+          (needs.apply.result == 'skipped' && needs.gate.outputs.command == 'merge-no-apply') ||
+          (needs.apply.result == 'skipped' && needs.gate.outputs.command == 'apply' && needs.gate.outputs.count == '0')
         env:
           GH_TOKEN: ${{ github.token }}
           # finish has no checkout; `gh pr merge` needs an explicit repo.
           GH_REPO: ${{ github.repository }}
           PR: ${{ needs.gate.outputs.pr_number }}
           HEAD_REF: ${{ needs.gate.outputs.head_ref }}
+          COMMAND: ${{ needs.gate.outputs.command }}
+          COUNT: ${{ needs.gate.outputs.count }}
         run: |
           set -euo pipefail
-          if [[ "${{ needs.gate.outputs.count }}" == "0" ]]; then
+          if [[ "$COMMAND" == "merge-no-apply" ]]; then
+            NOTE="_Merged via \`merge no apply\` (no Terraform/IaC deploy)._"
+            TITLE="Merge no apply"
+          elif [[ "$COUNT" == "0" ]]; then
             NOTE="_No live Atlantis projects matched this PR — merge only (nothing to deploy)._"
+            TITLE="Atlantis apply"
           else
             NOTE="_Deployed via \`atlantis apply\` on self-hosted \`papita-lab\`._"
+            TITLE="Atlantis apply"
           fi
 
-          # Merge + delete head branch (GitHub-native).
           if ! gh pr merge "$PR" --merge --delete-branch; then
             echo "::warning::gh pr merge --delete-branch failed; trying merge then delete ref"
             gh pr merge "$PR" --merge
@@ -368,7 +442,7 @@ jobs:
 
           BODY_FILE=$(mktemp)
           {
-            echo "✅ **Atlantis apply** complete — PR #${PR} merged and branch \`${HEAD_REF}\` deleted."
+            echo "✅ **${TITLE}** complete — PR #${PR} merged and branch \`${HEAD_REF}\` deleted."
             echo
             echo "${NOTE}"
             echo
