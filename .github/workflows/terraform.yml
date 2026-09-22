@@ -187,12 +187,13 @@ jobs:
       terraform_version: "1.9.8"
     secrets: inherit
 
-  # FOSS policy gate (OPA/Checkov/Trivy) — parallel with plans; no secrets needed.
+  # FOSS policy gate (OPA/Checkov/Trivy) + optional Infracost — parallel with plans.
   policy:
     name: policy
     needs: [detect-stacks, validate]
     if: needs.detect-stacks.outputs.tf == 'true'
     uses: ./.github/workflows/tf-policy.yml
+    secrets: inherit
 
   # GHA-native Atlantis autoplan (atlantis.yaml) — PR + push when TF changes.
   atlantis-plan:
