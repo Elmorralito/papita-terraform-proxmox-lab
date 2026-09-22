@@ -278,6 +278,16 @@ jobs:
           echo "plan_exit_code=$code (0=no-diff, 2=diff; both pass for plan)"
           exit 0
 
+      # Atmos-inspired: after plan, verify saved tfplan is applyable (show -json +
+      # tag charset) and print the exact apply command — no provider mutations.
+      # See https://atmos.tools/cli/commands/terraform/apply (--dry-run / --planfile).
+      - name: Apply dry-run (planfile readiness)
+        id: apply_dry_run
+        if: ${{ always() && !cancelled() && (inputs.command == 'plan' || inputs.command == 'apply') && steps.plan.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: ${{ steps.paths.outputs.infra }}
+        run: /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
+
       - name: Upload plan artifact
         if: ${{ always() && !cancelled() && (inputs.command == 'plan' || inputs.command == 'apply') }}
         uses: actions/upload-artifact@v4
@@ -372,12 +382,13 @@ jobs:
             echo "Created sticky comment"
           fi
 
-      - name: Fail job if validate or plan failed
+      - name: Fail job if validate, plan, or apply dry-run failed
         if: ${{ always() && !cancelled() && (inputs.command == 'plan' || inputs.command == 'validate' || inputs.command == 'apply') }}
         run: |
           set -euo pipefail
           v="${{ steps.validate.outcome }}"
           p="${{ steps.plan.outcome }}"
+          d="${{ steps.apply_dry_run.outcome }}"
           if [[ "$v" == "failure" ]]; then
             echo "::error::terraform validate failed"
             exit 1
@@ -387,10 +398,15 @@ jobs:
             echo "::error::terraform plan failed"
             exit 1
           fi
-          echo "validate/plan gate ok (validate=$v plan=$p)"
+          # dry-run skipped when plan did not succeed — OK
+          if [[ "$d" == "failure" ]]; then
+            echo "::error::apply dry-run (planfile readiness) failed"
+            exit 1
+          fi
+          echo "validate/plan/dry-run gate ok (validate=$v plan=$p dry-run=$d)"
 
       - name: Block apply on GitHub-hosted runners
-        if: ${{ inputs.command == 'apply' && steps.validate.outcome == 'success' && (steps.plan.outcome == 'success' || steps.plan.outcome == 'skipped') }}
+        if: ${{ inputs.command == 'apply' && steps.validate.outcome == 'success' && steps.plan.outcome == 'success' && steps.apply_dry_run.outcome == 'success' }}
         run: |
           set -euo pipefail
           echo "runner_name=${{ runner.name }}"
@@ -414,7 +430,7 @@ jobs:
           fi
 
       - name: Terraform apply
-        if: ${{ inputs.command == 'apply' && steps.validate.outcome == 'success' && (steps.plan.outcome == 'success' || steps.plan.outcome == 'skipped') }}
+        if: ${{ inputs.command == 'apply' && steps.validate.outcome == 'success' && steps.plan.outcome == 'success' && steps.apply_dry_run.outcome == 'success' }}
         working-directory: ${{ steps.paths.outputs.infra }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
