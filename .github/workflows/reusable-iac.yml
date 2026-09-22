@@ -164,14 +164,19 @@ jobs:
       - name: Install validators
         run: |
           set -euo pipefail
+          # Self-hosted (Debian/Ubuntu) often has PEP 668 externally-managed-environment;
+          # --user pip install fails there. Use an ephemeral venv on all runners.
+          VENV="${RUNNER_TEMP}/papita-schema-venv"
+          python3 -m venv "$VENV"
+          # check-jsonschema>=0.38 needs Click>=8.2 (ParamType generics).
           for i in 1 2 3 4 5; do
-            python3 -m pip install --user --disable-pip-version-check \
-              check-jsonschema pyyaml && break
+            "$VENV/bin/python" -m pip install --disable-pip-version-check \
+              'click>=8.2,<9' check-jsonschema pyyaml && break
             echo "pip install attempt $i failed; retrying in $((i * 5))s..."
             sleep $((i * 5))
           done
-          # Self-hosted runners may already have the module on PYTHONPATH without ~/.local/bin.
-          python3 -m check_jsonschema --version
+          "$VENV/bin/python" -m check_jsonschema --version
+          echo "SCHEMA_VENV=$VENV" >> "$GITHUB_ENV"
 
       - name: Validate .papita/iac.yaml
         shell: bash
@@ -184,8 +189,9 @@ jobs:
           set -euo pipefail
           test -f "$MANIFEST"
           test -f "$SCHEMA"
-          python3 -m check_jsonschema --schemafile "$SCHEMA" "$MANIFEST"
-          python3 - <<'PY'
+          test -n "${SCHEMA_VENV:-}"
+          "${SCHEMA_VENV}/bin/python" -m check_jsonschema --schemafile "$SCHEMA" "$MANIFEST"
+          "${SCHEMA_VENV}/bin/python" - <<'PY'
           import os, yaml
           doc = yaml.safe_load(open(os.environ["MANIFEST"]))
           if doc["metadata"]["client_id"] != os.environ["CLIENT_ID"]:

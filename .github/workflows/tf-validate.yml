@@ -48,14 +48,17 @@ jobs:
         if: inputs.run_schema
         run: |
           set -euo pipefail
-          # Retries: files.pythonhosted.org timeouts have failed fmt-schema spuriously.
+          # Ephemeral venv: avoids apt Click 8.1 vs check-jsonschema 0.38, and PEP 668.
+          VENV="${RUNNER_TEMP}/papita-schema-venv"
+          python3 -m venv "$VENV"
           for i in 1 2 3 4 5; do
-            pip install --user --disable-pip-version-check \
-              check-jsonschema 'pyyaml>=6' && break
+            "$VENV/bin/python" -m pip install --disable-pip-version-check \
+              'click>=8.2,<9' check-jsonschema 'pyyaml>=6' && break
             echo "pip install attempt $i failed; retrying in $((i * 5))s..."
             sleep $((i * 5))
           done
-          check-jsonschema --schemafile connectors/iac.schema.json stacks/misc-core/.papita/iac.yaml
+          "$VENV/bin/python" -m check_jsonschema --schemafile connectors/iac.schema.json \
+            stacks/misc-core/.papita/iac.yaml
 
   validate-stack:
     name: validate (${{ matrix.id }})

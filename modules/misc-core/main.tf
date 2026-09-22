@@ -373,6 +373,9 @@ resource "proxmox_virtual_environment_container" "postgres" {
     name     = "eth0"
     bridge   = var.bridge
     firewall = true
+    # OCI app containers have no guest netinit; host must apply IP/gw (PVE 9.1+).
+    # Without this, eth0 stays DOWN and postgres is unreachable despite listening.
+    host_managed = true
   }
 
   initialization {
