@@ -27,6 +27,8 @@ Name env *variables* only (e.g. AWS_ACCESS_KEY_ID, PROXMOX_VE_API_TOKEN) — nev
 ## QA / test plan
 
 - [ ] <!-- remaining verification -->
+- [ ] Policy gate green (OPA/Checkov/Trivy) — [policy/README.md](../policy/README.md)
+- [ ] After review: comment **`atlantis apply`** (Terraform/deploy) or **`merge no apply`** (docs/CI/policy only) — never use the GitHub Merge button — [docs/ATLANTIS.md](../docs/ATLANTIS.md)
 
 ## Risks
 
