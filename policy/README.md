@@ -9,8 +9,8 @@ FOSS merge-time gates that **replaced** mandatory PR sandbox apply+destroy
 | **Checkov**                 | Built-in Terraform IaC policies    | Soft fail\* (per-root: stacks/modules/envs)                                     |
 | **Trivy** (config only)     | Misconfig scan (tfsec successor)   | Hard fail (HIGH/CRITICAL)                                                       |
 | **Apply dry-run**           | Planfile readiness + tag charset   | Hard fail (live plan)                                                           |
-| **Infracost**               | Cost from fixture plan JSON        | Optional (needs `INFRACOST_API_KEY`)                                            |
 | **Atlantis** (GHA autoplan) | Adopt                              | `atlantis.yaml` + `atlantis-plan.yml` ([docs/ATLANTIS.md](../docs/ATLANTIS.md)) |
+| Infracost                   | Cloud cost estimates               | **Skip** (Proxmox/custom resources unsupported)                                 |
 | Atlantis / Terrakube server | Defer                              | optional self-hosted bot later                                                  |
 | tfsec                       | Merged into Trivy                  | **Skip**                                                                        |
 | terraform-compliance        | BDD framework                      | **Defer**                                                                       |

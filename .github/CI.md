@@ -19,7 +19,7 @@ GitHub Actions and local hooks for **papita-terraform-proxmox-lab**.
 | Atlantis autoplan     | `atlantis-plan.yml`      | Called from `terraform.yml`                                      | GHA-native `atlantis plan` from `atlantis.yaml`                                         |
 | Atlantis apply        | `atlantis-apply.yml`     | PR comment `atlantis apply`                                      | Deploy live stacks → merge PR → delete branch ([docs/ATLANTIS.md](../docs/ATLANTIS.md)) |
 | Merge no apply        | `atlantis-apply.yml`     | PR comment `merge no apply`                                      | Merge only if no Terraform/IaC ([docs/ATLANTIS.md](../docs/ATLANTIS.md))                |
-| Policy (FOSS)         | `tf-policy.yml`          | Called from `terraform.yml`                                      | OPA/Conftest + Checkov + Trivy config (replaces sandbox apply)                          |
+| Policy (FOSS)         | `tf-policy.yml`          | Called from `terraform.yml`                                      | OPA/Conftest + Checkov + Trivy (replaces sandbox apply)                                 |
 | Sandbox cleanup       | `tf-sandbox-cleanup.yml` | **Manual** `workflow_dispatch` only                              | Break-glass destroy for leftover PR sandboxes                                           |
 | Code Quality Control  | `quality-control.yml`    | PR + push `main` (skips `docs/**`); Mon 07:00 UTC                | pre-commit (incl. terraform hooks) via uv                                               |
 | Secret Scan           | `gitleaks.yml`           | **Disabled** (manual `workflow_dispatch` only)                   | Full-history secrets                                                                    |
@@ -65,4 +65,3 @@ git fetch origin main
 | Trivy          | `aquasecurity/trivy-action` SHA-pinned v0.36.0                                |
 | Conftest/OPA   | `0.70.1` (downloaded in `tf_policy_gate.sh`)                                  |
 | Checkov        | `bridgecrewio/checkov-action` SHA-pinned v12 (soft-fail; stacks/modules/envs) |
-| Infracost      | `infracost/actions/setup` SHA-pinned v3 (optional `INFRACOST_API_KEY`)        |

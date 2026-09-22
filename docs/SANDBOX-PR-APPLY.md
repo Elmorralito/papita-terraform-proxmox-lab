@@ -28,7 +28,7 @@ state would mutate live guests. The sandbox used a separate state key + VMID ban
 | OPA / Conftest       | Adopt   | `policy/iac/` + `.github/workflows/tf-policy.yml`  |
 | Checkov              | Adopt\* | same (`CHECKOV_SOFT_FAIL=1` until noise tuned)     |
 | Trivy config         | Adopt   | tfsec successor; no SARIF required                 |
-| Infracost            | Defer   | needs saved tfplan.json artifact wiring            |
+| Infracost            | Skip    | not useful for Proxmox/custom resources            |
 | Apply dry-run script | Harden  | `tfplan_apply_dry_run.sh` now hard-fails live plan |
 | Atlantis / Terrakube | Skip    | unchanged                                          |
 | tfsec                | Skip    | use Trivy                                          |
