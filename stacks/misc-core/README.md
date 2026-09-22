@@ -12,7 +12,7 @@
 |------|--------|
 | VMID | 230 |
 | CPU / RAM | 2 / 4 GiB |
-| Rootfs / PGDATA | 16 GiB / 128 GiB on `ha_disk_storage` (`truenas-nfs-main`) |
+| Rootfs / data vol | 16 GiB / 128 GiB on `ha_disk_storage` (`truenas-nfs-main`); mount `/var/lib/postgresql` |
 | OCI datastore | `storage_ids.media` (`truenas-nfs-media`) |
 | Image | `docker.io/library/postgres:18` (pinned) |
 | HA group | `papita-ha` |
@@ -38,7 +38,7 @@ Secrets (repo): `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, 
 make misc-core-plan
 
 # Or manually:
-cd examples/misc-core/infra
+cd stacks/misc-core/infra
 terraform init -backend=false
 terraform plan -var='use_fixture=true' -var='use_remote_state=false'
 

@@ -49,9 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           pip install --user check-jsonschema pyyaml
-          check-jsonschema --schemafile connectors/iac.schema.json examples/consumer-app/.papita/iac.yaml
-          check-jsonschema --schemafile connectors/iac.schema.json examples/client-save-ma-money/.papita/iac.yaml
-          check-jsonschema --schemafile connectors/iac.schema.json examples/misc-core/.papita/iac.yaml
+          check-jsonschema --schemafile connectors/iac.schema.json stacks/misc-core/.papita/iac.yaml
 
   validate-stack:
     name: validate (${{ matrix.id }})

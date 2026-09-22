@@ -22,38 +22,15 @@ stacks:
       - envs/lab/
       - modules/cluster-facts/
 
-  consumer-app:
-    client_id: consumer-app
-    working_directory: examples/consumer-app/infra
-    manifest: examples/consumer-app/.papita/iac.yaml
-    kind: spoke
-    fixture: true
-    live: false
-    hub_plan: false
-    apply_on_main: false
-    paths:
-      - examples/consumer-app/
-      - modules/qemu-guest/
-
-  save-ma-money-example:
-    working_directory: examples/client-save-ma-money/infra
-    kind: spoke
-    fixture: true
-    live: false
-    hub_plan: false
-    apply_on_main: false
-    paths:
-      - examples/client-save-ma-money/
-
   misc-core:
     client_id: misc-core
-    working_directory: examples/misc-core/infra
-    manifest: examples/misc-core/.papita/iac.yaml
+    working_directory: stacks/misc-core/infra
+    manifest: stacks/misc-core/.papita/iac.yaml
     kind: spoke
     fixture: true
     live: true
     hub_plan: false
     apply_on_main: true
     paths:
-      - examples/misc-core/
+      - stacks/misc-core/
       - modules/misc-core/

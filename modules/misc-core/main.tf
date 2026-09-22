@@ -1,7 +1,7 @@
 /**
- * misc-core — lab “core” misc services.
+ * misc-core — lab "core" misc services.
  * Default asset: HA PostgreSQL OCI application container on LAN
- * (official docker.io/library/postgres image → truenas-nfs-media vztmpl).
+ * (official docker.io/library/postgres image -> truenas-nfs-media vztmpl).
  */
 
 variable "vmid" {
@@ -149,12 +149,17 @@ locals {
   static_ip      = var.ipv4_address != "dhcp"
 
   # Injected into CT conf (pmxcfs-replicated). Sensitive values also live in TF state.
+  # Postgres 18+: do NOT set PGDATA to /var/lib/postgresql/data (image default is
+  # /var/lib/postgresql/<major>/docker; VOLUME is /var/lib/postgresql).
+  postgres_major = try(regex("postgres:([0-9]+)", var.postgres_oci_reference)[0], "18")
   postgres_env = {
     POSTGRES_USER     = var.postgres_user
     POSTGRES_DB       = var.postgres_db
     POSTGRES_PASSWORD = random_password.postgres.result
-    PGDATA            = "/var/lib/postgresql/data"
   }
+
+  postgres_data_mount = "/var/lib/postgresql"
+  postgres_pgdata     = "/var/lib/postgresql/${local.postgres_major}/docker"
 
   planned_guest = {
     vmid             = var.vmid
@@ -189,12 +194,12 @@ locals {
     port               = var.postgres_port
     user               = var.postgres_user
     database           = var.postgres_db
-    data_path          = "/var/lib/postgresql/data"
-    bootstrap          = "Official OCI image initializes on first start when PGDATA is empty."
-    egress_enforcement = "NIC firewall flag on; WAN deny-except-updates must be implemented on pfSense (VMID 100) / edge FW — see examples/misc-core README."
+    data_path          = local.postgres_pgdata
+    data_mount         = local.postgres_data_mount
+    bootstrap          = "Official OCI image initializes on first start when PGDATA is empty (18+: under /var/lib/postgresql/18/docker)."
+    egress_enforcement = "NIC firewall flag on; WAN deny-except-updates must be implemented on pfSense (VMID 100) / edge FW — see stacks/misc-core README."
   }
 }
-
 check "guest_ip_in_lan_cidr" {
   assert {
     condition     = local.guest_network == local.lan_network
@@ -265,11 +270,11 @@ resource "proxmox_virtual_environment_container" "postgres" {
     size         = var.root_disk_gb
   }
 
-  # Persist PGDATA on HA shared storage (survives rootfs recreate).
+  # Persist Postgres files on HA shared storage (PG 18+ VOLUME is /var/lib/postgresql).
   mount_point {
     volume = var.storage
     size   = "${var.data_disk_gb}G"
-    path   = "/var/lib/postgresql/data"
+    path   = local.postgres_data_mount
     backup = true
   }
 

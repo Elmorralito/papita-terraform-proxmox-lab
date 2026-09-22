@@ -24,24 +24,14 @@ clients:
     apply_manage: true
     prefer_apply_after_plan: false
 
-  consumer-app:
-    repository: Elmorralito/papita-terraform-proxmox-lab
-    env: lab
-    working_directory: examples/consumer-app/infra
-    manifest: examples/consumer-app/.papita/iac.yaml
-    guest_kind: qemu
-    clone_vmid: 9000
-    apply_manage: false
-    prefer_apply_after_plan: false
-
   # In-hub misc-core PostgreSQL OCI CT.
   # CI: connectors/stacks.registry.yaml (path-triggered generic validate/plan/apply).
   # Module pulls docker.io/library/postgres into truenas-nfs-media (no ostemplate).
   misc-core:
     repository: Elmorralito/papita-terraform-proxmox-lab
     env: lab
-    working_directory: examples/misc-core/infra
-    manifest: examples/misc-core/.papita/iac.yaml
+    working_directory: stacks/misc-core/infra
+    manifest: stacks/misc-core/.papita/iac.yaml
     guest_kind: lxc
     oci_self_pull: true
     apply_manage: true
