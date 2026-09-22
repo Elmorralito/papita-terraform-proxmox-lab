@@ -62,5 +62,5 @@ fi
 
 /bin/bash "${ROOT}/.github/scripts/tfplan_apply_dry_run.sh" tfplan.atlantis
 echo
-echo "Plan exit ${code} (0=no-diff, 2=diff). Apply is not performed by Atlantis CI — use main apply / dispatch-apply."
+echo "Plan exit ${code} (0=no-diff, 2=diff). Deploy with PR comment: atlantis apply"
 exit 0

@@ -8,8 +8,7 @@
 #   fixture     — offline plan on ubuntu-latest (no MinIO/Proxmox)
 #   live        — MinIO + Proxmox plan via reusable-iac (papita-lab)
 #   hub         — envs/lab MinIO remote-state plan (papita-lab)
-#   apply_on_main — terraform apply on push to main/master only
-#   sandbox_apply_on_pr — DEPRECATED (kept false; FOSS policy gate replaced it)
+#   apply_on_main — DEPRECATED (false). Deploy via PR comment `atlantis apply` (docs/ATLANTIS.md)
 
 stacks:
   hub-lab:
@@ -32,7 +31,7 @@ stacks:
     fixture: true
     live: true
     hub_plan: false
-    apply_on_main: true
+    apply_on_main: false
     sandbox_apply_on_pr: false
     paths:
       - stacks/misc-core/

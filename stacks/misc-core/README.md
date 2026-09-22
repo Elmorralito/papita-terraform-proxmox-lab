@@ -27,7 +27,8 @@ Generic stack CI (see `docs/CI.md` / `connectors/stacks.registry.yaml`):
 | Event | Action |
 |-------|--------|
 | PR → main (misc-core paths) | validate + fixture plan + live plan |
-| Push to main (same paths) | above + apply (`apply_on_main`) |
+| Push to main (same paths) | validate / plan / policy / atlantis-plan only (no auto-apply) |
+| Deploy                    | PR comment \`atlantis apply\` — [docs/ATLANTIS.md](../../docs/ATLANTIS.md) |
 
 Secrets (repo): `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`. Client registry: `connectors/clients.registry.yaml` → `misc-core` (`oci_self_pull: true`).
 

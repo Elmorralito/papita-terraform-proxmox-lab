@@ -105,7 +105,7 @@ Hub dispatch-apply.yml
 - **QEMU spokes:** apply clones a Proxmox **template** (`clone_vmid`, registry default **9000**).
 - **LXC / OCI spokes (misc-core):** either registry `ostemplate` **or** `oci_self_pull: true` (module pulls official postgres OCI into `truenas-nfs-media`).
 
-In-hub stacks with `apply_on_main: true` (see `connectors/stacks.registry.yaml`) apply on **push to main** via `.github/workflows/terraform.yml` → `tf-apply.yml` after generic validate/plan succeed.
+In-hub stacks deploy via PR comment **`atlantis apply`** ([docs/ATLANTIS.md](./ATLANTIS.md)), not push-to-main. Cross-repo clients still use `dispatch-apply.yml`.
 
 ### PR merge gate (plan only)
 
