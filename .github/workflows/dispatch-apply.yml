@@ -77,6 +77,7 @@ jobs:
       manage: ${{ steps.out.outputs.manage }}
       clone_vmid: ${{ steps.out.outputs.clone_vmid }}
       ostemplate: ${{ steps.out.outputs.ostemplate }}
+      oci_self_pull: ${{ steps.out.outputs.oci_self_pull }}
       guest_kind: ${{ steps.out.outputs.guest_kind }}
     steps:
       - name: Checkout hub (registry)
@@ -174,9 +175,10 @@ jobs:
 
           if cmd == "apply" and manage_b:
               if guest_kind == "lxc":
-                  if not ostemplate:
+                  oci_self = as_bool(entry.get("oci_self_pull"), False)
+                  if not ostemplate and not oci_self:
                       print(
-                          "::error::apply+manage (lxc) requires ostemplate in connectors/clients.registry.yaml (or input).",
+                          "::error::apply+manage (lxc) requires ostemplate or oci_self_pull in connectors/clients.registry.yaml (or input).",
                           file=sys.stderr,
                       )
                       sys.exit(1)
@@ -187,6 +189,7 @@ jobs:
                   )
                   sys.exit(1)
 
+          oci_self_pull = as_bool(entry.get("oci_self_pull"), False)
           lines = {
               "repository": repo,
               "client_id": client,
@@ -198,6 +201,7 @@ jobs:
               "manage": "true" if manage_b else "false",
               "clone_vmid": clone,
               "ostemplate": ostemplate,
+              "oci_self_pull": "true" if oci_self_pull else "false",
               "guest_kind": guest_kind,
           }
           for k, v in lines.items():
@@ -224,6 +228,7 @@ jobs:
       manage: ${{ needs.resolve.outputs.manage == 'true' }}
       clone_vmid: ${{ needs.resolve.outputs.clone_vmid }}
       ostemplate: ${{ needs.resolve.outputs.ostemplate }}
+      oci_self_pull: ${{ needs.resolve.outputs.oci_self_pull == 'true' }}
       guest_kind: ${{ needs.resolve.outputs.guest_kind }}
     secrets: inherit
 
@@ -244,5 +249,6 @@ jobs:
       manage: ${{ needs.resolve.outputs.manage == 'true' }}
       clone_vmid: ${{ needs.resolve.outputs.clone_vmid }}
       ostemplate: ${{ needs.resolve.outputs.ostemplate }}
+      oci_self_pull: ${{ needs.resolve.outputs.oci_self_pull == 'true' }}
       guest_kind: ${{ needs.resolve.outputs.guest_kind }}
     secrets: inherit

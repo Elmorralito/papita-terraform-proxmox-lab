@@ -1,0 +1,57 @@
+# Generic Terraform apply on main — matrix of deployable stacks via reusable-iac.
+name: tf-apply
+
+on:
+  workflow_call:
+    inputs:
+      stacks_json:
+        description: JSON array of apply-enabled stack rows
+        type: string
+        required: true
+      terraform_version:
+        type: string
+        required: false
+        default: "1.9.8"
+    secrets:
+      MINIO_ACCESS_KEY:
+        required: false
+      MINIO_SECRET_KEY:
+        required: false
+      PROXMOX_VE_API_TOKEN:
+        required: false
+      PROXMOX_VE_ENDPOINT:
+        required: false
+      PAPITA_HUB_TOKEN:
+        required: false
+      PAPITA_CLIENT_READ_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  apply-stack:
+    name: apply (${{ matrix.id }})
+    if: inputs.stacks_json != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJson(inputs.stacks_json) }}
+    uses: ./.github/workflows/reusable-iac.yml
+    with:
+      client_id: ${{ matrix.client_id }}
+      env_name: ${{ matrix.env_name }}
+      working_directory: ${{ matrix.working_directory }}
+      manifest: ${{ matrix.manifest }}
+      command: apply
+      use_fixture: false
+      manage: ${{ matrix.manage == 'true' }}
+      ostemplate: ${{ matrix.ostemplate }}
+      clone_vmid: ${{ matrix.clone_vmid }}
+      oci_self_pull: ${{ matrix.oci_self_pull == 'true' }}
+      guest_kind: ${{ matrix.guest_kind }}
+      terraform_version: ${{ inputs.terraform_version }}
+    secrets: inherit

@@ -1,0 +1,79 @@
+# Generic Terraform validate for one or more stacks (matrix).
+name: tf-validate
+
+on:
+  workflow_call:
+    inputs:
+      stacks_json:
+        description: JSON array of {id, working_directory, manifest?}
+        type: string
+        required: true
+      terraform_version:
+        type: string
+        required: false
+        default: "1.9.8"
+      run_fmt:
+        description: Repo-wide terraform fmt -check
+        type: boolean
+        required: false
+        default: true
+      run_schema:
+        description: Validate .papita manifests against connectors/iac.schema.json
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  fmt-schema:
+    name: fmt-schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        if: inputs.run_fmt
+        with:
+          terraform_version: ${{ inputs.terraform_version }}
+          terraform_wrapper: false
+
+      - name: terraform fmt -check
+        if: inputs.run_fmt
+        run: terraform fmt -check -recursive
+
+      - name: Validate .papita manifests
+        if: inputs.run_schema
+        run: |
+          set -euo pipefail
+          pip install --user check-jsonschema pyyaml
+          check-jsonschema --schemafile connectors/iac.schema.json examples/consumer-app/.papita/iac.yaml
+          check-jsonschema --schemafile connectors/iac.schema.json examples/client-save-ma-money/.papita/iac.yaml
+          check-jsonschema --schemafile connectors/iac.schema.json examples/misc-core/.papita/iac.yaml
+
+  validate-stack:
+    name: validate (${{ matrix.id }})
+    needs: [fmt-schema]
+    if: inputs.stacks_json != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(inputs.stacks_json) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ inputs.terraform_version }}
+          terraform_wrapper: false
+
+      - name: init + validate
+        working-directory: ${{ matrix.working_directory }}
+        run: |
+          set -euo pipefail
+          terraform init -input=false -backend=false -reconfigure
+          terraform validate -no-color

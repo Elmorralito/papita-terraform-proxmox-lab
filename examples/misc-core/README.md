@@ -1,8 +1,8 @@
-# misc-core spoke — HA PostgreSQL LXC on lab LAN
+# misc-core spoke — HA PostgreSQL OCI CT on lab LAN
 
 | Path | Role |
 |------|------|
-| `.papita/iac.yaml` | WorkloadRequest (`lxc_guest`) |
+| `.papita/iac.yaml` | WorkloadRequest (`oci_lxc_guest`) |
 | `infra/` | Thin Terraform root → `modules/misc-core` |
 | `infra/spoke_contract.fixture.json` | Offline hub contract for CI |
 
@@ -11,21 +11,25 @@
 | Item | Value |
 |------|--------|
 | VMID | 230 |
-| CPU / RAM / disk | 2 / 4 GiB / 128 GiB |
-| Storage | `ha_disk_storage` (`truenas-nfs-main`) |
+| CPU / RAM | 2 / 4 GiB |
+| Rootfs / PGDATA | 16 GiB / 128 GiB on `ha_disk_storage` (`truenas-nfs-main`) |
+| OCI datastore | `storage_ids.media` (`truenas-nfs-media`) |
+| Image | `docker.io/library/postgres:18` (pinned) |
 | HA group | `papita-ha` |
 | LAN IP (default) | `172.16.20.10/16` via `vmbr0` |
-| OStemplate | `truenas-nfs-media:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst` |
+| Credentials | random → TF state (sensitive) + CT env (pmxcfs) |
 | Egress | NIC FW flag on; **WAN deny except updates** → pfSense / edge FW |
 
 ## CI (hub)
 
-| Event | Job | Action |
-|-------|-----|--------|
-| PR → main | `plan-misc-core-live` | Live plan vs MinIO/Proxmox (no apply) |
-| Push to main (misc-core paths) | `apply-misc-core` | Apply after successful live plan |
+Generic stack CI (see `docs/CI.md` / `connectors/stacks.registry.yaml`):
 
-Secrets (repo): `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`. Registry: `connectors/clients.registry.yaml` → `misc-core`.
+| Event | Action |
+|-------|--------|
+| PR → main (misc-core paths) | validate + fixture plan + live plan |
+| Push to main (same paths) | above + apply (`apply_on_main`) |
+
+Secrets (repo): `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`. Client registry: `connectors/clients.registry.yaml` → `misc-core` (`oci_self_pull: true`).
 
 ## Commands
 
@@ -43,13 +47,19 @@ gh workflow run dispatch-apply.yml -R Elmorralito/papita-terraform-proxmox-lab \
   -f client_id=misc-core -f command=plan
 ```
 
-## After apply — PostgreSQL
+## Credentials & rotation
 
-Terraform does not install Postgres. On the CT:
+```bash
+terraform output -json postgres_credentials   # sensitive
+terraform output credentials_rotation
+# Rotate: -var='credential_rotation_epoch=N' then ALTER ROLE if PGDATA already initialized.
+```
 
-1. `apt update && apt install -y postgresql`
-2. Bind to LAN IP only; `pg_hba.conf` allow `172.16.0.0/16`
-3. Do not publish 5432 on WAN
+## After apply
+
+Official image initializes Postgres on first start when PGDATA is empty. Bind stays LAN-only; do not publish 5432 on WAN.
+
+**Replace risk:** applying over the old Debian LXC at VMID 230 destroys/recreates the guest. Snapshot or destroy the old CT first.
 
 ## Egress policy (outside this repo)
 
@@ -57,7 +67,5 @@ On pfSense (VMID 100), for source `172.16.20.10`:
 
 - Allow LAN ↔ LAN as needed
 - Allow DNS/NTP to lab resolvers
-- Allow HTTPS (and HTTP if required) **only** to Debian/security mirror destinations (or a lab apt cache)
+- Allow HTTPS to Docker Hub / OCI registries **only during image pull** (or pre-pull offline)
 - Deny all other WAN egress
-
-`modules/lxc-guest` only sets `firewall = true` on the CT NIC.

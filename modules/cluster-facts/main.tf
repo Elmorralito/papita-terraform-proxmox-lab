@@ -63,8 +63,9 @@ locals {
         ha_capable_disks = true
       }
       media = {
-        export_path      = "/mnt/main_data_storage/ct-templates"
-        pve_storage_id   = "truenas-nfs-media"
+        export_path    = "/mnt/main_data_storage/ct-templates"
+        pve_storage_id = "truenas-nfs-media"
+        # vztmpl also receives OCI registry pulls (PVE 9.1+ / proxmox_oci_image).
         content          = "iso,vztmpl,import"
         mount_options    = "vers=4.1,hard,nconnect=4"
         ha_capable_disks = false

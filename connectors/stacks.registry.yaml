@@ -1,0 +1,59 @@
+# In-hub Terraform stacks for generic CI (validate / plan / apply).
+# Cross-repo clients stay in clients.registry.yaml (dispatch-apply).
+#
+# Selection: a stack is selected when any listed path prefix matches a changed file,
+# or when the event is workflow_dispatch (all stacks).
+#
+# Modes:
+#   fixture     — offline plan on ubuntu-latest (no MinIO/Proxmox)
+#   live        — MinIO + Proxmox plan via reusable-iac (papita-lab)
+#   hub         — envs/lab MinIO remote-state plan (papita-lab)
+#   apply_on_main — terraform apply on push to main/master only
+
+stacks:
+  hub-lab:
+    working_directory: envs/lab
+    kind: hub
+    fixture: false
+    live: false
+    hub_plan: true
+    apply_on_main: false
+    paths:
+      - envs/lab/
+      - modules/cluster-facts/
+
+  consumer-app:
+    client_id: consumer-app
+    working_directory: examples/consumer-app/infra
+    manifest: examples/consumer-app/.papita/iac.yaml
+    kind: spoke
+    fixture: true
+    live: false
+    hub_plan: false
+    apply_on_main: false
+    paths:
+      - examples/consumer-app/
+      - modules/qemu-guest/
+
+  save-ma-money-example:
+    working_directory: examples/client-save-ma-money/infra
+    kind: spoke
+    fixture: true
+    live: false
+    hub_plan: false
+    apply_on_main: false
+    paths:
+      - examples/client-save-ma-money/
+
+  misc-core:
+    client_id: misc-core
+    working_directory: examples/misc-core/infra
+    manifest: examples/misc-core/.papita/iac.yaml
+    kind: spoke
+    fixture: true
+    live: true
+    hub_plan: false
+    apply_on_main: true
+    paths:
+      - examples/misc-core/
+      - modules/misc-core/

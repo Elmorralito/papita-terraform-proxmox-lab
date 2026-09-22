@@ -6,12 +6,15 @@ metadata:
 spec:
   hub_ref: Elmorralito/papita-terraform-proxmox-lab@main
   assets:
-    - type: lxc_guest
+    - type: oci_lxc_guest
       name: misc-core-postgres
       vmid: 230
       cores: 2
       memory_mb: 4096
-      disk_gb: 128
+      root_disk_gb: 16
+      data_disk_gb: 128
+      oci_reference: docker.io/library/postgres:18
+      oci_datastore: media
       storage: main
       bridge: default
       tags:

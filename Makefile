@@ -1,4 +1,4 @@
-.PHONY: fmt fmt-check init validate plan apply consumer-init consumer-plan schema-check smm-plan misc-core-plan
+.PHONY: fmt fmt-check init validate plan apply consumer-init consumer-plan schema-check smm-plan misc-core-plan stacks-resolve
 
 ENV := envs/lab
 CONSUMER := examples/consumer-app/infra
@@ -27,6 +27,10 @@ schema-check:
 	check-jsonschema --schemafile connectors/iac.schema.json examples/consumer-app/.papita/iac.yaml
 	check-jsonschema --schemafile connectors/iac.schema.json examples/client-save-ma-money/.papita/iac.yaml
 	check-jsonschema --schemafile connectors/iac.schema.json examples/misc-core/.papita/iac.yaml
+
+stacks-resolve:
+	python3 -m pip install -q pyyaml
+	python3 .github/scripts/resolve_stacks.py --all --json
 
 consumer-init:
 	cd $(CONSUMER) && terraform init -input=false -backend=false
