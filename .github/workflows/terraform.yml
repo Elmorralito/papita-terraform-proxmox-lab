@@ -4,7 +4,7 @@
 #   not ephemeral Proxmox sandbox apply (superseded; docs/SANDBOX-PR-APPLY.md).
 #
 # Dependency contract (docs/CI.md):
-#   detect-stacks → validate → plans + policy → apply → terraform-gate
+#   detect-stacks → validate → plans + policy + atlantis-plan → apply → terraform-gate
 # Downstream never runs on upstream failure/cancelled. Optional plan jobs may be
 # skipped (empty matrix); apply uses always()+success|skipped for those.
 # terraform-gate is the only pure aggregator (always()).
@@ -19,6 +19,7 @@ on:
       - "**/.terraform.lock.hcl"
       - "connectors/stacks.registry.yaml"
       - "connectors/clients.registry.yaml"
+      - "atlantis.yaml"
       - "policy/**"
       - "stacks/**/.papita/iac.yaml"
       - ".github/workflows/terraform.yml"
@@ -26,8 +27,11 @@ on:
       - ".github/workflows/tf-plan.yml"
       - ".github/workflows/tf-apply.yml"
       - ".github/workflows/tf-policy.yml"
+      - ".github/workflows/atlantis-plan.yml"
       - ".github/workflows/reusable-iac.yml"
       - ".github/scripts/resolve_stacks.py"
+      - ".github/scripts/atlantis_resolve.py"
+      - ".github/scripts/atlantis_ci_plan.sh"
       - ".github/scripts/tf_policy_gate.sh"
       - ".github/scripts/tfplan_apply_dry_run.sh"
   push:
@@ -37,6 +41,7 @@ on:
       - "**/.terraform.lock.hcl"
       - "connectors/stacks.registry.yaml"
       - "connectors/clients.registry.yaml"
+      - "atlantis.yaml"
       - "policy/**"
       - "stacks/**/.papita/iac.yaml"
       - ".github/workflows/terraform.yml"
@@ -44,8 +49,11 @@ on:
       - ".github/workflows/tf-plan.yml"
       - ".github/workflows/tf-apply.yml"
       - ".github/workflows/tf-policy.yml"
+      - ".github/workflows/atlantis-plan.yml"
       - ".github/workflows/reusable-iac.yml"
       - ".github/scripts/resolve_stacks.py"
+      - ".github/scripts/atlantis_resolve.py"
+      - ".github/scripts/atlantis_ci_plan.sh"
       - ".github/scripts/tf_policy_gate.sh"
       - ".github/scripts/tfplan_apply_dry_run.sh"
   workflow_dispatch:
@@ -186,11 +194,32 @@ jobs:
     if: needs.detect-stacks.outputs.tf == 'true'
     uses: ./.github/workflows/tf-policy.yml
 
+  # GHA-native Atlantis autoplan (atlantis.yaml) — PR + push when TF changes.
+  atlantis-plan:
+    name: atlantis-plan
+    needs: [detect-stacks, validate]
+    if: |
+      needs.detect-stacks.outputs.tf == 'true' &&
+      github.actor != 'dependabot[bot]'
+    uses: ./.github/workflows/atlantis-plan.yml
+    with:
+      terraform_version: "1.9.8"
+    secrets: inherit
+
   # always(): optional plan jobs may be skipped (empty matrix) without blocking apply.
   # Failure/cancelled of any needed plan still blocks via the success|skipped checks.
   apply:
     name: apply
-    needs: [detect-stacks, validate, plan-fixture, plan-hub, plan-live, policy]
+    needs:
+      [
+        detect-stacks,
+        validate,
+        plan-fixture,
+        plan-hub,
+        plan-live,
+        policy,
+        atlantis-plan,
+      ]
     if: |
       always() &&
       !cancelled() &&
@@ -200,6 +229,7 @@ jobs:
       needs.detect-stacks.outputs.apply_count != '0' &&
       needs.validate.result == 'success' &&
       needs.policy.result == 'success' &&
+      (needs.atlantis-plan.result == 'success' || needs.atlantis-plan.result == 'skipped') &&
       (needs.plan-fixture.result == 'success' || needs.plan-fixture.result == 'skipped') &&
       (needs.plan-hub.result == 'success' || needs.plan-hub.result == 'skipped') &&
       (needs.plan-live.result == 'success' || needs.plan-live.result == 'skipped')
@@ -219,6 +249,7 @@ jobs:
       - plan-hub
       - plan-live
       - policy
+      - atlantis-plan
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -242,7 +273,8 @@ jobs:
             "${{ needs.plan-fixture.result }}" \
             "${{ needs.plan-hub.result }}" \
             "${{ needs.plan-live.result }}" \
-            "${{ needs.policy.result }}"; do
+            "${{ needs.policy.result }}" \
+            "${{ needs.atlantis-plan.result }}"; do
             if [[ "$outcome" == "failure" || "$outcome" == "cancelled" ]]; then
               fail=1
             fi
@@ -255,10 +287,18 @@ jobs:
             fail=1
           fi
 
+          # Atlantis autoplan: required when validate succeeded (Dependabot exempt via job if).
+          if [[ "${{ needs.atlantis-plan.result }}" == "skipped" \
+            && "${{ needs.validate.result }}" == "success" \
+            && "${{ github.actor }}" != "dependabot[bot]" ]]; then
+            echo "::error::atlantis-plan was skipped but tf=true and validate succeeded"
+            fail=1
+          fi
+
           if [[ "$fail" -eq 1 ]]; then
             echo "::error::One or more Terraform jobs failed"
-            echo "stacks=${{ needs.detect-stacks.outputs.stack_ids }} policy=${{ needs.policy.result }}"
+            echo "stacks=${{ needs.detect-stacks.outputs.stack_ids }} policy=${{ needs.policy.result }} atlantis=${{ needs.atlantis-plan.result }}"
             echo "validate=${{ needs.validate.result }} fixture=${{ needs.plan-fixture.result }} hub=${{ needs.plan-hub.result }} live=${{ needs.plan-live.result }}"
             exit 1
           fi
-          echo "Terraform gate passed (stacks=${{ needs.detect-stacks.outputs.stack_ids }} policy=${{ needs.policy.result }})."
+          echo "Terraform gate passed (stacks=${{ needs.detect-stacks.outputs.stack_ids }} policy=${{ needs.policy.result }} atlantis=${{ needs.atlantis-plan.result }})."

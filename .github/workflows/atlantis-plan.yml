@@ -1,0 +1,185 @@
+# GHA-native Atlantis autoplan (equivalent of automatic `atlantis plan` on PR open/sync).
+# Reads atlantis.yaml; does not require a long-running Atlantis server.
+# Apply remains blocked here — production apply is push-to-main / dispatch-apply.
+name: atlantis-plan
+
+on:
+  workflow_call:
+    inputs:
+      terraform_version:
+        type: string
+        required: false
+        default: "1.9.8"
+    secrets:
+      MINIO_ACCESS_KEY:
+        required: false
+      MINIO_SECRET_KEY:
+        required: false
+      PROXMOX_VE_API_TOKEN:
+        required: false
+      PROXMOX_VE_ENDPOINT:
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  resolve:
+    name: atlantis-resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.resolve.outputs.matrix }}
+      count: ${{ steps.resolve.outputs.count }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install PyYAML
+        run: python3 -m pip install --user pyyaml
+
+      - name: Resolve Atlantis projects
+        id: resolve
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          chmod +x .github/scripts/atlantis_resolve.py
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            python3 .github/scripts/atlantis_resolve.py --all
+          elif [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            python3 .github/scripts/atlantis_resolve.py \
+              --base "${{ github.event.pull_request.base.sha }}" \
+              --head "${{ github.event.pull_request.head.sha }}"
+          else
+            python3 .github/scripts/atlantis_resolve.py \
+              --base "${{ github.event.before }}" \
+              --head "${{ github.sha }}"
+          fi
+
+  plan:
+    name: atlantis plan (${{ matrix.name }})
+    needs: [resolve]
+    if: needs.resolve.outputs.count != '0'
+    runs-on: ${{ matrix.mode == 'fixture' && 'ubuntu-latest' || fromJSON('["self-hosted","papita-lab"]') }}
+    timeout-minutes: 30
+    concurrency:
+      group: ${{ matrix.mode == 'fixture' && format('atlantis-fixture-{0}-{1}', github.ref, matrix.name) || 'papita-lab-tf' }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJson(needs.resolve.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ matrix.terraform_version || inputs.terraform_version }}
+          terraform_wrapper: false
+
+      - name: Atlantis plan
+        id: plan
+        working-directory: ${{ github.workspace }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PROXMOX_VE_INSECURE: "true"
+          TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+          TF_VAR_proxmox_endpoint: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PROJECT_NAME: ${{ matrix.name }}
+          PROJECT_DIR: ${{ matrix.dir }}
+          MODE: ${{ matrix.mode }}
+          TF_DATA_DIR: ${{ runner.temp }}/atlantis-${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          if [[ "$MODE" != "fixture" ]]; then
+            if [[ -z "${AWS_ACCESS_KEY_ID:-}" || -z "${AWS_SECRET_ACCESS_KEY:-}" ]]; then
+              echo "::error::MinIO credentials required for Atlantis ${MODE} plan (${PROJECT_NAME})"
+              exit 1
+            fi
+          fi
+          if [[ "$MODE" == "live" ]]; then
+            if [[ -z "${PROXMOX_VE_API_TOKEN:-}" || -z "${PROXMOX_VE_ENDPOINT:-}" ]]; then
+              echo "::error::Proxmox credentials required for Atlantis live plan (${PROJECT_NAME})"
+              exit 1
+            fi
+          fi
+          chmod +x .github/scripts/atlantis_ci_plan.sh
+          .github/scripts/atlantis_ci_plan.sh
+
+      - name: Upload Atlantis plan log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: atlantis-plan-${{ matrix.name }}
+          path: ${{ matrix.name }}.atlantis-plan.txt
+          if-no-files-found: warn
+
+      - name: Comment Atlantis plan on PR
+        if: always() && !cancelled() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROJECT_NAME: ${{ matrix.name }}
+          PROJECT_DIR: ${{ matrix.dir }}
+          MODE: ${{ matrix.mode }}
+          PLAN_OUTCOME: ${{ steps.plan.outcome }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          MARKER="<!-- papita-atlantis-plan:${PROJECT_NAME} -->"
+          EMOJI="✅"
+          [[ "$PLAN_OUTCOME" == "success" ]] || EMOJI="❌"
+          PFILE="$GITHUB_WORKSPACE/${PROJECT_NAME}.atlantis-plan.txt"
+          truncate() {
+            local f="$1" max=200
+            if [[ ! -f "$f" ]]; then
+              echo "_No plan output captured._"
+              return
+            fi
+            local lines
+            lines=$(wc -l < "$f" | tr -d ' ')
+            if [[ "$lines" -gt "$max" ]]; then
+              echo "… truncated $((lines - max)) lines …"
+              tail -n "$max" "$f"
+            else
+              cat "$f"
+            fi
+          }
+          {
+            echo "$MARKER"
+            echo "## ${EMOJI} Atlantis Plan \`${PROJECT_NAME}\`"
+            echo
+            echo "- **Dir:** \`${PROJECT_DIR}\`"
+            echo "- **Mode:** \`${MODE}\` (GHA-native autoplan from \`atlantis.yaml\`)"
+            echo "- **Result:** \`${PLAN_OUTCOME}\`"
+            echo "- **Run:** [Actions](${RUN_URL})"
+            echo
+            echo "<details><summary>Plan output</summary>"
+            echo
+            echo '```'
+            truncate "$PFILE"
+            echo '```'
+            echo
+            echo "</details>"
+            echo
+            echo "_Apply is not run by this job. Production apply: push to main / \`dispatch-apply\`._"
+          } > "$GITHUB_WORKSPACE/${PROJECT_NAME}.atlantis-pr-comment.md"
+          BODY=$(cat "$GITHUB_WORKSPACE/${PROJECT_NAME}.atlantis-pr-comment.md")
+          EXISTING=$(gh api "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
+            --paginate \
+            --jq ".[] | select(.body | contains(\"${MARKER}\")) | .id" | head -n1 || true)
+          if [[ -n "${EXISTING}" ]]; then
+            gh api --method PATCH "repos/${{ github.repository }}/issues/comments/${EXISTING}" \
+              -f body="$BODY" >/dev/null
+          else
+            gh api --method POST "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
+              -f body="$BODY" >/dev/null
+          fi

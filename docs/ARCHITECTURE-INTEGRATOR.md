@@ -14,13 +14,13 @@ Client apps (e.g. [save-ma-money](https://github.com/Elmorralito/save-ma-money),
 
 ## 2. Research summary (patterns to steal / skip)
 
-| Pattern                                                   | Source (examples)                                                   | Steal                                                                                          | Skip for Papita                        |
-| --------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------- |
-| Thin caller + central reusable workflow (`workflow_call`) | aws-samples terraform reusable workflow; generic GHA platform repos | Single `uses:` line; version with `@v1`; inputs for dir/env                                    | AWS OIDC / TFC Remote-only assumptions |
-| Cross-repo stack trigger                                  | nuvibit `repository_dispatch` / workflow-trigger                    | Hub-orchestrated apply after client signals “infra needed”                                     | Heavy multi-account AWS matrices       |
-| Secrets: inherit / org secrets                            | GitHub docs + SO on reusable workflows                              | Org or hub-held MinIO/Proxmox secrets; clients pass none                                       | Duplicating tokens in every client     |
-| Hub/spoke remote state                                    | This repo already                                                   | `spoke_contract` + per-client state keys under MinIO                                           | Pointing clients at laptop local state |
-| Atlantis / Terraform Cloud                                | Common enterprise                                                   | **Skip** — FOSS policy + dry-run cover PR confidence ([policy/README.md](../policy/README.md)) | Day-1 complexity for 2–3 private repos |
+| Pattern                                                   | Source (examples)                                                   | Steal                                                                          | Skip for Papita                        |
+| --------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------- |
+| Thin caller + central reusable workflow (`workflow_call`) | aws-samples terraform reusable workflow; generic GHA platform repos | Single `uses:` line; version with `@v1`; inputs for dir/env                    | AWS OIDC / TFC Remote-only assumptions |
+| Cross-repo stack trigger                                  | nuvibit `repository_dispatch` / workflow-trigger                    | Hub-orchestrated apply after client signals “infra needed”                     | Heavy multi-account AWS matrices       |
+| Secrets: inherit / org secrets                            | GitHub docs + SO on reusable workflows                              | Org or hub-held MinIO/Proxmox secrets; clients pass none                       | Duplicating tokens in every client     |
+| Hub/spoke remote state                                    | This repo already                                                   | `spoke_contract` + per-client state keys under MinIO                           | Pointing clients at laptop local state |
+| Atlantis / Terraform Cloud                                | Common enterprise                                                   | **GHA autoplan adopted** ([ATLANTIS.md](./ATLANTIS.md)); server optional later | Day-1 complexity for 2–3 private repos |
 
 **Homelab constraint:** GitHub-hosted `ubuntu-latest` cannot reach MinIO (`172.16.0.99` / Tailscale) or Proxmox `:8006` unless a **self-hosted runner** (or Tailscale Action + subnet) is on the lab network. Architecture assumes a labeled runner `runs-on: [self-hosted, papita-lab]` for plan/apply that touch state or Proxmox.
 

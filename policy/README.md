@@ -3,16 +3,17 @@
 FOSS merge-time gates that **replaced** mandatory PR sandbox apply+destroy
 ([docs/SANDBOX-PR-APPLY.md](../docs/SANDBOX-PR-APPLY.md) — superseded).
 
-| Tool                    | Role                               | Gate                       |
-| ----------------------- | ---------------------------------- | -------------------------- |
-| **OPA via Conftest**    | Custom rules on `.papita/iac.yaml` | Hard fail                  |
-| **Checkov**             | Built-in Terraform IaC policies    | Soft fail\*                |
-| **Trivy** (config only) | Misconfig scan (tfsec successor)   | Hard fail (HIGH/CRITICAL)  |
-| **Apply dry-run**       | Planfile readiness + tag charset   | Hard fail (live plan)      |
-| **Infracost**           | Cost from plan JSON                | **Defer** (needs artifact) |
-| Atlantis / Terrakube    | Self-hosted apply platforms        | **Skip**                   |
-| tfsec                   | Merged into Trivy                  | **Skip**                   |
-| terraform-compliance    | BDD framework                      | **Defer**                  |
+| Tool                        | Role                               | Gate                                                                            |
+| --------------------------- | ---------------------------------- | ------------------------------------------------------------------------------- |
+| **OPA via Conftest**        | Custom rules on `.papita/iac.yaml` | Hard fail                                                                       |
+| **Checkov**                 | Built-in Terraform IaC policies    | Soft fail\*                                                                     |
+| **Trivy** (config only)     | Misconfig scan (tfsec successor)   | Hard fail (HIGH/CRITICAL)                                                       |
+| **Apply dry-run**           | Planfile readiness + tag charset   | Hard fail (live plan)                                                           |
+| **Infracost**               | Cost from plan JSON                | **Defer** (needs artifact)                                                      |
+| **Atlantis** (GHA autoplan) | Adopt                              | `atlantis.yaml` + `atlantis-plan.yml` ([docs/ATLANTIS.md](../docs/ATLANTIS.md)) |
+| Atlantis / Terrakube server | Defer                              | optional self-hosted bot later                                                  |
+| tfsec                       | Merged into Trivy                  | **Skip**                                                                        |
+| terraform-compliance        | BDD framework                      | **Defer**                                                                       |
 
 \*Checkov soft-fails until Proxmox-specific noise is tuned (`skip_check` / hard-fail).
 
