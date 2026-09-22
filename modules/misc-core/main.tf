@@ -147,6 +147,15 @@ variable "password_length" {
   default = 32
 }
 
+variable "guest_replace_generation" {
+  type        = number
+  description = <<-EOT
+    Bump to force destroy/recreate of the CT. Required when migrating disk layout
+    (PVE cannot shrink rootfs; Debian LXC 128G → OCI 16G root + 128G PGDATA mount).
+  EOT
+  default     = 2
+}
+
 locals {
   lan_prefix_len = split("/", var.lan_cidr)[1]
   guest_host     = cidrhost(var.ipv4_address, 0)
@@ -252,6 +261,12 @@ resource "proxmox_oci_image" "postgres" {
   upload_timeout      = 900
 }
 
+# Bump guest_replace_generation to replace the CT (PVE cannot shrink rootfs in-place).
+resource "terraform_data" "guest_replace" {
+  count = var.manage ? 1 : 0
+  input = var.guest_replace_generation
+}
+
 resource "proxmox_virtual_environment_container" "postgres" {
   count = var.manage ? 1 : 0
 
@@ -318,6 +333,12 @@ resource "proxmox_virtual_environment_container" "postgres" {
   environment_variables = local.postgres_env
 
   depends_on = [proxmox_oci_image.postgres]
+
+  lifecycle {
+    replace_triggered_by = [
+      terraform_data.guest_replace[0],
+    ]
+  }
 }
 
 resource "proxmox_haresource" "postgres" {
