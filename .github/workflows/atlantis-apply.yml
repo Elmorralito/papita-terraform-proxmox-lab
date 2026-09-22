@@ -374,6 +374,13 @@ jobs:
           test -n "${AWS_SECRET_ACCESS_KEY}"
           test -n "${PROXMOX_VE_API_TOKEN}"
           test -n "${PROXMOX_VE_ENDPOINT}"
+          # Prefer apply helper from the workflow revision (default branch). Fall
+          # back to the PR-head copy so applies work before that helper lands on main.
+          git fetch --no-tags --depth=1 origin "${{ github.sha }}"
+          if git cat-file -e "${{ github.sha }}:.github/scripts/atlantis_ci_apply.sh" 2>/dev/null; then
+            git checkout "${{ github.sha }}" -- .github/scripts/atlantis_ci_apply.sh
+          fi
+          test -f .github/scripts/atlantis_ci_apply.sh
           chmod +x .github/scripts/atlantis_ci_apply.sh
           .github/scripts/atlantis_ci_apply.sh
 
