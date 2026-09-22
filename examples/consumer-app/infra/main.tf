@@ -40,7 +40,7 @@ locals {
     disk_gb   = 32
     storage   = "main"
     bridge    = "default"
-    tags      = ["project=consumer-app", "role=api", "env=lab"]
+    tags      = ["project-consumer-app", "role-api", "env-lab"]
   }
 
   bridge = local.demo.bridge == "default" ? local.lab.default_bridge : local.demo.bridge

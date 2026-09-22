@@ -15,6 +15,6 @@ spec:
       storage: main
       bridge: default
       tags:
-        - project=consumer-app
-        - role=api
-        - env=lab
+        - project-consumer-app
+        - role-api
+        - env-lab

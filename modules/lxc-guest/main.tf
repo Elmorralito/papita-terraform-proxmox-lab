@@ -39,8 +39,16 @@ variable "disk_gb" {
 }
 
 variable "tags" {
-  type    = list(string)
-  default = []
+  type        = list(string)
+  description = "Proxmox guest tags (alphanumeric, '.', '_', '-' only; no '=')."
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for t in var.tags : can(regex("^[A-Za-z0-9][A-Za-z0-9._-]*$", t))
+    ])
+    error_message = "Each tag must match ^[A-Za-z0-9][A-Za-z0-9._-]*$ (Proxmox rejects characters like '=')."
+  }
 }
 
 variable "manage" {
