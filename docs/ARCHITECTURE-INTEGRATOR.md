@@ -114,7 +114,7 @@ spec:
       disk_gb: 40
       storage: main # maps to storage_ids.main
       bridge: default # → default_bridge
-      tags: [project=save-ma-money, role=api]
+      tags: [project-save-ma-money, role-api]
   # future: dns_record, nfs_mount, … (lxc_guest: see examples/misc-core)
 ```
 
@@ -123,6 +123,7 @@ Validation rules (hub workflow / later OPA):
 - `client_id` kebab-case, unique
 - `vmid` ∈ apps band (200–899); not colliding with `unmanaged_guests`
 - `storage: main` → NFS HA path; `local` only if explicitly allowed
+- `tags` Proxmox-safe (`^[A-Za-z0-9][A-Za-z0-9._-]*$`); use `project-foo` not `project=foo`
 
 ### 5.2 Reusable workflow API (`workflow_call`)
 

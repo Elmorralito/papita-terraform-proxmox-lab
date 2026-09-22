@@ -88,7 +88,7 @@ module "smm_api" {
   cores      = 2
   memory_mb  = 4096
   disk_gb    = 40
-  tags       = ["project=save-ma-money", "role=api", "env=lab"]
+  tags       = ["project-save-ma-money", "role-api", "env-lab"]
   manage     = var.manage
   clone_vmid = var.clone_vmid
 }
