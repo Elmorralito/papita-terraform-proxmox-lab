@@ -54,7 +54,7 @@ For connecting client app repos (e.g. save-ma-money, Piggies) via reusable workf
 ### Phase 1 onboarding (client)
 
 1. Add `.papita/iac.yaml` and vendor hub `connectors/iac.schema.json` → `.papita/iac.schema.json` (private hub; raw GitHub URLs 404 without auth).
-2. Add thin `infra/` root (see `examples/consumer-app/infra`).
+2. Add thin `infra/` root in the **client** repo (mirror `stacks/misc-core/infra` layout: providers, versions, fixture contract).
 3. Copy `connectors/client-caller.workflow.yml` → `.github/workflows/papita-iac.yml` and set `client_id` (fixture plan only).
 4. Copy `connectors/client-after-plan.workflow.yml` → `.github/workflows/papita-after-plan.yml` and set default `client_id` (or repo variable `PAPITA_CLIENT_ID`).
 5. Client secret **`PAPITA_HUB_DISPATCH_TOKEN`**: fine-grained PAT that can create `repository_dispatch` on this hub only (no MinIO/Proxmox keys in the client).
@@ -114,13 +114,13 @@ See [CI.md](./CI.md). Prefer required check **`terraform-gate`**. Selected stack
 
 ```bash
 make schema-check
-make consumer-plan   # fixture mode — no MinIO required
+make misc-core-plan   # fixture mode — no MinIO required
 ```
 
 Live hub contract (Tailscale + MinIO):
 
 ```bash
-cd examples/consumer-app/infra
+cd stacks/misc-core/infra
 export AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=…
 terraform init -backend=false
 terraform plan -var='use_fixture=false' -var='use_remote_state=true'

@@ -66,7 +66,7 @@ Manual / cross-repo: `gh workflow run dispatch-apply.yml -f client_id=misc-core 
 ```bash
 make fmt-check schema-check
 make stacks-resolve          # show matrices for --all
-TF_DATA_DIR=/tmp/tf-ci make consumer-plan smm-plan misc-core-plan
+TF_DATA_DIR=/tmp/tf-ci make misc-core-plan
 
 # Hub MinIO plan (needs Tailscale + .secrets/minio-tf.env):
 set -a && source .secrets/minio-tf.env && set +a

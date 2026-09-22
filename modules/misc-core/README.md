@@ -8,7 +8,7 @@ application container** (Proxmox VE 9.1+ / `proxmox_oci_image`) from the officia
 |------|--------|
 | CPU / RAM | 2 / 4 GiB |
 | Rootfs | 16 GiB on HA storage (`truenas-nfs-main`) |
-| PGDATA mount | 128 GiB on HA storage at `/var/lib/postgresql/data` |
+| PGDATA mount | 128 GiB on HA storage at `/var/lib/postgresql` (18+: data under `…/18/docker`) |
 | OCI pull store | `truenas-nfs-media` (vztmpl) |
 | Default image | `docker.io/library/postgres:18` |
 | HA | enrolled (`ha_group`) |
@@ -28,9 +28,9 @@ Replacing the previous Debian LXC at VMID 230 with this OCI CT is a **replace**.
 Back up / destroy the old guest before apply; empty PGDATA is required for image init.
 
 <!-- BEGIN_TF_DOCS -->
-misc-core — lab “core” misc services.
+misc-core — lab "core" misc services.
 Default asset: HA PostgreSQL OCI application container on LAN
-(official docker.io/library/postgres image → truenas-nfs-media vztmpl).
+(official docker.io/library/postgres image -> truenas-nfs-media vztmpl).
 
 ## Requirements
 
