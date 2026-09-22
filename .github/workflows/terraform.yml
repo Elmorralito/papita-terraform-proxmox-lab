@@ -140,20 +140,39 @@ jobs:
     name: plan-hub-minio
     needs: quality
     # Remote MinIO state — requires lab network (Tailscale on runner host).
+    # Dependabot/fork PRs do not receive repository secrets; succeed without planning.
     runs-on: [self-hosted, papita-lab]
     timeout-minutes: 25
     defaults:
       run:
         working-directory: envs/lab
     steps:
+      - name: Check MinIO credentials
+        id: minio
+        working-directory: ${{ github.workspace }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${AWS_ACCESS_KEY_ID}" || -z "${AWS_SECRET_ACCESS_KEY}" ]]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping hub MinIO plan — credentials unavailable (expected for Dependabot/fork PRs)."
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v7
+        if: steps.minio.outputs.available == 'true'
 
       - uses: hashicorp/setup-terraform@v4
+        if: steps.minio.outputs.available == 'true'
         with:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
 
       - name: Prepare backend.hcl
+        if: steps.minio.outputs.available == 'true'
         run: |
           set -euo pipefail
           cp backend.hcl.example backend.hcl
@@ -161,18 +180,18 @@ jobs:
           grep -q 'papita-tfstate' backend.hcl
 
       - name: Terraform init (MinIO)
+        if: steps.minio.outputs.available == 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
           TF_DATA_DIR: ${{ runner.temp }}/tfdata-lab
         run: |
           set -euo pipefail
-          test -n "${AWS_ACCESS_KEY_ID}"
-          test -n "${AWS_SECRET_ACCESS_KEY}"
           mkdir -p "$TF_DATA_DIR"
           terraform init -input=false -reconfigure -backend-config=backend.hcl
 
       - name: Terraform plan (hub — no apply)
+        if: steps.minio.outputs.available == 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
@@ -192,6 +211,7 @@ jobs:
           /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
 
       - name: Upload hub plan artifact
+        if: steps.minio.outputs.available == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: terraform-hub-plan
@@ -200,6 +220,7 @@ jobs:
 
       - name: Guard — never apply on pull_request
         if: github.event_name == 'pull_request'
+        working-directory: ${{ github.workspace }}
         run: |
           echo "PR gate complete: plan only. Apply is blocked on pull_request."
 
@@ -216,7 +237,7 @@ jobs:
       env_name: ${{ steps.out.outputs.env_name }}
       apply_paths: ${{ steps.paths.outputs.misc_core }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -275,6 +296,7 @@ jobs:
       always() &&
       needs.quality.result == 'success' &&
       needs.resolve-misc-core.result == 'success' &&
+      github.actor != 'dependabot[bot]' &&
       (
         github.event_name == 'pull_request' ||
         github.event_name == 'workflow_dispatch' ||
