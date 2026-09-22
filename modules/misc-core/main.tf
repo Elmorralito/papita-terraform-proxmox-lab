@@ -152,8 +152,24 @@ variable "guest_replace_generation" {
   description = <<-EOT
     Bump to force destroy/recreate of the CT. Required when migrating disk layout
     (PVE cannot shrink rootfs; Debian LXC 128G → OCI 16G root + 128G PGDATA mount).
+    Also replaces HA so the CT is not held "started" across the force-stop/recreate.
   EOT
   default     = 2
+}
+
+variable "timeout_delete" {
+  type        = number
+  description = <<-EOT
+    Seconds for CT destroy/replace. BPG force-stops the container before delete
+    (Shutdown with ForceStop); keep this above the PVE force window.
+  EOT
+  default     = 300
+}
+
+variable "timeout_create" {
+  type        = number
+  description = "Seconds for CT create/start (OCI pull + first boot can be slow)."
+  default     = 3600
 }
 
 locals {
@@ -278,6 +294,11 @@ resource "proxmox_virtual_environment_container" "postgres" {
   unprivileged  = true
   start_on_boot = true
 
+  # Replace/destroy: BPG always Shutdown(ForceStop=true) before delete (no CT stop_on_destroy).
+  timeout_delete   = var.timeout_delete
+  timeout_create   = var.timeout_create
+  purge_on_destroy = true
+
   # OCI app containers: nesting often required for image runtime quirks.
   features {
     nesting = true
@@ -350,6 +371,13 @@ resource "proxmox_haresource" "postgres" {
   comment     = "Managed by papita-terraform-proxmox-lab (misc-core OCI postgres)"
 
   depends_on = [proxmox_virtual_environment_container.postgres]
+
+  # Tear down HA with the CT on guest_replace so HA cannot keep/restart it mid-destroy.
+  lifecycle {
+    replace_triggered_by = [
+      terraform_data.guest_replace[0],
+    ]
+  }
 }
 
 resource "proxmox_harule" "postgres" {
@@ -363,6 +391,12 @@ resource "proxmox_harule" "postgres" {
   strict    = false
 
   depends_on = [proxmox_haresource.postgres]
+
+  lifecycle {
+    replace_triggered_by = [
+      terraform_data.guest_replace[0],
+    ]
+  }
 }
 
 output "planned_guest" {

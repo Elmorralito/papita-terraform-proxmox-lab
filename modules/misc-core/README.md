@@ -74,7 +74,7 @@ No modules.
 | <a name="input_credential_rotation_epoch"></a> [credential\_rotation\_epoch](#input\_credential\_rotation\_epoch) | Bump to regenerate POSTGRES\_PASSWORD in Terraform state and CT env.<br/>Official image only applies POSTGRES\_PASSWORD on first init of an empty<br/>PGDATA volume — after data exists, also run ALTER ROLE inside the CT<br/>(see credentials\_rotation output). | `number` | `1` | no |
 | <a name="input_data_disk_gb"></a> [data\_disk\_gb](#input\_data\_disk\_gb) | Persistent PGDATA volume size (GiB) on HA storage. | `number` | `128` | no |
 | <a name="input_dns_servers"></a> [dns\_servers](#input\_dns\_servers) | n/a | `list(string)` | <pre>[<br/>  "172.16.0.1"<br/>]</pre> | no |
-| <a name="input_guest_replace_generation"></a> [guest\_replace\_generation](#input\_guest\_replace\_generation) | Bump to force destroy/recreate of the CT. Required when migrating disk layout<br/>(PVE cannot shrink rootfs; Debian LXC 128G → OCI 16G root + 128G PGDATA mount). | `number` | `2` | no |
+| <a name="input_guest_replace_generation"></a> [guest\_replace\_generation](#input\_guest\_replace\_generation) | Bump to force destroy/recreate of the CT. Required when migrating disk layout<br/>(PVE cannot shrink rootfs; Debian LXC 128G → OCI 16G root + 128G PGDATA mount).<br/>Also replaces HA so the CT is not held "started" across the force-stop/recreate. | `number` | `2` | no |
 | <a name="input_ha_nodes"></a> [ha\_nodes](#input\_ha\_nodes) | PVE nodes for HA node-affinity (PVE 9+; replaces legacy ha\_group). | `list(string)` | n/a | yes |
 | <a name="input_ipv4_address"></a> [ipv4\_address](#input\_ipv4\_address) | Static LAN address as CIDR (host bits + mask matching lan). | `string` | `"172.16.20.10/16"` | no |
 | <a name="input_lan_cidr"></a> [lan\_cidr](#input\_lan\_cidr) | Used to validate ipv4\_address is inside the lab LAN. | `string` | n/a | yes |
@@ -92,6 +92,8 @@ No modules.
 | <a name="input_root_disk_gb"></a> [root\_disk\_gb](#input\_root\_disk\_gb) | CT rootfs size (GiB). PGDATA lives on a separate mount. | `number` | `16` | no |
 | <a name="input_storage"></a> [storage](#input\_storage) | HA-capable shared storage for rootfs + PGDATA mount (truenas-nfs-main). | `string` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | n/a | `list(string)` | <pre>[<br/>  "project-misc-core",<br/>  "role-postgres",<br/>  "env-lab"<br/>]</pre> | no |
+| <a name="input_timeout_create"></a> [timeout\_create](#input\_timeout\_create) | Seconds for CT create/start (OCI pull + first boot can be slow). | `number` | `3600` | no |
+| <a name="input_timeout_delete"></a> [timeout\_delete](#input\_timeout\_delete) | Seconds for CT destroy/replace. BPG force-stops the container before delete<br/>(Shutdown with ForceStop); keep this above the PVE force window. | `number` | `300` | no |
 | <a name="input_vmid"></a> [vmid](#input\_vmid) | n/a | `number` | `230` | no |
 
 ## Outputs

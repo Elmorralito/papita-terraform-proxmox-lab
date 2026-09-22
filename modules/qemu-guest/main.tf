@@ -67,6 +67,18 @@ variable "started" {
   default = true
 }
 
+variable "stop_on_destroy" {
+  type        = bool
+  description = "Force-stop (not ACPI shutdown) the VM before destroy/replace. Required for hung guests."
+  default     = true
+}
+
+variable "timeout_stop_vm" {
+  type        = number
+  description = "Seconds to wait for VM stop during destroy/replace."
+  default     = 300
+}
+
 variable "description" {
   type    = string
   default = "Managed by papita-terraform-proxmox-lab"
@@ -106,7 +118,10 @@ resource "proxmox_virtual_environment_vm" "guest" {
   vm_id       = var.vmid
   started     = var.started
 
-  stop_on_destroy = true
+  # Replace/destroy: hard-stop instead of ACPI shutdown so stuck guests still tear down.
+  # (qemu module pins bpg/proxmox ~> 0.73; purge_on_destroy is not in that schema.)
+  stop_on_destroy = var.stop_on_destroy
+  timeout_stop_vm = var.timeout_stop_vm
 
   agent {
     enabled = false
