@@ -13,6 +13,8 @@ Workflow: `.github/workflows/terraform.yml`
 
 **Never applies** on `pull_request`. Plan exit code `2` (diff) is allowed; only errors fail the gate.
 
+Live plan jobs (via `reusable-iac`) post a **sticky PR comment** with `terraform validate` + `terraform plan` output (success or failure). The comment step uses `if: always()`; the job still fails after commenting when validate/plan actually failed.
+
 ### Required secrets (repo)
 
 | Secret                                  | Used by                                                             |
