@@ -54,6 +54,8 @@ Thin Terraform root for the misc-core spoke → `modules/misc-core` (PostgreSQL 
 | <a name="output_credentials_rotation"></a> [credentials\_rotation](#output\_credentials\_rotation) | n/a |
 | <a name="output_ha_disk_storage"></a> [ha\_disk\_storage](#output\_ha\_disk\_storage) | n/a |
 | <a name="output_ha_group"></a> [ha\_group](#output\_ha\_group) | n/a |
+| <a name="output_ha_nodes"></a> [ha\_nodes](#output\_ha\_nodes) | n/a |
+| <a name="output_ha_rule"></a> [ha\_rule](#output\_ha\_rule) | n/a |
 | <a name="output_live_reconciled"></a> [live\_reconciled](#output\_live\_reconciled) | n/a |
 | <a name="output_media_storage"></a> [media\_storage](#output\_media\_storage) | n/a |
 | <a name="output_oci_image_id"></a> [oci\_image\_id](#output\_oci\_image\_id) | n/a |

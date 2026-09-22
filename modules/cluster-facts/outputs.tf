@@ -71,7 +71,8 @@ output "spoke_contract" {
     storage_ids      = { for k, v in local.truenas.nfs_exports : k => v.pve_storage_id }
     storage_local    = local.storage_local
     qdevice          = local.qdevice
-    ha_group         = local.ha.group_name
+    ha_group         = local.ha.group_name # legacy label; PVE 9+ uses ha_nodes + HA rules
+    ha_nodes         = local.ha.nodes
     ha_disk_storage  = local.ha.shared_disk_storage_id
     default_bridge   = local.network.bridges.lan.name
     vmid_bands       = local.vmid_bands
