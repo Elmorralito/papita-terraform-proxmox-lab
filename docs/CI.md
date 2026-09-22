@@ -76,6 +76,7 @@ Empty plan matrices → job `skipped` (OK). That is distinct from skip-after-ups
 | `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY`        | Hub + live plan/apply                     |
 | `PROXMOX_VE_API_TOKEN` / `PROXMOX_VE_ENDPOINT` | Live plan/apply (`TF_VAR_*`)              |
 | `PAPITA_CLIENT_READ_TOKEN`                     | `dispatch-apply` for private client repos |
+| `INFRACOST_API_KEY` (optional)                 | Infracost PR comment in `tf-policy.yml`   |
 
 ### Branch protection
 

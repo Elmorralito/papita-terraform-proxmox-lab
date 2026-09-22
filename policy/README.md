@@ -6,10 +6,10 @@ FOSS merge-time gates that **replaced** mandatory PR sandbox apply+destroy
 | Tool                        | Role                               | Gate                                                                            |
 | --------------------------- | ---------------------------------- | ------------------------------------------------------------------------------- |
 | **OPA via Conftest**        | Custom rules on `.papita/iac.yaml` | Hard fail                                                                       |
-| **Checkov**                 | Built-in Terraform IaC policies    | Soft fail\*                                                                     |
+| **Checkov**                 | Built-in Terraform IaC policies    | Soft fail\* (per-root: stacks/modules/envs)                                     |
 | **Trivy** (config only)     | Misconfig scan (tfsec successor)   | Hard fail (HIGH/CRITICAL)                                                       |
 | **Apply dry-run**           | Planfile readiness + tag charset   | Hard fail (live plan)                                                           |
-| **Infracost**               | Cost from plan JSON                | **Defer** (needs artifact)                                                      |
+| **Infracost**               | Cost from fixture plan JSON        | Optional (needs `INFRACOST_API_KEY`)                                            |
 | **Atlantis** (GHA autoplan) | Adopt                              | `atlantis.yaml` + `atlantis-plan.yml` ([docs/ATLANTIS.md](../docs/ATLANTIS.md)) |
 | Atlantis / Terrakube server | Defer                              | optional self-hosted bot later                                                  |
 | tfsec                       | Merged into Trivy                  | **Skip**                                                                        |

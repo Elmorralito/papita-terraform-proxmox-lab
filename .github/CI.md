@@ -65,4 +65,4 @@ git fetch origin main
 | Trivy          | `aquasecurity/trivy-action` SHA-pinned v0.36.0                                |
 | Conftest/OPA   | `0.70.1` (downloaded in `tf_policy_gate.sh`)                                  |
 | Checkov        | `bridgecrewio/checkov-action` SHA-pinned v12 (soft-fail; stacks/modules/envs) |
-| Infracost      | Deferred (plan-JSON artifact not wired yet)                                   |
+| Infracost      | `infracost/actions/setup` SHA-pinned v3 (optional `INFRACOST_API_KEY`)        |
