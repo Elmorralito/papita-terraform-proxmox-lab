@@ -15,10 +15,10 @@ Atlantis server required. Config lives in root [`atlantis.yaml`](../atlantis.yam
 
 **Do not use the GitHub “Merge” button.** PRs merge only via PR comment (workflow on `main`):
 
-| Comment (exact, start of line) | When to use                                   | What happens                                      |
-| ------------------------------ | --------------------------------------------- | ------------------------------------------------- |
-| `atlantis apply`               | PR touches Terraform / deployable stacks      | Apply live projects → merge → delete branch       |
-| `merge no apply`               | Docs / CI / policy / tooling only (no TF/IaC) | Merge → delete branch (refuses if TF/IaC touched) |
+| Comment (exact, start of line) | When to use                                   | What happens                                          |
+| ------------------------------ | --------------------------------------------- | ----------------------------------------------------- |
+| `atlantis apply`               | PR touches Terraform / deployable stacks      | Merge → apply live projects on `main` → delete branch |
+| `merge no apply`               | Docs / CI / policy / tooling only (no TF/IaC) | Merge → delete branch (refuses if TF/IaC touched)     |
 
 `merge no apply` is **blocked** when the PR diff matches any Atlantis project (hub or live)
 or raw Terraform/IaC paths (`*.tf`, `modules/`, `envs/`, `stacks/*/infra`, `.papita/iac.yaml`, …).
@@ -40,9 +40,12 @@ Configure branch protection / rulesets so humans cannot merge to `main` (see bel
    - Authorize commenter (`OWNER` / `MEMBER` / `COLLABORATOR` only; no forks)
    - **Wait until all PR CI checks finish green** (excludes `atlantis-apply` itself;
      hard-requires `terraform-gate` success; up to 30m)
+   - Merge the PR into `main`/`master` and delete the head branch
    - Apply matching **live** projects from `atlantis.yaml` on `[self-hosted, papita-lab]`
-   - Merge the PR into `main`/`master`
-   - Delete the head branch
+     against the **merged tip of `main`** (not the deleted PR head)
+
+If apply fails after merge, the code is already on `main` — fix via `dispatch-apply.yml`
+or a follow-up PR (the failure comment links the Actions run).
 
 ## Merge without deploy (non-Terraform)
 
