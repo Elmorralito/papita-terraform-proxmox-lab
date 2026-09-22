@@ -102,6 +102,7 @@ jobs:
             -var='use_fixture=true' -var='use_remote_state=false' \
             -out=tfplan
           terraform show -no-color tfplan > "$GITHUB_WORKSPACE/consumer-app.plan.txt"
+          /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
 
       - name: Plan save-ma-money scaffold (fixture)
         working-directory: examples/client-save-ma-money/infra
@@ -112,6 +113,7 @@ jobs:
             -var='use_fixture=true' -var='use_remote_state=false' \
             -out=tfplan
           terraform show -no-color tfplan > "$GITHUB_WORKSPACE/save-ma-money.plan.txt"
+          /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
 
       - name: Plan misc-core (fixture)
         working-directory: examples/misc-core/infra
@@ -122,6 +124,7 @@ jobs:
             -var='use_fixture=true' -var='use_remote_state=false' \
             -out=tfplan
           terraform show -no-color tfplan > "$GITHUB_WORKSPACE/misc-core.plan.txt"
+          /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
 
       - name: Upload example plan artifacts
         uses: actions/upload-artifact@v4
@@ -186,6 +189,7 @@ jobs:
           fi
           terraform show -no-color tfplan > "$GITHUB_WORKSPACE/hub-lab.plan.txt"
           echo "Hub plan exit code: $code (0=no-diff, 2=diff; both pass)"
+          /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
 
       - name: Upload hub plan artifact
         uses: actions/upload-artifact@v4

@@ -54,7 +54,7 @@ No resources.
 | <a name="input_ostemplate"></a> [ostemplate](#input\_ostemplate) | n/a | `string` | `null` | no |
 | <a name="input_postgres_port"></a> [postgres\_port](#input\_postgres\_port) | n/a | `number` | `5432` | no |
 | <a name="input_storage"></a> [storage](#input\_storage) | Must be HA-capable shared storage (truenas-nfs-main). | `string` | n/a | yes |
-| <a name="input_tags"></a> [tags](#input\_tags) | n/a | `list(string)` | <pre>[<br/>  "project=misc-core",<br/>  "role=postgres",<br/>  "env=lab"<br/>]</pre> | no |
+| <a name="input_tags"></a> [tags](#input\_tags) | n/a | `list(string)` | <pre>[<br/>  "project-misc-core",<br/>  "role-postgres",<br/>  "env-lab"<br/>]</pre> | no |
 | <a name="input_vmid"></a> [vmid](#input\_vmid) | n/a | `number` | `230` | no |
 
 ## Outputs

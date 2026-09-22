@@ -15,6 +15,6 @@ spec:
       storage: main
       bridge: default
       tags:
-        - project=misc-core
-        - role=postgres
-        - env=lab
+        - project-misc-core
+        - role-postgres
+        - env-lab
