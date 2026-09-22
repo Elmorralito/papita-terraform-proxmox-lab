@@ -164,9 +164,11 @@ jobs:
       - name: Install validators
         run: |
           set -euo pipefail
+          export PATH="${HOME}/.local/bin:${PATH}"
+          # check-jsonschema>=0.38 needs Click>=8.2 (ParamType generics); apt click is 8.1.x.
           for i in 1 2 3 4 5; do
             python3 -m pip install --user --disable-pip-version-check \
-              check-jsonschema pyyaml && break
+              'click>=8.2,<9' check-jsonschema pyyaml && break
             echo "pip install attempt $i failed; retrying in $((i * 5))s..."
             sleep $((i * 5))
           done

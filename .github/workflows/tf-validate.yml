@@ -48,14 +48,18 @@ jobs:
         if: inputs.run_schema
         run: |
           set -euo pipefail
+          export PATH="${HOME}/.local/bin:${PATH}"
+          # check-jsonschema>=0.38 needs Click ParamType generics; Ubuntu's apt
+          # click 8.1.6 raises TypeError: type 'ParamType' is not subscriptable.
           # Retries: files.pythonhosted.org timeouts have failed fmt-schema spuriously.
           for i in 1 2 3 4 5; do
-            pip install --user --disable-pip-version-check \
-              check-jsonschema 'pyyaml>=6' && break
+            python3 -m pip install --user --disable-pip-version-check \
+              'click>=8.2,<9' check-jsonschema 'pyyaml>=6' && break
             echo "pip install attempt $i failed; retrying in $((i * 5))s..."
             sleep $((i * 5))
           done
-          check-jsonschema --schemafile connectors/iac.schema.json stacks/misc-core/.papita/iac.yaml
+          python3 -m check_jsonschema --schemafile connectors/iac.schema.json \
+            stacks/misc-core/.papita/iac.yaml
 
   validate-stack:
     name: validate (${{ matrix.id }})
