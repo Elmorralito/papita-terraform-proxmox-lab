@@ -1,0 +1,185 @@
+# Ephemeral PR sandbox apply + mandatory destroy (papita-lab).
+# Isolation: separate MinIO state key + sandbox_pr guest naming (docs/SANDBOX-PR-APPLY.md).
+# Shared lock with production apply: concurrency group papita-lab-tf.
+name: tf-sandbox-apply
+
+on:
+  workflow_call:
+    inputs:
+      stacks_json:
+        description: JSON array of sandbox-enabled stack rows
+        type: string
+        required: true
+      pr_number:
+        type: string
+        required: true
+      terraform_version:
+        type: string
+        required: false
+        default: "1.9.8"
+      destroy_only:
+        description: Skip apply; only destroy PR sandbox state
+        type: boolean
+        required: false
+        default: false
+      checkout_ref:
+        description: Git ref to checkout (use default branch for trusted teardown)
+        type: string
+        required: false
+        default: ""
+    secrets:
+      MINIO_ACCESS_KEY:
+        required: true
+      MINIO_SECRET_KEY:
+        required: true
+      PROXMOX_VE_API_TOKEN:
+        required: true
+      PROXMOX_VE_ENDPOINT:
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: papita-lab-tf
+  cancel-in-progress: false
+
+jobs:
+  sandbox:
+    name: sandbox (${{ matrix.id }})
+    if: inputs.stacks_json != '[]'
+    runs-on: [self-hosted, papita-lab]
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJson(inputs.stacks_json) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.checkout_ref != '' && inputs.checkout_ref || github.sha }}
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ inputs.terraform_version }}
+          terraform_wrapper: false
+
+      - name: Sandbox apply
+        id: apply
+        if: ${{ !inputs.destroy_only }}
+        working-directory: ${{ github.workspace }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PROXMOX_VE_INSECURE: "true"
+          TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+          TF_VAR_proxmox_endpoint: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          WORKING_DIRECTORY: ${{ matrix.working_directory }}
+          PROD_STATE_KEY: ${{ matrix.state_key }}
+          CLIENT_ID: ${{ matrix.client_id }}
+          MANAGE: ${{ matrix.manage }}
+          MODE: apply
+          TF_DATA_DIR: ${{ runner.temp }}/tf-sandbox-${{ matrix.id }}-pr-${{ inputs.pr_number }}
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/tf_sandbox_apply.sh
+          .github/scripts/tf_sandbox_apply.sh
+
+      - name: Sandbox destroy (always)
+        id: destroy
+        if: ${{ always() && !cancelled() }}
+        working-directory: ${{ github.workspace }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PROXMOX_VE_INSECURE: "true"
+          TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+          TF_VAR_proxmox_endpoint: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          WORKING_DIRECTORY: ${{ matrix.working_directory }}
+          PROD_STATE_KEY: ${{ matrix.state_key }}
+          CLIENT_ID: ${{ matrix.client_id }}
+          MANAGE: ${{ matrix.manage }}
+          MODE: destroy
+          TF_DATA_DIR: ${{ runner.temp }}/tf-sandbox-${{ matrix.id }}-pr-${{ inputs.pr_number }}
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/tf_sandbox_apply.sh
+          .github/scripts/tf_sandbox_apply.sh
+
+      - name: Fail if apply or destroy failed
+        if: ${{ always() && !cancelled() }}
+        run: |
+          set -euo pipefail
+          apply_out="${{ steps.apply.outcome }}"
+          destroy_out="${{ steps.destroy.outcome }}"
+          if [[ "${{ inputs.destroy_only }}" != "true" && "$apply_out" == "failure" ]]; then
+            echo "::error::Sandbox apply failed"
+            exit 1
+          fi
+          if [[ "$destroy_out" == "failure" ]]; then
+            echo "::error::Sandbox destroy failed"
+            exit 1
+          fi
+          if [[ "$destroy_out" == "skipped" ]]; then
+            echo "::error::Sandbox destroy did not run"
+            exit 1
+          fi
+          echo "sandbox gate ok (apply=${apply_out:-skipped} destroy=${destroy_out})"
+
+      - name: Upload sandbox logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: terraform-sandbox-${{ matrix.client_id }}-pr-${{ inputs.pr_number }}
+          path: |
+            ${{ matrix.client_id }}.sandbox-plan.txt
+            ${{ matrix.client_id }}.sandbox-apply.txt
+            ${{ matrix.client_id }}.sandbox-destroy.txt
+          if-no-files-found: warn
+
+      - name: Comment sandbox result on PR
+        if: always() && !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'pull_request_target')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLIENT_ID: ${{ matrix.client_id }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          JOB_STATUS: ${{ job.status }}
+          DESTROY_ONLY: ${{ inputs.destroy_only && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          MARKER="<!-- papita-tf-sandbox:${CLIENT_ID} -->"
+          EMOJI="✅"
+          [[ "$JOB_STATUS" == "success" ]] || EMOJI="❌"
+          KIND="apply+destroy"
+          [[ "$DESTROY_ONLY" == "true" ]] && KIND="destroy-only"
+          {
+            echo "$MARKER"
+            echo "## ${EMOJI} Sandbox \`${CLIENT_ID}\` (${KIND}, PR #${PR_NUMBER})"
+            echo
+            echo "- **Run:** [Actions](${RUN_URL})"
+            echo "- **Result:** \`${JOB_STATUS}\`"
+            echo "- **Isolation:** MinIO \`…/pr-${PR_NUMBER}/terraform.tfstate\` + VMID band 850–899 + 8G/8G disks"
+            echo "- **Teardown:** destroy always runs (success or failure)"
+            echo
+            echo "Production state key was not used. See docs/SANDBOX-PR-APPLY.md."
+          } > "$GITHUB_WORKSPACE/${CLIENT_ID}.sandbox-pr-comment.md"
+          BODY=$(cat "$GITHUB_WORKSPACE/${CLIENT_ID}.sandbox-pr-comment.md")
+          EXISTING=$(gh api "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
+            --paginate \
+            --jq ".[] | select(.body | contains(\"${MARKER}\")) | .id" | head -n1 || true)
+          if [[ -n "${EXISTING}" ]]; then
+            gh api --method PATCH "repos/${{ github.repository }}/issues/comments/${EXISTING}" \
+              -f body="$BODY" >/dev/null
+          else
+            gh api --method POST "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
+              -f body="$BODY" >/dev/null
+          fi

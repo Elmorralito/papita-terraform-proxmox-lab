@@ -9,6 +9,7 @@
 #   live        — MinIO + Proxmox plan via reusable-iac (papita-lab)
 #   hub         — envs/lab MinIO remote-state plan (papita-lab)
 #   apply_on_main — terraform apply on push to main/master only
+#   sandbox_apply_on_pr — ephemeral apply+destroy on PR (docs/SANDBOX-PR-APPLY.md)
 
 stacks:
   hub-lab:
@@ -18,6 +19,7 @@ stacks:
     live: false
     hub_plan: true
     apply_on_main: false
+    sandbox_apply_on_pr: false
     paths:
       - envs/lab/
       - modules/cluster-facts/
@@ -31,6 +33,7 @@ stacks:
     live: true
     hub_plan: false
     apply_on_main: true
+    sandbox_apply_on_pr: true
     paths:
       - stacks/misc-core/
       - modules/misc-core/

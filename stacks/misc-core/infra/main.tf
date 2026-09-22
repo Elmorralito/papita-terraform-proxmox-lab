@@ -22,13 +22,25 @@ locals {
     ? jsonencode(local.fixture)
     : jsonencode(data.terraform_remote_state.papita_lab[0].outputs.spoke_contract)
   )
+
+  # PR sandbox: isolate from production guests (docs/SANDBOX-PR-APPLY.md).
+  sandbox = var.sandbox_pr != null
+  # Prefer CI-chosen free VMID; else PR-derived slot in 850–899 (50 slots).
+  guest_vmid = local.sandbox ? coalesce(var.sandbox_vmid, 850 + (var.sandbox_pr % 50)) : 230
+  guest_name = local.sandbox ? "misc-core-pg-pr-${var.sandbox_pr}" : "misc-core-postgres"
+  # Map IP last octet from VMID so slot and address stay aligned (150–199).
+  guest_ipv4      = local.sandbox ? "172.16.20.${local.guest_vmid - 700}/16" : var.ipv4_address
+  guest_oci_fname = local.sandbox ? "postgres-pr-${var.sandbox_pr}.tar" : "postgres-18-oci.tar"
+  # Homelab-safe sizes for ephemeral prove-then-destroy (prod stays 16/128 via module defaults).
+  guest_root_disk_gb = local.sandbox ? 8 : null
+  guest_data_disk_gb = local.sandbox ? 8 : null
 }
 
 module "postgres" {
   source = "../../../modules/misc-core"
 
-  vmid                      = 230
-  name                      = "misc-core-postgres"
+  vmid                      = local.guest_vmid
+  name                      = local.guest_name
   node                      = local.lab.entry_node
   bridge                    = local.lab.default_bridge
   storage                   = local.lab.ha_disk_storage
@@ -36,11 +48,14 @@ module "postgres" {
   ha_nodes                  = try(local.lab.ha_nodes, [for n, _ in local.lab.nodes : n])
   lan_gateway               = local.lab.network.lan_gateway
   lan_cidr                  = local.lab.network.lan_cidr
-  ipv4_address              = var.ipv4_address
+  ipv4_address              = local.guest_ipv4
   dns_servers               = [local.lab.network.lan_gateway]
   manage                    = var.manage
   credential_rotation_epoch = var.credential_rotation_epoch
   postgres_oci_reference    = var.postgres_oci_reference
+  postgres_oci_file_name    = local.guest_oci_fname
+  root_disk_gb              = coalesce(local.guest_root_disk_gb, 16)
+  data_disk_gb              = coalesce(local.guest_data_disk_gb, 128)
 }
 
 output "cluster_name" {

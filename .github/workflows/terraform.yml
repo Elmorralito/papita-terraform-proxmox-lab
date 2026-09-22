@@ -1,9 +1,10 @@
 # Orchestrator: detect changed stacks → generic validate / plan / apply.
-# Never apply on pull_request. Apply only on push to main/master for apply_on_main stacks.
+# Production apply: push to main/master for apply_on_main stacks only.
+# PR sandbox apply+destroy: mandatory for sandbox_apply_on_pr stacks (docs/SANDBOX-PR-APPLY.md).
 #
 # Stack catalog: connectors/stacks.registry.yaml
 # Live spoke engine: reusable-iac.yml
-# Generic actions: tf-validate.yml, tf-plan.yml, tf-apply.yml
+# Generic actions: tf-validate.yml, tf-plan.yml, tf-apply.yml, tf-sandbox-apply.yml
 
 name: terraform
 
@@ -19,8 +20,10 @@ on:
       - ".github/workflows/tf-validate.yml"
       - ".github/workflows/tf-plan.yml"
       - ".github/workflows/tf-apply.yml"
+      - ".github/workflows/tf-sandbox-apply.yml"
       - ".github/workflows/reusable-iac.yml"
       - ".github/scripts/resolve_stacks.py"
+      - ".github/scripts/tf_sandbox_apply.sh"
   push:
     branches: [main, master]
     paths:
@@ -32,8 +35,10 @@ on:
       - ".github/workflows/tf-validate.yml"
       - ".github/workflows/tf-plan.yml"
       - ".github/workflows/tf-apply.yml"
+      - ".github/workflows/tf-sandbox-apply.yml"
       - ".github/workflows/reusable-iac.yml"
       - ".github/scripts/resolve_stacks.py"
+      - ".github/scripts/tf_sandbox_apply.sh"
   workflow_dispatch:
 
 concurrency:
@@ -61,11 +66,13 @@ jobs:
       hub_matrix: ${{ steps.resolve.outputs.hub_matrix }}
       live_matrix: ${{ steps.resolve.outputs.live_matrix }}
       apply_matrix: ${{ steps.resolve.outputs.apply_matrix }}
+      sandbox_matrix: ${{ steps.resolve.outputs.sandbox_matrix }}
       validate_count: ${{ steps.resolve.outputs.validate_count }}
       fixture_count: ${{ steps.resolve.outputs.fixture_count }}
       hub_count: ${{ steps.resolve.outputs.hub_count }}
       live_count: ${{ steps.resolve.outputs.live_count }}
       apply_count: ${{ steps.resolve.outputs.apply_count }}
+      sandbox_count: ${{ steps.resolve.outputs.sandbox_count }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -188,6 +195,26 @@ jobs:
       terraform_version: "1.9.8"
     secrets: inherit
 
+  # Ephemeral apply against isolated state; always destroys. Mandatory for opted-in stacks.
+  sandbox-apply:
+    name: sandbox-apply
+    needs: [detect-stacks, validate, plan-live]
+    if: |
+      always() &&
+      github.event_name == 'pull_request' &&
+      github.actor != 'dependabot[bot]' &&
+      needs.detect-stacks.outputs.tf == 'true' &&
+      needs.detect-stacks.outputs.sandbox_count != '0' &&
+      needs.validate.result == 'success' &&
+      (needs.plan-live.result == 'success' || needs.plan-live.result == 'skipped')
+    uses: ./.github/workflows/tf-sandbox-apply.yml
+    with:
+      stacks_json: ${{ needs.detect-stacks.outputs.sandbox_matrix }}
+      pr_number: ${{ github.event.pull_request.number }}
+      terraform_version: "1.9.8"
+      destroy_only: false
+    secrets: inherit
+
   terraform-gate:
     name: terraform-gate
     needs:
@@ -196,6 +223,7 @@ jobs:
       - plan-fixture
       - plan-hub
       - plan-live
+      - sandbox-apply
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -222,10 +250,23 @@ jobs:
               fail=1
             fi
           done
-          # Skipped plan jobs are OK when their matrix was empty.
+          # Sandbox is mandatory when sandbox_count > 0 (except Dependabot, which skips live/sandbox).
+          sandbox="${{ needs.sandbox-apply.result }}"
+          if [[ "$sandbox" == "failure" || "$sandbox" == "cancelled" ]]; then
+            fail=1
+          fi
+          if [[ "${{ needs.detect-stacks.outputs.sandbox_count }}" != "0" \
+            && "$sandbox" == "skipped" \
+            && "${{ github.event_name }}" == "pull_request" \
+            && "${{ github.actor }}" != "dependabot[bot]" \
+            && "${{ needs.validate.result }}" == "success" \
+            && ( "${{ needs.plan-live.result }}" == "success" || "${{ needs.plan-live.result }}" == "skipped" ) ]]; then
+            echo "::error::sandbox-apply was skipped but sandbox_count>0"
+            fail=1
+          fi
           if [[ "$fail" -eq 1 ]]; then
             echo "::error::One or more Terraform jobs failed"
-            echo "stacks=${{ needs.detect-stacks.outputs.stack_ids }}"
+            echo "stacks=${{ needs.detect-stacks.outputs.stack_ids }} sandbox=${sandbox}"
             exit 1
           fi
-          echo "Terraform validate/plan gate passed (stacks=${{ needs.detect-stacks.outputs.stack_ids }})."
+          echo "Terraform gate passed (stacks=${{ needs.detect-stacks.outputs.stack_ids }} sandbox=${sandbox})."
