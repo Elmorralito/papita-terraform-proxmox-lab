@@ -97,6 +97,8 @@ No modules.
 | <a name="input_root_disk_gb"></a> [root\_disk\_gb](#input\_root\_disk\_gb) | CT rootfs size (GiB). PGDATA lives on a separate mount. | `number` | `16` | no |
 | <a name="input_storage"></a> [storage](#input\_storage) | HA-capable shared storage for rootfs + PGDATA mount (truenas-nfs-main). | `string` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | n/a | `list(string)` | <pre>[<br/>  "project-misc-core",<br/>  "role-postgres",<br/>  "env-lab"<br/>]</pre> | no |
+| <a name="input_timeout_create"></a> [timeout\_create](#input\_timeout\_create) | Seconds for CT create/start (OCI pull + first boot can be slow). | `number` | `3600` | no |
+| <a name="input_timeout_delete"></a> [timeout\_delete](#input\_timeout\_delete) | Seconds for CT destroy/replace. BPG force-stops the container before delete<br/>(Shutdown with ForceStop); keep this above the PVE force window. | `number` | `300` | no |
 | <a name="input_vmid"></a> [vmid](#input\_vmid) | n/a | `number` | `230` | no |
 
 ## Outputs
