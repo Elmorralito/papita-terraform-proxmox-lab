@@ -1,0 +1,109 @@
+# Atlantis (GHA-native)
+
+> **Default-branch requirement:** `issue_comment` workflows only run from `main`. `.github/workflows/atlantis-apply.yml` must exist there or comments are ignored (no Actions run).
+
+This lab uses **GitHub Actions** to emulate Atlantis plan/apply — no long-running
+Atlantis server required. Config lives in root [`atlantis.yaml`](../atlantis.yaml).
+
+| Piece                | Role                                                                      |
+| -------------------- | ------------------------------------------------------------------------- |
+| `atlantis-plan.yml`  | Automatic plan on PR / TF path changes                                    |
+| `atlantis-apply.yml` | Comment-driven **merge authority** (`atlantis apply` or `merge no apply`) |
+| `terraform.yml`      | Validate / plan / policy gate only (no apply on main)                     |
+
+## Merge policy (required)
+
+**Do not use the GitHub “Merge” button.** PRs merge only via PR comment (workflow on `main`):
+
+| Comment (exact, start of line) | When to use                                   | What happens                                      |
+| ------------------------------ | --------------------------------------------- | ------------------------------------------------- |
+| `atlantis apply`               | PR touches Terraform / deployable stacks      | Apply live projects → merge → delete branch       |
+| `merge no apply`               | Docs / CI / policy / tooling only (no TF/IaC) | Merge → delete branch (refuses if TF/IaC touched) |
+
+`merge no apply` is **blocked** when the PR diff matches any Atlantis project (hub or live)
+or raw Terraform/IaC paths (`*.tf`, `modules/`, `envs/`, `stacks/*/infra`, `.papita/iac.yaml`, …).
+Use `atlantis apply` for those PRs instead.
+
+Configure branch protection / rulesets so humans cannot merge to `main` (see below).
+
+## Deploy a stack (operators)
+
+1. Open a PR; wait for **`terraform-gate`** (and friends) to go green.
+2. Comment on the PR:
+
+   ```text
+   atlantis apply
+   ```
+
+3. Workflow will:
+   - Ack immediately (🚀 on the comment + reply with the Actions run URL)
+   - Authorize commenter (`OWNER` / `MEMBER` / `COLLABORATOR` only; no forks)
+   - **Wait until all PR CI checks finish green** (excludes `atlantis-apply` itself;
+     hard-requires `terraform-gate` success; up to 30m)
+   - Apply matching **live** projects from `atlantis.yaml` on `[self-hosted, papita-lab]`
+   - Merge the PR into `main`/`master`
+   - Delete the head branch
+
+## Merge without deploy (non-Terraform)
+
+1. PR CI green (`terraform-gate`).
+2. Comment:
+
+   ```text
+   merge no apply
+   ```
+
+3. Workflow acks, waits for CI, refuses if Terraform/IaC is in the diff, then merges and deletes the branch.
+
+Hub project (`hub-lab`) is **plan-only** (no live guest apply). Cross-repo clients still use
+`dispatch-apply.yml`.
+
+## Local check
+
+```bash
+python3 -m pip install --user pyyaml
+python3 .github/scripts/atlantis_resolve.py --all --json
+python3 .github/scripts/atlantis_resolve.py --all --applyable-only --json
+```
+
+## Secrets
+
+Same as live plan/apply: `MINIO_*`, `PROXMOX_VE_*` on the self-hosted runner jobs.
+
+If `gh pr merge` is blocked by branch protection for `GITHUB_TOKEN`, allow the
+GitHub Actions app to bypass / merge (ruleset below) or use a classic PAT with
+`repo` scope as a follow-up.
+
+## Branch protection / ruleset (block UI merges)
+
+**Goal:** humans cannot use the GitHub Merge button; only `atlantis-apply.yml` merges via comment.
+
+### GitHub Free + private repo limitation
+
+Classic **branch protection** and **rulesets** require GitHub Pro (or a public repo) for private
+repositories. This lab is private on Free — the REST APIs return 403
+(`Upgrade to GitHub Pro or make this repository public`). Until Pro/public:
+
+- Treat comment-only merge as **policy** (docs + PR template).
+- Prefer not clicking Merge in the UI; use `atlantis apply` / `merge no apply`.
+- Optional break-glass: repo admin still can merge from the UI.
+
+### When Pro / public is available
+
+Prefer a **repository ruleset** on `main` that:
+
+1. Requires a pull request before merging.
+2. Requires status check **`terraform-gate`**.
+3. Restricts who can push/merge so only **GitHub Actions** (plus admins for break-glass) can merge.
+4. Allows the Actions app used by `atlantis-apply.yml` to complete merges.
+
+```bash
+gh api "repos/OWNER/REPO/rulesets"
+# Or: Settings → Rules → Rulesets in the GitHub UI
+```
+
+## Optional: real Atlantis server
+
+You can still point a self-hosted [runatlantis/atlantis](https://www.runatlantis.io/)
+instance at this repo and reuse `atlantis.yaml`. Until then, the comment-driven
+GHA workflow is the apply / merge path.
