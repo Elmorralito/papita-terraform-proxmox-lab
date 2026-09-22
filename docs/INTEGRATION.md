@@ -36,7 +36,8 @@ Primary: **`spoke_contract`** (`contract_version = "1"`)
 | `storage_ids.logs`  | `truenas-nfs-logs`                             |
 | `storage_local`     | `local-lvm` / `local`                          |
 | `qdevice`           | `172.16.0.99` (not TrueNAS)                    |
-| `ha_group`          | `papita-ha`                                    |
+| `ha_group`          | `papita-ha` (legacy label; unused on PVE 9+)   |
+| `ha_nodes`          | `["pve-001","pve-003","pve-002","pve-004"]`    |
 | `ha_disk_storage`   | `truenas-nfs-main`                             |
 | `default_bridge`    | `vmbr0`                                        |
 | `vmid_bands`        | infra 100–199 (100/101 reserved), apps 200–899 |

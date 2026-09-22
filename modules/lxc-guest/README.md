@@ -1,6 +1,6 @@
 # lxc-guest
 
-Reusable Proxmox LXC guest module (`bpg/proxmox` ~> 0.73). Mirrors `qemu-guest`: **stub by default** (`manage=false`); live create when `manage=true` plus `ostemplate`.
+Reusable Proxmox LXC guest module (`bpg/proxmox` ~> 0.113). Mirrors `qemu-guest`: **stub by default** (`manage=false`); live create when `manage=true` plus `ostemplate`.
 
 ## Live create requirements
 
@@ -8,7 +8,7 @@ Reusable Proxmox LXC guest module (`bpg/proxmox` ~> 0.73). Mirrors `qemu-guest`:
 |-------|--------|
 | `ostemplate` | PVE volume id, e.g. `truenas-nfs-media:vztmpl/debian-13-standard_….tar.zst` |
 | `storage` | Use shared HA storage (`truenas-nfs-main`) if `ha_enabled` |
-| `ha_group` | Existing ops group (e.g. `papita-ha`) when `ha_enabled` |
+| `ha_nodes` | Cluster node list for HA node-affinity when `ha_enabled` (PVE 9+) |
 | Static LAN | Set `ipv4_address` CIDR + `ipv4_gateway` from cluster facts |
 
 ## Firewall / egress
@@ -21,13 +21,13 @@ Reusable Proxmox LXC guest module (`bpg/proxmox` ~> 0.73). Mirrors `qemu-guest`:
 | Name | Version |
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0 |
-| <a name="requirement_proxmox"></a> [proxmox](#requirement\_proxmox) | ~> 0.73.0 |
+| <a name="requirement_proxmox"></a> [proxmox](#requirement\_proxmox) | ~> 0.113.1 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
-| <a name="provider_proxmox"></a> [proxmox](#provider\_proxmox) | 0.73.2 |
+| <a name="provider_proxmox"></a> [proxmox](#provider\_proxmox) | 0.113.1 |
 
 ## Modules
 
@@ -37,8 +37,9 @@ No modules.
 
 | Name | Type |
 | ---- | ---- |
+| [proxmox_haresource.guest](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/haresource) | resource |
+| [proxmox_harule.guest](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/harule) | resource |
 | [proxmox_virtual_environment_container.guest](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/virtual_environment_container) | resource |
-| [proxmox_virtual_environment_haresource.guest](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/virtual_environment_haresource) | resource |
 
 ## Inputs
 
@@ -51,7 +52,7 @@ No modules.
 | <a name="input_dns_servers"></a> [dns\_servers](#input\_dns\_servers) | n/a | `list(string)` | <pre>[<br/>  "172.16.0.1"<br/>]</pre> | no |
 | <a name="input_firewall"></a> [firewall](#input\_firewall) | Enable PVE host firewall on the CT NIC (rules enforced elsewhere / on host). | `bool` | `true` | no |
 | <a name="input_ha_enabled"></a> [ha\_enabled](#input\_ha\_enabled) | Enroll CT in Proxmox HA when manage=true. | `bool` | `false` | no |
-| <a name="input_ha_group"></a> [ha\_group](#input\_ha\_group) | Existing HA group (ops-managed), e.g. papita-ha. | `string` | `null` | no |
+| <a name="input_ha_nodes"></a> [ha\_nodes](#input\_ha\_nodes) | PVE nodes for HA node-affinity when ha\_enabled (PVE 9+; replaces legacy ha\_group). | `list(string)` | `null` | no |
 | <a name="input_ipv4_address"></a> [ipv4\_address](#input\_ipv4\_address) | Static IPv4 CIDR on LAN (e.g. 172.16.20.10/16), or "dhcp". | `string` | `"dhcp"` | no |
 | <a name="input_ipv4_gateway"></a> [ipv4\_gateway](#input\_ipv4\_gateway) | IPv4 gateway; required when ipv4\_address is static. Omit for dhcp. | `string` | `null` | no |
 | <a name="input_manage"></a> [manage](#input\_manage) | When true, create proxmox\_virtual\_environment\_container (requires ostemplate). | `bool` | `false` | no |

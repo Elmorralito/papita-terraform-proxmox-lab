@@ -37,8 +37,14 @@ variable "oci_datastore_id" {
   default     = "truenas-nfs-media"
 }
 
-variable "ha_group" {
-  type = string
+variable "ha_nodes" {
+  type        = list(string)
+  description = "PVE nodes for HA node-affinity (PVE 9+; replaces legacy ha_group)."
+
+  validation {
+    condition     = length(var.ha_nodes) > 0
+    error_message = "ha_nodes must list at least one cluster node."
+  }
 }
 
 variable "lan_gateway" {
@@ -161,6 +167,11 @@ locals {
   postgres_data_mount = "/var/lib/postgresql"
   postgres_pgdata     = "/var/lib/postgresql/${local.postgres_major}/docker"
 
+  # First listed node gets highest priority; non-strict allows failover elsewhere.
+  ha_node_priorities = {
+    for idx, n in var.ha_nodes : n => length(var.ha_nodes) - idx
+  }
+
   planned_guest = {
     vmid             = var.vmid
     name             = var.name
@@ -178,7 +189,8 @@ locals {
     ipv4_address     = var.ipv4_address
     ipv4_gateway     = var.lan_gateway
     ha_enabled       = true
-    ha_group         = var.ha_group
+    ha_nodes         = var.ha_nodes
+    ha_rule          = "misc-core-ct-${var.vmid}"
     firewall         = true
     unprivileged     = true
     phase            = var.manage ? "live" : "stub"
@@ -311,12 +323,25 @@ resource "proxmox_virtual_environment_container" "postgres" {
 resource "proxmox_haresource" "postgres" {
   count = var.manage ? 1 : 0
 
+  # PVE 9+: do not set group — HA groups were migrated to rules.
   resource_id = "ct:${var.vmid}"
-  group       = var.ha_group
   state       = "started"
   comment     = "Managed by papita-terraform-proxmox-lab (misc-core OCI postgres)"
 
   depends_on = [proxmox_virtual_environment_container.postgres]
+}
+
+resource "proxmox_harule" "postgres" {
+  count = var.manage ? 1 : 0
+
+  rule      = "misc-core-ct-${var.vmid}"
+  type      = "node-affinity"
+  comment   = "Managed by papita-terraform-proxmox-lab (misc-core OCI postgres)"
+  resources = [proxmox_haresource.postgres[0].resource_id]
+  nodes     = local.ha_node_priorities
+  strict    = false
+
+  depends_on = [proxmox_haresource.postgres]
 }
 
 output "planned_guest" {
@@ -374,4 +399,9 @@ output "vm_id" {
 output "ha_resource_id" {
   description = "HA resource id when enrolled."
   value       = try(proxmox_haresource.postgres[0].resource_id, null)
+}
+
+output "ha_rule" {
+  description = "HA node-affinity rule id when enrolled (PVE 9+)."
+  value       = try(proxmox_harule.postgres[0].rule, null)
 }
