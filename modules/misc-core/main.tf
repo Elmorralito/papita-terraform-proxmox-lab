@@ -107,6 +107,18 @@ variable "postgres_oci_file_name" {
   default     = "postgres-18-oci.tar"
 }
 
+variable "postgres_oci_gosu_version" {
+  type        = string
+  description = "GOSU_VERSION from the pinned postgres OCI image (keep in sync on image bumps)."
+  default     = "1.19"
+}
+
+variable "postgres_oci_pg_version" {
+  type        = string
+  description = "PG_VERSION from the pinned postgres OCI image (keep in sync on image bumps)."
+  default     = "18.6-1.pgdg13+2"
+}
+
 variable "postgres_user" {
   type        = string
   description = "POSTGRES_USER (superuser created on first init)."
@@ -187,15 +199,29 @@ locals {
   # Injected into CT conf (pmxcfs-replicated). Sensitive values also live in TF state.
   # Postgres 18+: do NOT set PGDATA to /var/lib/postgresql/data (image default is
   # /var/lib/postgresql/<major>/docker; VOLUME is /var/lib/postgresql).
-  postgres_major = try(regex("postgres:([0-9]+)", var.postgres_oci_reference)[0], "18")
-  postgres_env = {
+  #
+  # OCI caveat (bpg/terraform-provider-proxmox#2789): PVE applies image env on
+  # create and ignores Terraform environment_variables until a later update.
+  # Official postgres entrypoint exits immediately without POSTGRES_PASSWORD, so
+  # HA (state=started) rapidly vzstart-loops. Merge image defaults + secrets so
+  # the update pass sets a complete env map and does not delete PATH/PGDATA/etc.
+  postgres_major      = try(regex("postgres:([0-9]+)", var.postgres_oci_reference)[0], "18")
+  postgres_data_mount = "/var/lib/postgresql"
+  postgres_pgdata     = "/var/lib/postgresql/${local.postgres_major}/docker"
+
+  postgres_oci_image_env = {
+    PATH         = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/postgresql/${local.postgres_major}/bin"
+    GOSU_VERSION = var.postgres_oci_gosu_version
+    LANG         = "en_US.utf8"
+    PG_MAJOR     = local.postgres_major
+    PG_VERSION   = var.postgres_oci_pg_version
+    PGDATA       = local.postgres_pgdata
+  }
+  postgres_env = merge(local.postgres_oci_image_env, {
     POSTGRES_USER     = var.postgres_user
     POSTGRES_DB       = var.postgres_db
     POSTGRES_PASSWORD = random_password.postgres.result
-  }
-
-  postgres_data_mount = "/var/lib/postgresql"
-  postgres_pgdata     = "/var/lib/postgresql/${local.postgres_major}/docker"
+  })
 
   # First listed node gets highest priority; non-strict allows failover elsewhere.
   ha_node_priorities = {
@@ -312,6 +338,13 @@ resource "proxmox_virtual_environment_container" "postgres" {
     nesting = true
   }
 
+  # Pin OCI-derived console defaults so updates do not null/drift them (bpg#2789).
+  console {
+    enabled   = true
+    type      = "console"
+    tty_count = 2
+  }
+
   cpu {
     cores = 2
   }
@@ -342,6 +375,8 @@ resource "proxmox_virtual_environment_container" "postgres" {
 
   initialization {
     hostname = var.name
+    # Pin image entrypoint so provider update does not clear it (bpg#2789).
+    entrypoint = "docker-entrypoint.sh postgres"
     dns {
       servers = var.dns_servers
     }
@@ -359,6 +394,7 @@ resource "proxmox_virtual_environment_container" "postgres" {
   }
 
   # Stored in CT config on the Proxmox cluster (pmxcfs). Also in TF state as sensitive.
+  # Must include OCI image env keys (merged in local.postgres_env); see locals comment.
   environment_variables = local.postgres_env
 
   depends_on = [proxmox_oci_image.postgres]
