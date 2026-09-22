@@ -39,10 +39,14 @@ jobs:
         id: parse
         env:
           GH_TOKEN: ${{ github.token }}
+          # Required: gate runs before checkout; `gh pr` otherwise probes .git and dies.
+          GH_REPO: ${{ github.repository }}
           COMMENT_BODY: ${{ github.event.comment.body }}
+          COMMENT_ID: ${{ github.event.comment.id }}
           COMMENT_USER: ${{ github.event.comment.user.login }}
           ASSOCIATION: ${{ github.event.comment.author_association }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           THIS_WORKFLOW: atlantis-apply
         run: |
           set -euo pipefail
@@ -53,11 +57,31 @@ jobs:
             echo "::error::${msg}"
             local f
             f=$(mktemp)
-            printf '%s\n' "❌ **Atlantis apply** blocked: ${msg}" >"$f"
+            {
+              printf '%s\n' "❌ **Atlantis apply** blocked: ${msg}"
+              echo
+              echo "Run: ${RUN_URL}"
+            } >"$f"
             gh api --method POST "repos/${{ github.repository }}/issues/${ISSUE_NUMBER}/comments" \
               -F body=@"$f" >/dev/null || true
             rm -f "$f"
             exit 1
+          }
+
+          ack_apply() {
+            # React on the triggering comment + reply with this Actions run (immediate feedback).
+            gh api --method POST "repos/${{ github.repository }}/issues/comments/${COMMENT_ID}/reactions" \
+              -f content="rocket" >/dev/null || true
+            local f
+            f=$(mktemp)
+            {
+              echo "🚀 **Atlantis apply** received from \`@${COMMENT_USER}\` — validating, then deploy → merge → delete branch."
+              echo
+              echo "Run: ${RUN_URL}"
+            } >"$f"
+            gh api --method POST "repos/${{ github.repository }}/issues/${ISSUE_NUMBER}/comments" \
+              -F body=@"$f" >/dev/null || true
+            rm -f "$f"
           }
 
           # Exact Atlantis CLI style: line starts with "atlantis apply"
@@ -65,6 +89,8 @@ jobs:
             echo "Comment is not an atlantis apply command — skipping"
             exit 0
           fi
+
+          ack_apply
 
           case "$ASSOCIATION" in
             OWNER|MEMBER|COLLABORATOR) ;;
@@ -156,7 +182,7 @@ jobs:
                 {
                   echo "⏳ **Atlantis apply** waiting for all CI checks to finish green on \`${HEAD_SHA:0:7}\`…"
                   echo
-                  echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+                  echo "Run: ${RUN_URL}"
                 } >"$f"
                 gh api --method POST "repos/${{ github.repository }}/issues/${ISSUE_NUMBER}/comments" \
                   -F body=@"$f" >/dev/null || true
@@ -203,14 +229,11 @@ jobs:
             echo "base_ref=${BASE_REF}"
           } >> "$GITHUB_OUTPUT"
 
-          gh api --method POST "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" \
-            -f content="rocket" >/dev/null || true
-
           BODY_FILE=$(mktemp)
           {
-            echo "🚀 **Atlantis apply** started by \`@${COMMENT_USER}\` — CI green; deploying, then merge + delete branch."
+            echo "✅ **Atlantis apply** CI green — deploying, then merge + delete branch."
             echo
-            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Run: ${RUN_URL}"
           } > "$BODY_FILE"
           gh api --method POST "repos/${{ github.repository }}/issues/${ISSUE_NUMBER}/comments" \
             -F body=@"$BODY_FILE" >/dev/null
@@ -309,6 +332,7 @@ jobs:
         if: needs.apply.result == 'failure' || needs.apply.result == 'cancelled'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           PR: ${{ needs.gate.outputs.pr_number }}
         run: |
           set -euo pipefail
@@ -320,6 +344,8 @@ jobs:
         if: needs.apply.result == 'success' || (needs.apply.result == 'skipped' && needs.gate.outputs.count == '0')
         env:
           GH_TOKEN: ${{ github.token }}
+          # finish has no checkout; `gh pr merge` needs an explicit repo.
+          GH_REPO: ${{ github.repository }}
           PR: ${{ needs.gate.outputs.pr_number }}
           HEAD_REF: ${{ needs.gate.outputs.head_ref }}
         run: |
