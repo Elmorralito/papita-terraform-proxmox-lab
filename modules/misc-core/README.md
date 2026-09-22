@@ -11,7 +11,7 @@ application container** (Proxmox VE 9.1+ / `proxmox_oci_image`) from the officia
 | PGDATA mount | 128 GiB on HA storage at `/var/lib/postgresql` (18+: data under `…/18/docker`) |
 | OCI pull store | `truenas-nfs-media` (vztmpl) |
 | Default image | `docker.io/library/postgres:18` |
-| HA | enrolled (`ha_group`) |
+| HA | node-affinity rule via `ha_nodes` (PVE 9+) |
 | Network | static LAN + gateway from facts |
 | NIC FW | enabled (egress policy enforced on edge) |
 
@@ -56,6 +56,7 @@ No modules.
 | Name | Type |
 | ---- | ---- |
 | [proxmox_haresource.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/haresource) | resource |
+| [proxmox_harule.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/harule) | resource |
 | [proxmox_oci_image.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/oci_image) | resource |
 | [proxmox_virtual_environment_container.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/virtual_environment_container) | resource |
 | [random_password.postgres](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/password) | resource |
@@ -68,7 +69,7 @@ No modules.
 | <a name="input_credential_rotation_epoch"></a> [credential\_rotation\_epoch](#input\_credential\_rotation\_epoch) | Bump to regenerate POSTGRES\_PASSWORD in Terraform state and CT env.<br/>Official image only applies POSTGRES\_PASSWORD on first init of an empty<br/>PGDATA volume — after data exists, also run ALTER ROLE inside the CT<br/>(see credentials\_rotation output). | `number` | `1` | no |
 | <a name="input_data_disk_gb"></a> [data\_disk\_gb](#input\_data\_disk\_gb) | Persistent PGDATA volume size (GiB) on HA storage. | `number` | `128` | no |
 | <a name="input_dns_servers"></a> [dns\_servers](#input\_dns\_servers) | n/a | `list(string)` | <pre>[<br/>  "172.16.0.1"<br/>]</pre> | no |
-| <a name="input_ha_group"></a> [ha\_group](#input\_ha\_group) | n/a | `string` | n/a | yes |
+| <a name="input_ha_nodes"></a> [ha\_nodes](#input\_ha\_nodes) | PVE nodes for HA node-affinity (PVE 9+; replaces legacy ha\_group). | `list(string)` | n/a | yes |
 | <a name="input_ipv4_address"></a> [ipv4\_address](#input\_ipv4\_address) | Static LAN address as CIDR (host bits + mask matching lan). | `string` | `"172.16.20.10/16"` | no |
 | <a name="input_lan_cidr"></a> [lan\_cidr](#input\_lan\_cidr) | Used to validate ipv4\_address is inside the lab LAN. | `string` | n/a | yes |
 | <a name="input_lan_gateway"></a> [lan\_gateway](#input\_lan\_gateway) | n/a | `string` | n/a | yes |
@@ -93,6 +94,7 @@ No modules.
 | ---- | ----------- |
 | <a name="output_credentials_rotation"></a> [credentials\_rotation](#output\_credentials\_rotation) | How to rotate POSTGRES\_PASSWORD after PGDATA is initialized. |
 | <a name="output_ha_resource_id"></a> [ha\_resource\_id](#output\_ha\_resource\_id) | HA resource id when enrolled. |
+| <a name="output_ha_rule"></a> [ha\_rule](#output\_ha\_rule) | HA node-affinity rule id when enrolled (PVE 9+). |
 | <a name="output_name"></a> [name](#output\_name) | n/a |
 | <a name="output_oci_image_id"></a> [oci\_image\_id](#output\_oci\_image\_id) | Pulled OCI vztmpl volume id when manage=true. |
 | <a name="output_planned_guest"></a> [planned\_guest](#output\_planned\_guest) | Normalized OCI/LXC guest request (stub or live). |

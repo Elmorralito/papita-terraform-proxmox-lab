@@ -33,7 +33,7 @@ module "postgres" {
   bridge                    = local.lab.default_bridge
   storage                   = local.lab.ha_disk_storage
   oci_datastore_id          = local.lab.storage_ids.media
-  ha_group                  = local.lab.ha_group
+  ha_nodes                  = try(local.lab.ha_nodes, [for n, _ in local.lab.nodes : n])
   lan_gateway               = local.lab.network.lan_gateway
   lan_cidr                  = local.lab.network.lan_cidr
   ipv4_address              = var.ipv4_address
@@ -77,7 +77,15 @@ output "oci_image_id" {
 }
 
 output "ha_group" {
-  value = local.lab.ha_group
+  value = try(local.lab.ha_group, null)
+}
+
+output "ha_nodes" {
+  value = try(local.lab.ha_nodes, [for n, _ in local.lab.nodes : n])
+}
+
+output "ha_rule" {
+  value = module.postgres.ha_rule
 }
 
 output "ha_disk_storage" {
