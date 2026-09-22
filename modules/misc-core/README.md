@@ -24,7 +24,22 @@ application container** (Proxmox VE 9.1+ / `proxmox_oci_image`) from the officia
 
 ### OCI create caveat (CT start/stop loop)
 
-Proxmox applies the OCI image env on **create** and may ignore Terraform `environment_variables` until a later **update** ([bpg#2789](https://github.com/bpg/terraform-provider-proxmox/issues/2789)). Without `POSTGRES_PASSWORD`, the official entrypoint exits immediately; HA `state=started` then `vzstart`-loops every ~10s. After create, run a second apply (or any update that sets the full env map + pinned `initialization.entrypoint` / `console`). Do **not** bump `guest_replace_generation` to “fix” this — recreate hits the same create path.
+Proxmox applies the OCI image env on **create** and may ignore Terraform
+`environment_variables` until an **update** ([bpg#2789](https://github.com/bpg/terraform-provider-proxmox/issues/2789)).
+Without `POSTGRES_PASSWORD`, the official entrypoint exits immediately.
+
+This module:
+
+1. Creates the CT with `started = false` (avoids Atlantis hanging on
+   `timeout while waiting for container … running`).
+2. Runs `scripts/patch_oci_ct_env.py` via `terraform_data.oci_env_bootstrap`
+   (PUT `/config` env using `PROXMOX_VE_*` from the apply environment).
+3. Enrolls HA (`state = started`) only after that patch so the first start has
+   `POSTGRES_*`.
+4. Uses `lifecycle.ignore_changes = [started]` so HA owns power without TF drift.
+
+Do **not** bump `guest_replace_generation` solely to “fix” missing env —
+recreate hits the same create path; the bootstrap provisioner is the fix.
 
 ## Migration note
 
@@ -74,6 +89,7 @@ No modules.
 | [proxmox_virtual_environment_container.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/virtual_environment_container) | resource |
 | [random_password.postgres](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/password) | resource |
 | [terraform_data.guest_replace](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
+| [terraform_data.oci_env_bootstrap](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
 
 ## Inputs
 

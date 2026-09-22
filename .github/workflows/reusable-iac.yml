@@ -164,7 +164,12 @@ jobs:
       - name: Install validators
         run: |
           set -euo pipefail
-          python3 -m pip install --user check-jsonschema pyyaml
+          for i in 1 2 3 4 5; do
+            python3 -m pip install --user --disable-pip-version-check \
+              check-jsonschema pyyaml && break
+            echo "pip install attempt $i failed; retrying in $((i * 5))s..."
+            sleep $((i * 5))
+          done
           # Self-hosted runners may already have the module on PYTHONPATH without ~/.local/bin.
           python3 -m check_jsonschema --version
 
