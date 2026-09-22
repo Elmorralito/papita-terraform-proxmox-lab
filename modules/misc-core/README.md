@@ -18,9 +18,13 @@ application container** (Proxmox VE 9.1+ / `proxmox_oci_image`) from the officia
 ## Credentials
 
 - `random_password` generates `POSTGRES_PASSWORD` (sensitive TF state).
-- Same value is injected as CT `environment_variables` (replicated via Proxmox pmxcfs).
+- Same value is injected as CT `environment_variables` (replicated via Proxmox pmxcfs), **merged with official image env** (`PATH`, `PGDATA`, `PG_VERSION`, …) so updates do not delete OCI defaults.
 - Sensitive output: `postgres_credentials`.
 - Rotation: bump `credential_rotation_epoch`, then `ALTER ROLE` if PGDATA already exists (see `credentials_rotation` output). Official image ignores `POSTGRES_PASSWORD` after first init.
+
+### OCI create caveat (CT start/stop loop)
+
+Proxmox applies the OCI image env on **create** and may ignore Terraform `environment_variables` until a later **update** ([bpg#2789](https://github.com/bpg/terraform-provider-proxmox/issues/2789)). Without `POSTGRES_PASSWORD`, the official entrypoint exits immediately; HA `state=started` then `vzstart`-loops every ~10s. After create, run a second apply (or any update that sets the full env map + pinned `initialization.entrypoint` / `console`). Do **not** bump `guest_replace_generation` to “fix” this — recreate hits the same create path.
 
 ## Migration note
 
@@ -91,6 +95,8 @@ No modules.
 | <a name="input_password_length"></a> [password\_length](#input\_password\_length) | n/a | `number` | `32` | no |
 | <a name="input_postgres_db"></a> [postgres\_db](#input\_postgres\_db) | POSTGRES\_DB created on first init. | `string` | `"postgres"` | no |
 | <a name="input_postgres_oci_file_name"></a> [postgres\_oci\_file\_name](#input\_postgres\_oci\_file\_name) | Stored vztmpl filename on oci\_datastore\_id. | `string` | `"postgres-18-oci.tar"` | no |
+| <a name="input_postgres_oci_gosu_version"></a> [postgres\_oci\_gosu\_version](#input\_postgres\_oci\_gosu\_version) | GOSU\_VERSION from the pinned postgres OCI image (keep in sync on image bumps). | `string` | `"1.19"` | no |
+| <a name="input_postgres_oci_pg_version"></a> [postgres\_oci\_pg\_version](#input\_postgres\_oci\_pg\_version) | PG\_VERSION from the pinned postgres OCI image (keep in sync on image bumps). | `string` | `"18.6-1.pgdg13+2"` | no |
 | <a name="input_postgres_oci_reference"></a> [postgres\_oci\_reference](#input\_postgres\_oci\_reference) | OCI image reference (Docker Hub official postgres). Pin a major/minor tag. | `string` | `"docker.io/library/postgres:18"` | no |
 | <a name="input_postgres_port"></a> [postgres\_port](#input\_postgres\_port) | n/a | `number` | `5432` | no |
 | <a name="input_postgres_user"></a> [postgres\_user](#input\_postgres\_user) | POSTGRES\_USER (superuser created on first init). | `string` | `"postgres"` | no |
