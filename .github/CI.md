@@ -15,12 +15,12 @@ GitHub Actions and local hooks for **papita-terraform-proxmox-lab**.
 
 | Workflow              | File                     | When                                                             | Purpose                                                                                 |
 | --------------------- | ------------------------ | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Terraform             | `terraform.yml`          | PR + push when `*.tf`, lockfile, policy, or IaC workflows change | fmt / validate / plan + FOSS policy + Atlantis autoplan; PR sandbox when opted in       |
+| Terraform             | `terraform.yml`          | PR + push when `*.tf`, lockfile, policy, or IaC workflows change | fmt / validate / plan + FOSS policy + Atlantis autoplan                                 |
 | Atlantis autoplan     | `atlantis-plan.yml`      | Called from `terraform.yml`                                      | GHA-native `atlantis plan` from `atlantis.yaml`                                         |
 | Atlantis apply        | `atlantis-apply.yml`     | PR comment `atlantis apply`                                      | Deploy live stacks → merge PR → delete branch ([docs/ATLANTIS.md](../docs/ATLANTIS.md)) |
 | Merge no apply        | `atlantis-apply.yml`     | PR comment `merge no apply`                                      | Merge only if no Terraform/IaC ([docs/ATLANTIS.md](../docs/ATLANTIS.md))                |
-| Policy (FOSS)         | `tf-policy.yml`          | Called from `terraform.yml`                                      | OPA/Conftest + Checkov + Trivy                                                          |
-| Sandbox cleanup       | `tf-sandbox-cleanup.yml` | PR closed (TF paths)                                             | Destroy leftover PR sandbox state (trusted default branch)                              |
+| Policy (FOSS)         | `tf-policy.yml`          | Called from `terraform.yml`                                      | OPA/Conftest + Checkov + Trivy config (replaces sandbox apply)                          |
+| Sandbox cleanup       | `tf-sandbox-cleanup.yml` | **Manual** `workflow_dispatch` only                              | Break-glass destroy for leftover PR sandboxes                                           |
 | Code Quality Control  | `quality-control.yml`    | PR + push `main` (skips `docs/**`); Mon 07:00 UTC                | pre-commit (incl. terraform hooks) via uv                                               |
 | Secret Scan           | `gitleaks.yml`           | **Disabled** (manual `workflow_dispatch` only)                   | Full-history secrets                                                                    |
 | Supply Chain Check    | `supply-chain-check.yml` | Deps/workflow paths; Mon 08:00 UTC                               | `uv lock --check` + metadata + `pip-audit`                                              |
@@ -29,7 +29,7 @@ GitHub Actions and local hooks for **papita-terraform-proxmox-lab**.
 | Bash Security         | `bash-security.yml`      | PR on `.github/scripts/**`                                       | ShellCheck security codes + Semgrep                                                     |
 | Branch sync with main | `branch-sync.yml`        | All PRs                                                          | Fail if head is behind `origin/main`                                                    |
 
-After every successful `-out=tfplan`, CI runs [`.github/scripts/tfplan_apply_dry_run.sh`](scripts/tfplan_apply_dry_run.sh) (native analogue of [Atmos `apply --dry-run`](https://atmos.tools/cli/commands/terraform/apply)): assert the planfile is readable via `terraform show -json`, scan planned guest tags for Proxmox-safe charset, print the exact `terraform apply … tfplan` that would run — **no provider mutations**. PR **sandbox** apply+destroy (mandatory for `sandbox_apply_on_pr` stacks): [docs/SANDBOX-PR-APPLY.md](../docs/SANDBOX-PR-APPLY.md). **Do not use the GitHub Merge button.** After CI is green: comment **`atlantis apply`** (Terraform/deploy) or **`merge no apply`** (docs/CI/policy only) — [docs/ATLANTIS.md](../docs/ATLANTIS.md). Cross-repo break-glass remains `dispatch-apply.yml`.
+After every successful `-out=tfplan`, CI runs [`.github/scripts/tfplan_apply_dry_run.sh`](scripts/tfplan_apply_dry_run.sh) (native analogue of [Atmos `apply --dry-run`](https://atmos.tools/cli/commands/terraform/apply)): assert the planfile is readable via `terraform show -json`, scan planned guest tags for Proxmox-safe charset, print the exact `terraform apply … tfplan` that would run — **no provider mutations**. PR merge confidence: **plan + dry-run + FOSS policy** ([policy/README.md](../policy/README.md)). Ephemeral sandbox apply is superseded ([docs/SANDBOX-PR-APPLY.md](../docs/SANDBOX-PR-APPLY.md)). **Do not use the GitHub Merge button.** After CI is green: comment **`atlantis apply`** (Terraform/deploy) or **`merge no apply`** (docs/CI/policy only) — [docs/ATLANTIS.md](../docs/ATLANTIS.md). Cross-repo break-glass remains `dispatch-apply.yml`.
 
 Gitleaks, CodeQL, and Trivy are temporarily disabled because Code Scanning / required Action permissions may be unavailable on the current GitHub plan. Re-enable their `pull_request` / `push` / `schedule` triggers when those features are available.
 
@@ -65,3 +65,4 @@ git fetch origin main
 | Trivy          | `aquasecurity/trivy-action` SHA-pinned v0.36.0                                |
 | Conftest/OPA   | `0.70.1` (downloaded in `tf_policy_gate.sh`)                                  |
 | Checkov        | `bridgecrewio/checkov-action` SHA-pinned v12 (soft-fail; stacks/modules/envs) |
+| Infracost      | Deferred (plan-JSON artifact not wired yet)                                   |

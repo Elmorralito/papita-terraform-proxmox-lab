@@ -1,6 +1,7 @@
+# SUPERSEDED — not called from terraform.yml. Break-glass via tf-sandbox-cleanup
+# (workflow_dispatch). See docs/SANDBOX-PR-APPLY.md / policy/README.md.
 # Ephemeral PR sandbox apply + mandatory destroy (papita-lab).
-# Isolation: separate MinIO state key + sandbox_pr guest naming (docs/SANDBOX-PR-APPLY.md).
-# Shared lock with production apply: concurrency group papita-lab-tf.
+# Isolation: separate MinIO state key + sandbox_pr guest naming.
 name: tf-sandbox-apply
 
 on:

@@ -9,7 +9,7 @@
 #   live        — MinIO + Proxmox plan via reusable-iac (papita-lab)
 #   hub         — envs/lab MinIO remote-state plan (papita-lab)
 #   apply_on_main — terraform apply on push to main/master only
-#   sandbox_apply_on_pr — ephemeral apply+destroy on PR (docs/SANDBOX-PR-APPLY.md)
+#   sandbox_apply_on_pr — DEPRECATED (kept false; FOSS policy gate replaced it)
 
 stacks:
   hub-lab:
@@ -33,7 +33,7 @@ stacks:
     live: true
     hub_plan: false
     apply_on_main: true
-    sandbox_apply_on_pr: true
+    sandbox_apply_on_pr: false
     paths:
       - stacks/misc-core/
       - modules/misc-core/

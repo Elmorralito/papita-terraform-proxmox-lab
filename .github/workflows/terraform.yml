@@ -1,11 +1,12 @@
 # Orchestrator: detect changed stacks → generic validate / plan / apply.
 # Production apply: push to main/master for apply_on_main stacks only.
-# PR sandbox apply+destroy: mandatory for sandbox_apply_on_pr stacks (docs/SANDBOX-PR-APPLY.md).
+# PR safety: plan + apply-dry-run + FOSS policy gate (OPA/Checkov/Trivy) —
+#   not ephemeral Proxmox sandbox apply (superseded; docs/SANDBOX-PR-APPLY.md).
 #
 # Dependency contract (docs/CI.md):
-#   detect-stacks → validate → plans → (sandbox-apply | apply) → terraform-gate
+#   detect-stacks → validate → plans + policy → apply → terraform-gate
 # Downstream never runs on upstream failure/cancelled. Optional plan jobs may be
-# skipped (empty matrix); apply/sandbox use always()+success|skipped for those.
+# skipped (empty matrix); apply uses always()+success|skipped for those.
 # terraform-gate is the only pure aggregator (always()).
 
 name: terraform
@@ -18,14 +19,17 @@ on:
       - "**/.terraform.lock.hcl"
       - "connectors/stacks.registry.yaml"
       - "connectors/clients.registry.yaml"
+      - "policy/**"
+      - "stacks/**/.papita/iac.yaml"
       - ".github/workflows/terraform.yml"
       - ".github/workflows/tf-validate.yml"
       - ".github/workflows/tf-plan.yml"
       - ".github/workflows/tf-apply.yml"
-      - ".github/workflows/tf-sandbox-apply.yml"
+      - ".github/workflows/tf-policy.yml"
       - ".github/workflows/reusable-iac.yml"
       - ".github/scripts/resolve_stacks.py"
-      - ".github/scripts/tf_sandbox_apply.sh"
+      - ".github/scripts/tf_policy_gate.sh"
+      - ".github/scripts/tfplan_apply_dry_run.sh"
   push:
     branches: [main, master]
     paths:
@@ -33,14 +37,17 @@ on:
       - "**/.terraform.lock.hcl"
       - "connectors/stacks.registry.yaml"
       - "connectors/clients.registry.yaml"
+      - "policy/**"
+      - "stacks/**/.papita/iac.yaml"
       - ".github/workflows/terraform.yml"
       - ".github/workflows/tf-validate.yml"
       - ".github/workflows/tf-plan.yml"
       - ".github/workflows/tf-apply.yml"
-      - ".github/workflows/tf-sandbox-apply.yml"
+      - ".github/workflows/tf-policy.yml"
       - ".github/workflows/reusable-iac.yml"
       - ".github/scripts/resolve_stacks.py"
-      - ".github/scripts/tf_sandbox_apply.sh"
+      - ".github/scripts/tf_policy_gate.sh"
+      - ".github/scripts/tfplan_apply_dry_run.sh"
   workflow_dispatch:
 
 concurrency:
@@ -68,13 +75,11 @@ jobs:
       hub_matrix: ${{ steps.resolve.outputs.hub_matrix }}
       live_matrix: ${{ steps.resolve.outputs.live_matrix }}
       apply_matrix: ${{ steps.resolve.outputs.apply_matrix }}
-      sandbox_matrix: ${{ steps.resolve.outputs.sandbox_matrix }}
       validate_count: ${{ steps.resolve.outputs.validate_count }}
       fixture_count: ${{ steps.resolve.outputs.fixture_count }}
       hub_count: ${{ steps.resolve.outputs.hub_count }}
       live_count: ${{ steps.resolve.outputs.live_count }}
       apply_count: ${{ steps.resolve.outputs.apply_count }}
-      sandbox_count: ${{ steps.resolve.outputs.sandbox_count }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -174,11 +179,18 @@ jobs:
       terraform_version: "1.9.8"
     secrets: inherit
 
+  # FOSS policy gate (OPA/Checkov/Trivy) — parallel with plans; no secrets needed.
+  policy:
+    name: policy
+    needs: [detect-stacks, validate]
+    if: needs.detect-stacks.outputs.tf == 'true'
+    uses: ./.github/workflows/tf-policy.yml
+
   # always(): optional plan jobs may be skipped (empty matrix) without blocking apply.
   # Failure/cancelled of any needed plan still blocks via the success|skipped checks.
   apply:
     name: apply
-    needs: [detect-stacks, validate, plan-fixture, plan-hub, plan-live]
+    needs: [detect-stacks, validate, plan-fixture, plan-hub, plan-live, policy]
     if: |
       always() &&
       !cancelled() &&
@@ -187,6 +199,7 @@ jobs:
       needs.detect-stacks.outputs.tf == 'true' &&
       needs.detect-stacks.outputs.apply_count != '0' &&
       needs.validate.result == 'success' &&
+      needs.policy.result == 'success' &&
       (needs.plan-fixture.result == 'success' || needs.plan-fixture.result == 'skipped') &&
       (needs.plan-hub.result == 'success' || needs.plan-hub.result == 'skipped') &&
       (needs.plan-live.result == 'success' || needs.plan-live.result == 'skipped')
@@ -194,30 +207,6 @@ jobs:
     with:
       stacks_json: ${{ needs.detect-stacks.outputs.apply_matrix }}
       terraform_version: "1.9.8"
-    secrets: inherit
-
-  # always(): tolerate skipped fixture/hub when those matrices are empty.
-  # plan-live must be success (not skipped) when sandbox_count > 0 — live plan is required.
-  sandbox-apply:
-    name: sandbox-apply
-    needs: [detect-stacks, validate, plan-fixture, plan-hub, plan-live]
-    if: |
-      always() &&
-      !cancelled() &&
-      github.event_name == 'pull_request' &&
-      github.actor != 'dependabot[bot]' &&
-      needs.detect-stacks.outputs.tf == 'true' &&
-      needs.detect-stacks.outputs.sandbox_count != '0' &&
-      needs.validate.result == 'success' &&
-      (needs.plan-fixture.result == 'success' || needs.plan-fixture.result == 'skipped') &&
-      (needs.plan-hub.result == 'success' || needs.plan-hub.result == 'skipped') &&
-      needs.plan-live.result == 'success'
-    uses: ./.github/workflows/tf-sandbox-apply.yml
-    with:
-      stacks_json: ${{ needs.detect-stacks.outputs.sandbox_matrix }}
-      pr_number: ${{ github.event.pull_request.number }}
-      terraform_version: "1.9.8"
-      destroy_only: false
     secrets: inherit
 
   # Aggregator only — must run even when upstreams fail so branch protection gets a verdict.
@@ -229,7 +218,7 @@ jobs:
       - plan-fixture
       - plan-hub
       - plan-live
-      - sandbox-apply
+      - policy
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -252,34 +241,24 @@ jobs:
             "${{ needs.validate.result }}" \
             "${{ needs.plan-fixture.result }}" \
             "${{ needs.plan-hub.result }}" \
-            "${{ needs.plan-live.result }}"; do
+            "${{ needs.plan-live.result }}" \
+            "${{ needs.policy.result }}"; do
             if [[ "$outcome" == "failure" || "$outcome" == "cancelled" ]]; then
               fail=1
             fi
           done
 
-          sandbox="${{ needs.sandbox-apply.result }}"
-          if [[ "$sandbox" == "failure" || "$sandbox" == "cancelled" ]]; then
-            fail=1
-          fi
-
-          # Only demand sandbox when its upstreams succeeded (otherwise skip is expected).
-          if [[ "${{ needs.detect-stacks.outputs.sandbox_count }}" != "0" \
-            && "$sandbox" == "skipped" \
-            && "${{ github.event_name }}" == "pull_request" \
-            && "${{ github.actor }}" != "dependabot[bot]" \
-            && "${{ needs.validate.result }}" == "success" \
-            && "${{ needs.plan-live.result }}" == "success" \
-            && ( "${{ needs.plan-fixture.result }}" == "success" || "${{ needs.plan-fixture.result }}" == "skipped" ) \
-            && ( "${{ needs.plan-hub.result }}" == "success" || "${{ needs.plan-hub.result }}" == "skipped" ) ]]; then
-            echo "::error::sandbox-apply was skipped but sandbox_count>0 and upstream plans succeeded"
+          # Only demand policy when validate succeeded (otherwise skip is expected).
+          if [[ "${{ needs.policy.result }}" == "skipped" \
+            && "${{ needs.validate.result }}" == "success" ]]; then
+            echo "::error::policy was skipped but tf=true and validate succeeded"
             fail=1
           fi
 
           if [[ "$fail" -eq 1 ]]; then
             echo "::error::One or more Terraform jobs failed"
-            echo "stacks=${{ needs.detect-stacks.outputs.stack_ids }} sandbox=${sandbox}"
+            echo "stacks=${{ needs.detect-stacks.outputs.stack_ids }} policy=${{ needs.policy.result }}"
             echo "validate=${{ needs.validate.result }} fixture=${{ needs.plan-fixture.result }} hub=${{ needs.plan-hub.result }} live=${{ needs.plan-live.result }}"
             exit 1
           fi
-          echo "Terraform gate passed (stacks=${{ needs.detect-stacks.outputs.stack_ids }} sandbox=${sandbox})."
+          echo "Terraform gate passed (stacks=${{ needs.detect-stacks.outputs.stack_ids }} policy=${{ needs.policy.result }})."

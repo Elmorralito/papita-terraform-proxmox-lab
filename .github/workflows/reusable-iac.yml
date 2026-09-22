@@ -281,10 +281,10 @@ jobs:
       # Atmos-inspired: after plan, verify saved tfplan is applyable (show -json +
       # tag charset) and print the exact apply command — no provider mutations.
       # See https://atmos.tools/cli/commands/terraform/apply (--dry-run / --planfile).
+      # Hard fail: replaces ephemeral sandbox apply as the “would this apply?” gate.
       - name: Apply dry-run (planfile readiness)
         id: apply_dry_run
         if: ${{ always() && !cancelled() && (inputs.command == 'plan' || inputs.command == 'apply') && steps.plan.outcome == 'success' }}
-        continue-on-error: true
         working-directory: ${{ steps.paths.outputs.infra }}
         run: /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
 
