@@ -62,10 +62,10 @@ Follow-on plan for [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md). T
 
 ## Phase 4 — Stretch (only if needed)
 
-- Atlantis or similar for PR-driven apply UX (optional; GHA sandbox prove-then-destroy covers apply confidence — [SANDBOX-PR-APPLY.md](./SANDBOX-PR-APPLY.md))
+- ~~Atlantis / sandbox prove-then-destroy~~ — **skipped**; FOSS policy gate + apply dry-run cover PR merge confidence ([policy/README.md](../policy/README.md), [SANDBOX-PR-APPLY.md](./SANDBOX-PR-APPLY.md))
 - LXC module, DNS, NFS mount helpers
 - Promotion lab → staging keys
-- Policy-as-code (OPA/Conftest) on `.papita/iac.yaml`
+- Expand OPA/Conftest beyond WorkloadRequest (plan JSON) when needed
 
 ---
 

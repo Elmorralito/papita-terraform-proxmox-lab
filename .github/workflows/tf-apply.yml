@@ -31,7 +31,7 @@ permissions:
   pull-requests: write
   issues: write
 
-# Serialize with PR sandbox apply/destroy (shared Proxmox/MinIO blast radius).
+# Serialize production applies on the shared Proxmox/MinIO runner.
 concurrency:
   group: papita-lab-tf
   cancel-in-progress: false

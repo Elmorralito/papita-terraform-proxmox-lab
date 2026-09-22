@@ -1,65 +1,49 @@
-# Sandboxed PR apply (ephemeral prove-then-destroy)
+# Sandboxed PR apply — SUPERSEDED
 
-## Problem
+> **Status:** superseded 2026-09-22. Mandatory PR sandbox apply+destroy was removed
+> from `terraform.yml` after repeated CI failures (VMID preflight/`TF_VAR` pollution,
+> long OCI pulls on self-hosted runners, fragile destroy). Merge confidence now comes
+> from **live plan + apply dry-run + FOSS policy gate** — see [policy/README.md](../policy/README.md)
+> and [CI.md](./CI.md).
 
-`terraform plan` on PRs misses apply-time failures (provider errors, partial creates,
-Proxmox quirks). Applying the PR against **production** MinIO state would mutate live
-guests (e.g. misc-core VMID 230). We need a way to **prove apply works**, then
-**always leave the lab as it was** relative to production.
+## Why it existed
 
-## Framework research (short)
+`terraform plan` on PRs misses apply-time failures. Applying against production MinIO
+state would mutate live guests. The sandbox used a separate state key + VMID band
+850–899, then always destroyed.
 
-| Option                                                    | Fit for this lab                                                                                       | Verdict                                                           |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| **Atlantis**                                              | Mature PR comment UX; needs a long-running server + webhook; docs already deferred it                  | **Skip** — ops weight vs 1–2 spoke stacks                         |
-| **Digger / OpenTaco**                                     | Runs Terraform inside GitHub Actions (no duplicate runners); apply-before-merge leaves changes applied | **Steal model** (Actions-native), **not** leave-applied semantics |
-| **TFC / Spacelift / env0**                                | Strong ephemeral env features; SaaS + cost + network to Proxmox                                        | **Skip** for homelab                                              |
-| **GHA + per-PR state key** (industry preview-env pattern) | Separate MinIO key, unique guest names/VMIDs, `apply` then `destroy` in `always`                       | **Adopt**                                                         |
+## Why it was replaced
 
-Production apply remains **push to main only**. PR sandbox never writes
-`clients/<id>/<env>/terraform.tfstate`.
+| Issue                                                         | Effect                                    |
+| ------------------------------------------------------------- | ----------------------------------------- |
+| Proxmox VMID preflight warnings leaked into `TF_VAR_*`        | Plan failed (`sandbox_vmid` not a number) |
+| Full OCI image pull/upload per PR                             | 15–45m jobs; runner contention with apply |
+| Destroy always required for gate green                        | Partial failures left orphans + red gates |
+| Atlantis/Terrakube ops weight already rejected for 1–2 stacks | Same class of “long-lived apply platform” |
 
-## Isolation model
+## Replacement (adopted)
 
-1. **State:** `clients/<client_id>/<env>/pr-<N>/terraform.tfstate` (override via
-   `terraform init -backend-config=key=…`). Guards refuse keys without `/pr-<N>/`
-   and refuse equality with the production key.
-2. **Guests:** `TF_VAR_sandbox_pr=<N>` → unique name `misc-core-pg-pr-<N>`, VMID
-   band **850–899** (CI picks a free slot via Proxmox preflight), IP derived from VMID,
-   disks **8G/8G** (not prod 16/128).
-3. **Concurrency:** group `papita-lab-tf` shared by sandbox apply and main
-   `tf-apply` so they never hit Proxmox/MinIO at the same time.
+| Tool                 | Verdict | Where                                              |
+| -------------------- | ------- | -------------------------------------------------- |
+| OPA / Conftest       | Adopt   | `policy/iac/` + `.github/workflows/tf-policy.yml`  |
+| Checkov              | Adopt\* | same (`CHECKOV_SOFT_FAIL=1` until noise tuned)     |
+| Trivy config         | Adopt   | tfsec successor; no SARIF required                 |
+| Infracost            | Defer   | needs saved tfplan.json artifact wiring            |
+| Apply dry-run script | Harden  | `tfplan_apply_dry_run.sh` now hard-fails live plan |
+| Atlantis / Terrakube | Skip    | unchanged                                          |
+| tfsec                | Skip    | use Trivy                                          |
+| terraform-compliance | Defer   | BDD overhead vs 1 spoke                            |
 
-“Rollback to main” here means: **production state and production guests are never
-touched**; ephemeral resources are destroyed so the cluster matches the pre-PR
-baseline aside from any manual break-glass leftovers.
+\*Soft-fail until Proxmox-specific Checkov noise is curated.
 
-## CI wiring
+## Historical design (archive)
 
-| Piece                                                            | Role                                                      |
-| ---------------------------------------------------------------- | --------------------------------------------------------- |
-| `sandbox_apply_on_pr: true` in `connectors/stacks.registry.yaml` | Opt stack into sandbox matrix                             |
-| `.github/scripts/resolve_stacks.py`                              | Emits `sandbox_matrix` / `sandbox_count`                  |
-| `.github/workflows/tf-sandbox-apply.yml`                         | Self-hosted apply → **always** destroy                    |
-| `.github/scripts/tf_sandbox_apply.sh`                            | Guards, VMID preflight, init/plan/apply/destroy           |
-| `.github/workflows/terraform.yml` → `sandbox-apply`              | Mandatory PR job after validate/live plan                 |
-| `.github/workflows/tf-sandbox-cleanup.yml`                       | Destroy-only on PR `closed` using **default-branch** code |
+Isolation model (no longer wired into the orchestrator):
 
-**Mandatory gate:** when a PR selects a `sandbox_apply_on_pr` stack, sandbox
-apply+destroy must succeed or `terraform-gate` fails (Dependabot is exempt).
-Failed apply **or** failed destroy fails the gate.
+1. State: `clients/<id>/<env>/pr-<N>/terraform.tfstate`
+2. Guests: `TF_VAR_sandbox_pr` → VMID 850–899, 8G/8G disks
+3. Scripts left for break-glass: `.github/scripts/tf_sandbox_apply.sh`,
+   `.github/workflows/tf-sandbox-*.yml` (not called from `terraform.yml`)
 
-## Operator checklist
-
-1. Enable `sandbox_apply_on_pr: true` on the stack (misc-core already).
-2. Open a PR that touches that stack’s paths.
-3. Watch Actions: plan → apply → destroy; sticky PR comment summarizes.
-4. If destroy fails: check Proxmox for `*-pr-<N>` / VMID 850–899 and MinIO key
-   `…/pr-<N>/terraform.tfstate`; re-run cleanup workflow or destroy by hand.
-5. Merge only after `terraform-gate` is green; lasting apply still happens on main.
-
-## Rejected alternative
-
-**Apply PR on production state, then re-apply `main`.** Proves the exact merge
-diff, but races with other applies, can outage live Postgres, and partial failure
-is hard to unwind. Not used.
+Do **not** re-enable `sandbox_apply_on_pr: true` without fixing the VMID preflight
+contract and OCI cache story.
