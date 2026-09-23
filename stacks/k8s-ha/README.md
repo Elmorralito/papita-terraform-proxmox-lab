@@ -60,3 +60,5 @@ export TF_VAR_proxmox_ssh_private_key_file=/home/nkwn/.ssh/id_ed25519
 # source .secrets/proxmox-tf.env → TF_VAR_proxmox_*
 terraform apply -parallelism=1   # NFS clones serialize better
 ```
+
+Operator SSH for snippets: `~/.ssh/papita_proxmox_tf` (distributed to PVE nodes).
