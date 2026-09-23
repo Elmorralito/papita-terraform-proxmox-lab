@@ -287,8 +287,9 @@ jobs:
           set -euo pipefail
           args=(upgrade --install "${{ steps.meta.outputs.release }}" "${{ steps.meta.outputs.chart_path }}"
             --namespace "${{ steps.meta.outputs.namespace }}"
-            --create-namespace
             --wait --timeout 10m)
+          # Namespace must already exist (see stacks/k8s-ha/addons/helm-deploy/rbac-*.yaml).
+          # Deploy SA is namespace-scoped and cannot --create-namespace.
           IFS=',' read -ra vfs <<< "${VALUES}"
           for vf in "${vfs[@]}"; do
             [[ -n "$vf" ]] || continue
