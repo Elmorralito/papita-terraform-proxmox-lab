@@ -58,8 +58,12 @@ or a follow-up PR (the failure comment links the Actions run).
 
 3. Workflow acks, waits for CI, refuses if Terraform/IaC is in the diff, then merges and deletes the branch.
 
-Hub project (`hub-lab`) is **plan-only** (no live guest apply). Cross-repo clients still use
-`dispatch-apply.yml`.
+Hub project (`hub-lab`) is **plan-only** (no live guest apply). Live spokes today:
+`misc-core`, `k8s-ha`. Cross-repo clients still use `dispatch-apply.yml`.
+
+For `k8s-ha`, migrate any local `terraform.tfstate` into MinIO
+(`clients/k8s-ha/lab/terraform.tfstate`) before the first `atlantis apply` if guests
+already exist — see `stacks/k8s-ha/README.md`.
 
 ## Local check
 

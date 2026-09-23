@@ -27,9 +27,9 @@ No resources.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_architecture_source"></a> [architecture\_source](#input\_architecture\_source) | Human-readable pointer to the ops architecture doc this module encodes. | `string` | `"papita-proxmox-lab/docs/ARCHITECTURE.md (snapshot 2026-09-19)"` | no |
-| <a name="input_last_verified"></a> [last\_verified](#input\_last\_verified) | Date of last live confirm (docs or MCP). Update after Tailscale/MCP reconcile. | `string` | `"2026-09-19"` | no |
-| <a name="input_live_reconciled"></a> [live\_reconciled](#input\_live\_reconciled) | True only after MCP/docs reconcile. Keep false until re-confirmed. | `bool` | `false` | no |
+| <a name="input_architecture_source"></a> [architecture\_source](#input\_architecture\_source) | Human-readable pointer to the ops architecture doc this module encodes. | `string` | `"papita-proxmox-lab/docs/ARCHITECTURE.md (snapshot 2026-09-23)"` | no |
+| <a name="input_last_verified"></a> [last\_verified](#input\_last\_verified) | Date of last live confirm (docs or MCP). Update after Tailscale/MCP reconcile. | `string` | `"2026-09-23"` | no |
+| <a name="input_live_reconciled"></a> [live\_reconciled](#input\_live\_reconciled) | True only after MCP/docs reconcile. Keep false until re-confirmed. | `bool` | `true` | no |
 
 ## Outputs
 
@@ -38,6 +38,7 @@ No resources.
 | <a name="output_cluster_name"></a> [cluster\_name](#output\_cluster\_name) | Proxmox cluster name. |
 | <a name="output_entry_node"></a> [entry\_node](#output\_entry\_node) | Preferred entry / deploy target node. |
 | <a name="output_ha"></a> [ha](#output\_ha) | HA group name, node order, auto-enroll flag, shared-disk storage. |
+| <a name="output_k8s"></a> [k8s](#output\_k8s) | Planned Kubernetes HA topology (IPs, VMIDs, ops blockers). Additive to spoke\_contract. |
 | <a name="output_meta"></a> [meta](#output\_meta) | Provenance: architecture source, verify date, reconcile flag. |
 | <a name="output_network"></a> [network](#output\_network) | LAN/WAN/Tailscale CIDRs and bridge names. |
 | <a name="output_nodes"></a> [nodes](#output\_nodes) | Map of node name → ring0 address and role. |

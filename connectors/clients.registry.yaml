@@ -36,3 +36,15 @@ clients:
     oci_self_pull: true
     apply_manage: true
     prefer_apply_after_plan: false
+
+  # In-hub Kubernetes HA (VMs / PVE HA / cloud-init only; kubeadm out of band).
+  # Prefer Atlantis: PR comment `atlantis apply` (docs/ATLANTIS.md).
+  k8s-ha:
+    repository: Elmorralito/papita-terraform-proxmox-lab
+    env: lab
+    working_directory: stacks/k8s-ha/infra
+    manifest: stacks/k8s-ha/.papita/iac.yaml
+    guest_kind: qemu
+    clone_vmid: 9000
+    apply_manage: true
+    prefer_apply_after_plan: false
