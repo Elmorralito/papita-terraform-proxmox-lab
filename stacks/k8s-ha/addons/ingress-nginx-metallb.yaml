@@ -1,0 +1,21 @@
+# Pin ingress-nginx LoadBalancer to the reserved ingress VIP (MetalLB).
+# Do not `kubectl apply` a partial Service object (it can wipe selectors).
+#
+# After installing the upstream cloud provider manifest:
+#   kubectl annotate svc -n ingress-nginx ingress-nginx-controller \
+#     metallb.universe.tf/loadBalancerIPs=172.16.30.50 --overwrite
+#
+# Expect: EXTERNAL-IP = 172.16.30.50
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ingress-vip-pin-notes
+  namespace: default
+  labels:
+    papita.izkolabs/addon: ingress
+data:
+  ingress_vip: "172.16.30.50"
+  api_vip_do_not_use: "172.16.30.10"
+  annotate: |
+    kubectl annotate svc -n ingress-nginx ingress-nginx-controller \
+      metallb.universe.tf/loadBalancerIPs=172.16.30.50 --overwrite

@@ -1,0 +1,114 @@
+#cloud-config
+hostname: ${hostname}
+manage_etc_hosts: true
+fqdn: ${hostname}.${dns_domain}
+package_update: true
+package_upgrade: false
+users:
+  - default
+  - name: k8sadmin
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+packages:
+  - qemu-guest-agent
+  - containerd
+  - ca-certificates
+  - curl
+  - gpg
+  - nfs-common
+write_files:
+  - path: /etc/modules-load.d/kubernetes.conf
+    owner: root:root
+    permissions: "0644"
+    content: |
+      overlay
+      br_netfilter
+
+  - path: /etc/sysctl.d/99-kubernetes-cri.conf
+    owner: root:root
+    permissions: "0644"
+    content: |
+      net.bridge.bridge-nf-call-iptables = 1
+      net.bridge.bridge-nf-call-ip6tables = 1
+      net.ipv4.ip_forward = 1
+
+  - path: /etc/containerd/config.toml
+    owner: root:root
+    permissions: "0644"
+    content: |
+      version = 2
+      [plugins."io.containerd.grpc.v1.cri"]
+        sandbox_image = "registry.k8s.io/pause:3.10"
+      [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc]
+        runtime_type = "io.containerd.runc.v2"
+        [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc.options]
+          SystemdCgroup = true
+
+  - path: /etc/apt/sources.list.d/kubernetes.list
+    owner: root:root
+    permissions: "0644"
+    content: |
+      deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/${kubernetes_apt_minor}/deb/ /
+
+  - path: /etc/hosts
+    owner: root:root
+    permissions: "0644"
+    append: true
+    content: |
+      ${api_vip} ${api_dns_name}
+
+  - path: /etc/kubernetes/kubeadm-cluster.yaml
+    owner: root:root
+    permissions: "0600"
+    content: |
+      apiVersion: kubeadm.k8s.io/v1beta4
+      kind: InitConfiguration
+      localAPIEndpoint:
+        advertiseAddress: ${ip}
+        bindPort: ${api_port}
+      nodeRegistration:
+        criSocket: unix:///run/containerd/containerd.sock
+        name: ${hostname}
+      ---
+      apiVersion: kubeadm.k8s.io/v1beta4
+      kind: ClusterConfiguration
+      kubernetesVersion: ${kubernetes_version}
+      controlPlaneEndpoint: "${api_dns_name}:${api_port}"
+      networking:
+        podSubnet: "${pod_subnet}"
+        serviceSubnet: "${service_subnet}"
+      apiServer:
+        certSANs:
+          - "${api_dns_name}"
+          - "${api_vip}"
+          - "${ip}"
+          - "${hostname}"
+      ---
+      apiVersion: kubelet.config.k8s.io/v1beta1
+      kind: KubeletConfiguration
+      cgroupDriver: systemd
+
+  - path: /etc/kubernetes/control-plane-endpoint.env
+    owner: root:root
+    permissions: "0644"
+    content: |
+      KUBERNETES_CONTROL_PLANE_ENDPOINT=${api_dns_name}:${api_port}
+      KUBERNETES_API_VIP=${api_vip}
+
+runcmd:
+  - [ swapoff, -a ]
+  - [ sed, -ri, "/\\s+swap\\s+/ s/^#?/#/", /etc/fstab ]
+  - [ modprobe, overlay ]
+  - [ modprobe, br_netfilter ]
+  - [ sysctl, --system ]
+  - [ mkdir, -p, /etc/apt/keyrings ]
+  - [ bash, -c, "curl -fsSL https://pkgs.k8s.io/core:/stable:/${kubernetes_apt_minor}/deb/Release.key | gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg" ]
+  - [ apt-get, update ]
+  - [ apt-get, install, -y, "kubelet=${kubernetes_version_deb}-*", "kubeadm=${kubernetes_version_deb}-*", "kubectl=${kubernetes_version_deb}-*" ]
+  - [ apt-mark, hold, kubelet, kubeadm, kubectl ]
+  - [ systemctl, enable, --now, qemu-guest-agent ]
+  - [ systemctl, enable, --now, containerd ]
+  - [ systemctl, enable, kubelet ]

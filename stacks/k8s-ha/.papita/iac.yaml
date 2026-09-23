@@ -1,0 +1,85 @@
+apiVersion: papita.izkolabs/v1
+kind: WorkloadRequest
+metadata:
+  client_id: k8s-ha
+  env: lab
+spec:
+  hub_ref: Elmorralito/papita-terraform-proxmox-lab@main
+  assets:
+    - type: qemu_guest
+      name: k8s-lb-01
+      vmid: 240
+      cores: 2
+      memory_mb: 2048
+      storage: main
+      bridge: default
+      tags:
+        - project-k8s-ha
+        - role-api-lb
+        - env-lab
+    - type: qemu_guest
+      name: k8s-lb-02
+      vmid: 241
+      cores: 2
+      memory_mb: 2048
+      storage: main
+      bridge: default
+      tags:
+        - project-k8s-ha
+        - role-api-lb
+        - env-lab
+    - type: qemu_guest
+      name: k8s-cp-01
+      vmid: 242
+      cores: 4
+      memory_mb: 8192
+      storage: main
+      bridge: default
+      tags:
+        - project-k8s-ha
+        - role-control-plane
+        - env-lab
+    - type: qemu_guest
+      name: k8s-cp-02
+      vmid: 243
+      cores: 4
+      memory_mb: 8192
+      storage: main
+      bridge: default
+      tags:
+        - project-k8s-ha
+        - role-control-plane
+        - env-lab
+    - type: qemu_guest
+      name: k8s-cp-03
+      vmid: 244
+      cores: 4
+      memory_mb: 8192
+      storage: main
+      bridge: default
+      tags:
+        - project-k8s-ha
+        - role-control-plane
+        - env-lab
+    - type: qemu_guest
+      name: k8s-worker-01
+      vmid: 245
+      cores: 4
+      memory_mb: 8192
+      storage: main
+      bridge: default
+      tags:
+        - project-k8s-ha
+        - role-worker
+        - env-lab
+    - type: qemu_guest
+      name: k8s-worker-02
+      vmid: 246
+      cores: 4
+      memory_mb: 8192
+      storage: main
+      bridge: default
+      tags:
+        - project-k8s-ha
+        - role-worker
+        - env-lab
