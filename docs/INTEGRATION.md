@@ -50,7 +50,8 @@ Also exported at root: `unmanaged_guests`, `truenas`, `ha`, `qdevice`, `storage_
 
 For connecting client app repos (e.g. save-ma-money, Piggies) via reusable workflows and optional `repository_dispatch`, see:
 
-- [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md) — hybrid design
+- [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md) — hybrid design (Proxmox guests)
+- [HELM-INTEGRATOR.md](./HELM-INTEGRATOR.md) — **push** Helm onto `k8s-ha` (Environment-gated)
 - [ROADMAP-INTEGRATOR.md](./ROADMAP-INTEGRATOR.md) — Phase 0–4 execution plan
 
 ### Phase 1 onboarding (client)

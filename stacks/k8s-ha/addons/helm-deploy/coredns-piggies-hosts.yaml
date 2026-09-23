@@ -1,0 +1,18 @@
+# CoreDNS hosts for app ingress VIP (MetalLB / ingress-nginx EXTERNAL-IP).
+# Merge into the CoreDNS ConfigMap (kube-system) custom hosts block, then:
+#   kubectl -n kube-system rollout restart deploy/coredns
+#
+# Ingress VIP: 172.16.30.50 (see stacks/k8s-ha/addons/README.md)
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-piggies-hosts
+  namespace: kube-system
+  labels:
+    papita.izkolabs/addon: coredns-hosts
+data:
+  # Operators: copy the Hosts stanza into CoreDNS Corefile `hosts { }` plugin,
+  # or use a rewrite. This ConfigMap is documentation + source of truth for CI.
+  hosts: |
+    172.16.30.50 piggies.lab.papita
