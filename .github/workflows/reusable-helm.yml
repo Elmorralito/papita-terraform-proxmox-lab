@@ -120,7 +120,14 @@ jobs:
         uses: azure/setup-kubectl@v4
 
       - name: Install PyYAML + jsonschema
-        run: python3 -m pip install --user pyyaml jsonschema
+        # Self-hosted papita-lab runners are PEP 668 (externally-managed); use a job venv.
+        run: |
+          set -euo pipefail
+          VENV="${RUNNER_TEMP}/helm-py"
+          python3 -m venv "$VENV"
+          "$VENV/bin/pip" install --upgrade pip
+          "$VENV/bin/pip" install pyyaml jsonschema
+          echo "$VENV/bin" >> "$GITHUB_PATH"
 
       - name: Validate manifest + resolve chart
         id: meta
@@ -132,7 +139,8 @@ jobs:
           COMMAND: ${{ inputs.command }}
         run: |
           set -euo pipefail
-          export PATH="$HOME/.local/bin:$PATH"
+          # Prefer job venv from prior step (GITHUB_PATH); keep ~/.local/bin as fallback.
+          export PATH="$PATH:$HOME/.local/bin"
           python3 - <<'PY' | tee -a "$GITHUB_OUTPUT"
           import json, os, sys
           from pathlib import Path
