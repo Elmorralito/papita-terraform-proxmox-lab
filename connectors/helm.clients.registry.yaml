@@ -1,0 +1,20 @@
+# Hub registry for remote Helm deploy (push model).
+# Clients send client_id + sha (+ optional image_tag); hub fills the rest.
+# Live upgrade runs only on papita-lab via dispatch-helm-deploy.yml (Environment gate).
+
+clients:
+  piggies-vetpharma-track:
+    repository: Elmorralito/Piggies-VetPharma-Track
+    env: lab
+    cluster: k8s-ha
+    namespace: piggies-vetpharma
+    release: piggies-vetpharma
+    manifest: .papita/helm.yaml
+    allowed_chart_paths:
+      - deploy/helm/**
+    service_account: github-deploy-piggies
+    # GitHub Environment on upgrade (required reviewers). Create in hub repo settings.
+    environment: papita-lab-helm
+    # Postgres is misc-core LXC (172.16.20.10), not in-cluster.
+    postgres_source: misc-core
+    coredns_host: piggies.lab.papita

@@ -1,0 +1,52 @@
+# Helm integrator (push model)
+
+Remote Helm deploy for client app repos onto `k8s-ha`, without putting charts in Terraform state.
+
+Related: [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md) (IaC Hybrid D), app design note in Piggies `docs/multi-repo-helm-deploy.md`.
+
+## Boundary
+
+| Repo                  | Owns                                                                                     |
+| --------------------- | ---------------------------------------------------------------------------------------- |
+| This hub              | Cluster TF, deploy SA, `reusable-helm.yml`, `dispatch-helm-deploy.yml`, registries       |
+| Client (e.g. Piggies) | Chart under `deploy/helm/`, `.papita/helm.yaml`, GHCR images, **manual** deploy dispatch |
+| `misc-core` stack     | Postgres LXC (`172.16.20.10`) — not part of the Helm release                             |
+
+## Flow
+
+```text
+Client: workflow_dispatch papita-helm-deploy
+        │ PAPITA_HUB_DISPATCH_TOKEN
+        ▼
+Hub: repository_dispatch papita-helm-upgrade
+        │ Environment papita-lab-helm (approval)
+        ▼
+Hub: reusable-helm upgrade on papita-lab
+        │ PAPITA_K8S_KUBECONFIG
+        ▼
+k8s-ha namespace (registry)  ·  CoreDNS → ingress VIP .50
+```
+
+Clients may call `reusable-helm` with `use_fixture: true` for **lint/template** only.
+
+## Onboarding (client)
+
+1. Chart at `deploy/helm/<name>` + `.papita/helm.yaml` (schema: `connectors/helm.schema.json`).
+2. Hub registry entry in `connectors/helm.clients.registry.yaml`.
+3. Copy `connectors/client-helm-caller.workflow.yml` → `.github/workflows/papita-helm.yml`.
+4. Copy `connectors/client-helm-deploy.workflow.yml` → `.github/workflows/papita-helm-deploy.yml`.
+5. Client secret `PAPITA_HUB_DISPATCH_TOKEN` (same as IaC).
+6. Optional var `PAPITA_CLIENT_ID`.
+
+## Hub bootstrap (once)
+
+```bash
+kubectl apply -f stacks/k8s-ha/addons/helm-deploy/rbac-piggies.yaml
+# Merge CoreDNS hosts from coredns-piggies-hosts.yaml
+```
+
+Secrets/Environments: `PAPITA_K8S_KUBECONFIG`, Environment `papita-lab-helm` with reviewers.
+
+## Postgres
+
+Use **misc-core** (`stacks/misc-core`, VMID 230, `172.16.20.10`). Chart values reference a Secret / `DATABASE_URL`; do not install Postgres via Helm for lab MVP.

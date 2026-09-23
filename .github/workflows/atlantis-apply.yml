@@ -220,8 +220,25 @@ jobs:
             fi
 
             gate_ok=$(echo "$ROLLUP" | jq '[.[] | select(.name == "terraform-gate" and .conclusion == "SUCCESS")] | length')
-            if [[ "$gate_ok" -lt 1 ]]; then
-              comment_fail "$LABEL" "\`terraform-gate\` did not succeed on \`${HEAD_SHA:0:7}\`."
+            gate_failed=$(echo "$ROLLUP" | jq '[.[] | select(.name == "terraform-gate" and (.conclusion | IN("FAILURE","ERROR","CANCELLED","TIMED_OUT","ACTION_REQUIRED","STARTUP_FAILURE")))] | length')
+            gate_present=$(echo "$ROLLUP" | jq '[.[] | select(.name == "terraform-gate")] | length')
+
+            if [[ "$COMMAND" == "apply" ]]; then
+              # Live deploy always requires an explicit green terraform-gate.
+              if [[ "$gate_ok" -lt 1 ]]; then
+                comment_fail "$LABEL" "\`terraform-gate\` did not succeed on \`${HEAD_SHA:0:7}\` (required for \`atlantis apply\`)."
+              fi
+            else
+              # merge no apply: if terraform.yml ran, gate must be green; if it never
+              # ran (path filters — docs/CI/Helm-only), other CI green is enough.
+              # The later --require-no-terraform step still blocks real TF/IaC diffs.
+              if [[ "$gate_failed" -gt 0 ]]; then
+                comment_fail "$LABEL" "\`terraform-gate\` failed on \`${HEAD_SHA:0:7}\`."
+              elif [[ "$gate_present" -gt 0 && "$gate_ok" -lt 1 ]]; then
+                comment_fail "$LABEL" "\`terraform-gate\` did not succeed on \`${HEAD_SHA:0:7}\`."
+              elif [[ "$gate_present" -eq 0 ]]; then
+                echo "terraform-gate not reported (likely path-filtered) — allowing merge no apply subject to TF/IaC refuse step."
+              fi
             fi
 
             echo "All CI checks completed successfully."

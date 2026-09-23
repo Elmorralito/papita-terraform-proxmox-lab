@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://papita.izkolabs/schemas/helm-deploy-request-v1.json",
+  "title": "Papita HelmDeployRequest",
+  "description": "Client manifest for remote Helm deploy onto papita k8s-ha (.papita/helm.yaml).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "const": "papita.izkolabs/v1"
+    },
+    "kind": {
+      "type": "string",
+      "const": "HelmDeployRequest"
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["client_id", "env"],
+      "properties": {
+        "client_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$"
+        },
+        "env": {
+          "type": "string",
+          "enum": ["lab", "staging", "prod"]
+        }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hub_ref", "cluster", "namespace", "release", "chart"],
+      "properties": {
+        "hub_ref": {
+          "type": "string",
+          "minLength": 3
+        },
+        "cluster": {
+          "type": "string",
+          "const": "k8s-ha"
+        },
+        "namespace": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "release": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "chart": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path"],
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Path to chart directory in the consumer repo",
+              "minLength": 1
+            }
+          }
+        },
+        "values_files": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "set": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "helm --set key=value pairs (image tags filled by caller)"
+        },
+        "gates": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "require_image_digest": { "type": "boolean", "default": false },
+            "smoke_path": { "type": "string" }
+          }
+        },
+        "postgres": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Out-of-band DB (misc-core LXC); chart only consumes secret/URL",
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": ["misc-core", "client-iac"]
+            },
+            "host_hint": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}
