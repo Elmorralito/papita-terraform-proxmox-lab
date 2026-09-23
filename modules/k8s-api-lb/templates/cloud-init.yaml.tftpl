@@ -1,0 +1,108 @@
+#cloud-config
+hostname: ${hostname}
+manage_etc_hosts: true
+package_update: true
+package_upgrade: false
+users:
+  - default
+  - name: k8sadmin
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+packages:
+  - haproxy
+  - keepalived
+  - qemu-guest-agent
+  - curl
+  - ca-certificates
+write_files:
+  - path: /etc/haproxy/haproxy.cfg
+    owner: root:root
+    permissions: "0644"
+    content: |
+      global
+        log /dev/log local0
+        log /dev/log local1 notice
+        daemon
+        maxconn 4096
+
+      defaults
+        log global
+        mode tcp
+        option tcplog
+        option dontlognull
+        timeout connect 5s
+        timeout client  60s
+        timeout server  60s
+
+      frontend kubernetes_api
+        bind *:6443
+        default_backend kubernetes_api_backends
+
+      backend kubernetes_api_backends
+        option tcp-check
+        default-server inter 3s fall 2 rise 2
+        balance roundrobin
+%{ for cp in control_plane_nodes ~}
+        server ${cp.name} ${cp.ip}:6443 check
+%{ endfor ~}
+
+  - path: /etc/keepalived/keepalived.conf
+    owner: root:root
+    permissions: "0600"
+    content: |
+      global_defs {
+        router_id ${hostname}
+        enable_script_security
+        script_user root
+      }
+
+      vrrp_script check_haproxy {
+        script "/usr/bin/systemctl is-active --quiet haproxy"
+        interval 2
+        timeout 2
+        fall 2
+        rise 2
+        weight -100
+      }
+
+      vrrp_instance VI_K8S_API {
+        state BACKUP
+        interface ${network_interface}
+        virtual_router_id 51
+        priority ${priority}
+        advert_int 1
+        nopreempt
+        unicast_src_ip ${ip}
+        unicast_peer {
+          ${peer_ip}
+        }
+        virtual_ipaddress {
+          ${api_vip}/32 dev ${network_interface} label ${network_interface}:k8sapi
+        }
+        track_script {
+          check_haproxy
+        }
+      }
+
+  - path: /etc/sysctl.d/99-kubernetes-api-vip.conf
+    owner: root:root
+    permissions: "0644"
+    content: |
+      net.ipv4.ip_nonlocal_bind = 1
+
+  - path: /etc/hosts
+    owner: root:root
+    permissions: "0644"
+    append: true
+    content: |
+      ${api_vip} api.k8s.oldtimers.lab
+
+runcmd:
+  - [ systemctl, enable, --now, qemu-guest-agent ]
+  - [ sysctl, --system ]
+  - [ haproxy, -c, -f, /etc/haproxy/haproxy.cfg ]
+  - [ systemctl, enable, --now, haproxy ]
+  - [ systemctl, enable, --now, keepalived ]

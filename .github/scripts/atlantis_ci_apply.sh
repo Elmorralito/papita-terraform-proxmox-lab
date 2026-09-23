@@ -29,6 +29,25 @@ if [[ "$MODE" != "live" ]]; then
   exit 1
 fi
 
+# papita-lab runner defaults for QEMU snippet upload + guest cloud-init SSH.
+papita_export_lab_ssh() {
+  local pub="${PAPITA_SSH_PUBLIC_KEY_FILE:-${HOME}/.ssh/id_ed25519.pub}"
+  local key="${PAPITA_SSH_PRIVATE_KEY_FILE:-${HOME}/.ssh/id_ed25519}"
+  if [[ -z "${TF_VAR_ssh_public_key_file:-}" && -r "$pub" ]]; then
+    export TF_VAR_ssh_public_key_file="$pub"
+  fi
+  if [[ -z "${TF_VAR_proxmox_ssh_private_key_file:-}" && -r "$key" ]]; then
+    export TF_VAR_proxmox_ssh_private_key_file="$key"
+  fi
+}
+
+tf_parallelism_args() {
+  if [[ "$PROJECT_NAME" == "k8s-ha" ]]; then
+    printf '%s\n' "-parallelism=1"
+  fi
+}
+
+papita_export_lab_ssh
 cp -f backend.hcl.example backend.hcl
 printf '%s\n' 'terraform {' '  backend "s3" {}' '}' > backend.generated.tf
 export TF_VAR_use_fixture=false
@@ -39,7 +58,10 @@ terraform init -input=false -reconfigure -backend-config=backend.hcl
 
 echo "::group::Atlantis plan (pre-apply)"
 set +e
-terraform plan -input=false -no-color -detailed-exitcode -out=tfplan.atlantis 2>&1 | tee "$OUT"
+# shellcheck disable=SC2046
+terraform plan -input=false -no-color -detailed-exitcode \
+  $(tf_parallelism_args) \
+  -out=tfplan.atlantis 2>&1 | tee "$OUT"
 plan_code=${PIPESTATUS[0]}
 set -e
 echo "::endgroup::"
@@ -52,6 +74,7 @@ fi
 
 echo "::group::Atlantis apply"
 set +e
+# Saved plan already encodes parallelism from the pre-apply plan.
 terraform apply -input=false -auto-approve -no-color tfplan.atlantis 2>&1 | tee -a "$OUT"
 apply_code=${PIPESTATUS[0]}
 set -e

@@ -30,6 +30,9 @@ backend.generated.tf
 # Local secret material (MinIO keys, etc.) — never commit
 .secrets/
 
+# Generated Ansible inventory from k8s-ha stack
+stacks/k8s-ha/inventory/generated/
+
 # Ignore override files as they are usually used to override resources locally and so
 # are not checked in
 override.tf
@@ -69,5 +72,3 @@ __pycache__/
 .pytest_cache/
 .coverage
 # Keep uv.lock committed for reproducible CI / supply-chain checks
-
-.secrets/
