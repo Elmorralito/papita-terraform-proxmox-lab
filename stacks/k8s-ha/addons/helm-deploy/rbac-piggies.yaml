@@ -1,0 +1,51 @@
+# Namespace-scoped deploy identity for push-based Helm (hub runner).
+# Apply once from an admin kubeconfig (k8s-cp-01):
+#
+#   kubectl apply -f stacks/k8s-ha/addons/helm-deploy/
+#
+# Then create a kubeconfig for SA github-deploy-piggies (or use a short-lived
+# token) and store it as hub Actions secret PAPITA_K8S_KUBECONFIG.
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: piggies-vetpharma
+  labels:
+    app.kubernetes.io/part-of: piggies-vetpharma-track
+    papita.izkolabs/client: piggies-vetpharma-track
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: github-deploy-piggies
+  namespace: piggies-vetpharma
+  labels:
+    papita.izkolabs/role: helm-deploy
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: helm-deploy
+  namespace: piggies-vetpharma
+rules:
+  - apiGroups:
+      ["", "apps", "batch", "networking.k8s.io", "policy", "autoscaling"]
+    resources: ["*"]
+    verbs: ["*"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: github-deploy-piggies
+  namespace: piggies-vetpharma
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: helm-deploy
+subjects:
+  - kind: ServiceAccount
+    name: github-deploy-piggies
+    namespace: piggies-vetpharma

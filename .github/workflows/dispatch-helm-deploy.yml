@@ -1,0 +1,169 @@
+# Hub-owned live Helm lint/template/upgrade for registered clients (push model).
+#
+# Triggers:
+#   - repository_dispatch papita-helm-lint | papita-helm-template | papita-helm-upgrade
+#   - workflow_dispatch (operator)
+#
+# Upgrade is gated by GitHub Environment papita-lab-helm (required reviewers).
+# Registry: connectors/helm.clients.registry.yaml
+# Secret: PAPITA_K8S_KUBECONFIG (and PAPITA_CLIENT_READ_TOKEN for private clients)
+
+name: dispatch-helm-deploy
+
+on:
+  repository_dispatch:
+    types: [papita-helm-lint, papita-helm-template, papita-helm-upgrade]
+  workflow_dispatch:
+    inputs:
+      client_id:
+        description: Registered client_id (connectors/helm.clients.registry.yaml)
+        type: string
+        required: true
+      repository:
+        description: Override owner/repo (default from registry)
+        type: string
+        required: false
+        default: ""
+      ref:
+        description: Branch, tag, or commit SHA
+        type: string
+        required: false
+        default: main
+      command:
+        description: lint | template | upgrade
+        type: choice
+        options: [lint, template, upgrade]
+        default: template
+      image_tag:
+        description: Image tag or digest to set on chart (e.g. v1.2.3)
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      repository: ${{ steps.out.outputs.repository }}
+      client_id: ${{ steps.out.outputs.client_id }}
+      ref: ${{ steps.out.outputs.ref }}
+      command: ${{ steps.out.outputs.command }}
+      image_tag: ${{ steps.out.outputs.image_tag }}
+      manifest: ${{ steps.out.outputs.manifest }}
+      environment: ${{ steps.out.outputs.environment }}
+      use_fixture: ${{ steps.out.outputs.use_fixture }}
+    steps:
+      - name: Checkout hub (registry)
+        uses: actions/checkout@v7
+
+      - name: Install PyYAML
+        run: python3 -m pip install --user pyyaml
+
+      - name: Resolve payload + registry
+        id: out
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_TYPE: ${{ github.event.action }}
+          DISP_REPO: ${{ github.event.client_payload.repository }}
+          DISP_CLIENT: ${{ github.event.client_payload.client_id }}
+          DISP_REF: ${{ github.event.client_payload.ref }}
+          DISP_SHA: ${{ github.event.client_payload.sha }}
+          DISP_TAG: ${{ github.event.client_payload.image_tag }}
+          WD_REPO: ${{ inputs.repository }}
+          WD_CLIENT: ${{ inputs.client_id }}
+          WD_REF: ${{ inputs.ref }}
+          WD_CMD: ${{ inputs.command }}
+          WD_TAG: ${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          python3 - <<'PY' | tee -a "$GITHUB_OUTPUT"
+          import os, sys, yaml
+          from pathlib import Path
+
+          reg = yaml.safe_load(Path("connectors/helm.clients.registry.yaml").read_text())["clients"]
+          event = os.environ["EVENT_NAME"]
+          if event == "repository_dispatch":
+              client = os.environ.get("DISP_CLIENT") or ""
+              repo = os.environ.get("DISP_REPO") or ""
+              ref = os.environ.get("DISP_SHA") or os.environ.get("DISP_REF") or "main"
+              tag = os.environ.get("DISP_TAG") or ""
+              et = os.environ.get("EVENT_TYPE") or ""
+              cmd = {
+                  "papita-helm-lint": "lint",
+                  "papita-helm-template": "template",
+                  "papita-helm-upgrade": "upgrade",
+              }.get(et, "")
+              if not cmd:
+                  print(f"::error::unknown event type {et!r}", file=sys.stderr)
+                  sys.exit(1)
+          else:
+              client = os.environ.get("WD_CLIENT") or ""
+              repo = os.environ.get("WD_REPO") or ""
+              ref = os.environ.get("WD_REF") or "main"
+              tag = os.environ.get("WD_TAG") or ""
+              cmd = os.environ.get("WD_CMD") or "template"
+
+          if not client or client not in reg:
+              print(f"::error::client_id {client!r} not in helm.clients.registry.yaml", file=sys.stderr)
+              sys.exit(1)
+          entry = reg[client]
+          repo = repo or entry["repository"]
+          manifest = entry.get("manifest") or ".papita/helm.yaml"
+          environment = entry.get("environment") or "papita-lab-helm"
+          use_fixture = "false" if cmd == "upgrade" else "true"
+          for k, v in {
+              "repository": repo,
+              "client_id": client,
+              "ref": ref,
+              "command": cmd,
+              "image_tag": tag,
+              "manifest": manifest,
+              "environment": environment,
+              "use_fixture": use_fixture,
+          }.items():
+              print(f"{k}={v}")
+          print(f"Resolved helm {cmd} {client}@{repo}@{ref} tag={tag or '-'}", file=sys.stderr)
+          PY
+
+  helm-fixture:
+    needs: resolve
+    if: needs.resolve.outputs.command != 'upgrade'
+    uses: ./.github/workflows/reusable-helm.yml
+    with:
+      client_id: ${{ needs.resolve.outputs.client_id }}
+      manifest: ${{ needs.resolve.outputs.manifest }}
+      command: ${{ needs.resolve.outputs.command }}
+      use_fixture: true
+      source_repository: ${{ needs.resolve.outputs.repository }}
+      source_ref: ${{ needs.resolve.outputs.ref }}
+      image_tag: ${{ needs.resolve.outputs.image_tag }}
+    secrets: inherit
+
+  # Environment cannot be set on a job that calls a reusable workflow.
+  helm-approve:
+    needs: resolve
+    if: needs.resolve.outputs.command == 'upgrade'
+    runs-on: ubuntu-latest
+    environment: papita-lab-helm
+    steps:
+      - name: Environment gate
+        run: echo "papita-lab-helm approved for ${{ needs.resolve.outputs.client_id }}"
+
+  helm-upgrade:
+    needs: [resolve, helm-approve]
+    if: needs.resolve.outputs.command == 'upgrade'
+    uses: ./.github/workflows/reusable-helm.yml
+    with:
+      client_id: ${{ needs.resolve.outputs.client_id }}
+      manifest: ${{ needs.resolve.outputs.manifest }}
+      command: upgrade
+      use_fixture: false
+      source_repository: ${{ needs.resolve.outputs.repository }}
+      source_ref: ${{ needs.resolve.outputs.ref }}
+      image_tag: ${{ needs.resolve.outputs.image_tag }}
+    secrets: inherit
