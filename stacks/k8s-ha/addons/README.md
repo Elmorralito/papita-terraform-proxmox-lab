@@ -8,6 +8,7 @@ Out-of-band manifests for `stacks/k8s-ha` after kubeadm bootstrap
 | MetalLB pool | `172.16.30.50–.59` | Application LBs only — **never** API VIP `.10` |
 | Ingress VIP | `172.16.30.50` | nginx Ingress `LoadBalancer` via MetalLB |
 | NFS CSI | TrueNAS `172.16.0.100` | Separate export under `/mnt/main_data_storage/k8s-csi` |
+| Helm deploy RBAC | `addons/helm-deploy/` | Push integrator namespaces / CoreDNS host docs |
 
 ## Apply (live cluster)
 

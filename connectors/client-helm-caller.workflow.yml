@@ -1,0 +1,36 @@
+# Copy into a client repo as `.github/workflows/papita-helm.yml`.
+# Fixture lint/template only — no kubeconfig in the client.
+#
+# For live upgrade (Environment-gated on hub), copy also:
+#   connectors/client-helm-deploy.workflow.yml → .github/workflows/papita-helm-deploy.yml
+
+name: papita-helm
+
+on:
+  pull_request:
+    paths:
+      - ".papita/helm.yaml"
+      - "deploy/helm/**"
+  push:
+    branches: [main, master]
+    paths:
+      - ".papita/helm.yaml"
+      - "deploy/helm/**"
+  workflow_dispatch:
+    inputs:
+      command:
+        description: lint | template
+        type: choice
+        options: [lint, template]
+        default: lint
+
+permissions:
+  contents: read
+
+jobs:
+  helm:
+    uses: Elmorralito/papita-terraform-proxmox-lab/.github/workflows/reusable-helm.yml@main
+    with:
+      client_id: piggies-vetpharma-track # change per client
+      command: ${{ github.event.inputs.command || 'lint' }}
+      use_fixture: true
