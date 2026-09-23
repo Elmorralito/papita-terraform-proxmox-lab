@@ -20,8 +20,12 @@ on:
       - ".github/workflows/integrator-smoke.yml"
   workflow_dispatch:
 
+# Must match reusable-iac (PR sticky comments need issues/PR write).
+# Missing these caused workflow startup_failure on every PR that touched connectors/.
 permissions:
   contents: read
+  pull-requests: write
+  issues: write
 
 jobs:
   smoke:
@@ -35,3 +39,6 @@ jobs:
       use_fixture: true
       oci_self_pull: true
       guest_kind: lxc
+      manage: false
+      terraform_version: "1.9.8"
+    secrets: inherit
