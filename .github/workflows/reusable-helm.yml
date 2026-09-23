@@ -264,6 +264,7 @@ jobs:
         if: inputs.command == 'upgrade'
         env:
           KCFG: ${{ secrets.PAPITA_K8S_KUBECONFIG }}
+          NS: ${{ steps.meta.outputs.namespace }}
         run: |
           set -euo pipefail
           if [[ -z "${KCFG}" ]]; then
@@ -273,7 +274,9 @@ jobs:
           mkdir -p "$HOME/.kube"
           printf '%s\n' "$KCFG" > "$HOME/.kube/config"
           chmod 600 "$HOME/.kube/config"
-          kubectl cluster-info
+          # Deploy SA is namespace-scoped — cluster-info (kube-system) is Forbidden.
+          kubectl auth can-i get pods -n "$NS" --quiet
+          echo "kubeconfig ok for namespace $NS"
 
       - name: Helm upgrade --install
         if: inputs.command == 'upgrade'
