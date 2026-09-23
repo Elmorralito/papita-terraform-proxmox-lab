@@ -18,8 +18,7 @@ Kubernetes HA virtual infrastructure on `pvecm-oldtimers`: API LB pair, three st
 | Deploy | PR comment `atlantis apply` — merges, then live apply on `main` |
 | Break-glass | `gh workflow run dispatch-apply.yml -f client_id=k8s-ha -f command=apply` |
 
-Secrets (repo): `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`.
-Runner (`papita-lab`): `~/.ssh/id_ed25519` (+ `.pub`) for snippet upload and guest `k8sadmin` keys.
+Secrets (repo): `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`, and for snippet SSH either `PROXMOX_SSH_PRIVATE_KEY` + `PROXMOX_SSH_PUBLIC_KEY` **or** a runner-owned `~/.ssh/id_ed25519` (+ `.pub`). Do not leave the private key `root:root` mode 600 under the runner user's home.
 
 ```bash
 # Fixture stub plan (no Proxmox create):
