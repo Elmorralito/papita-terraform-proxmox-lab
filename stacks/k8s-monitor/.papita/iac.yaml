@@ -1,0 +1,20 @@
+apiVersion: papita.izkolabs/v1
+kind: WorkloadRequest
+metadata:
+  client_id: k8s-monitor
+  env: lab
+spec:
+  hub_ref: Elmorralito/papita-terraform-proxmox-lab@main
+  assets:
+    - type: lxc_guest
+      name: k8s-monitor
+      vmid: 231
+      cores: 4
+      memory_mb: 8192
+      disk_gb: 64
+      storage: main
+      bridge: default
+      tags:
+        - project-k8s-monitor
+        - role-observability
+        - env-lab

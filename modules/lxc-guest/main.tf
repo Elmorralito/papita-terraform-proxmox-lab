@@ -92,6 +92,12 @@ variable "unprivileged" {
   default = true
 }
 
+variable "nesting" {
+  type        = bool
+  description = "Enable LXC nesting (required for Docker-in-LXC and many OCI runtimes)."
+  default     = false
+}
+
 variable "ipv4_address" {
   type        = string
   description = "Static IPv4 CIDR on LAN (e.g. 172.16.20.10/16), or \"dhcp\"."
@@ -158,6 +164,7 @@ locals {
     ha_rule       = var.ha_enabled ? "lxc-ct-${var.vmid}" : null
     firewall      = var.firewall
     unprivileged  = var.unprivileged
+    nesting       = var.nesting
     phase         = var.manage ? "live" : "stub"
     guest_kind    = "lxc"
     egress_policy = "lan_reachable; deny_wan_except_updates (enforce on pfSense / PVE FW)"
@@ -201,6 +208,10 @@ resource "proxmox_virtual_environment_container" "guest" {
   # Raise timeout_delete so hung OCI/LXC guests still force-stop during replace.
   timeout_delete   = var.timeout_delete
   purge_on_destroy = true
+
+  features {
+    nesting = var.nesting
+  }
 
   cpu {
     cores = var.cores

@@ -9,8 +9,10 @@ Declarative **infrastructure backbone** for Proxmox cluster `pvecm-oldtimers`. O
 | `modules/cluster-facts`            | ARCHITECTURE-encoded facts                                 |
 | `modules/qemu-guest` / `lxc-guest` | Guest modules                                              |
 | `modules/misc-core`                | PostgreSQL OCI composed module                             |
+| `modules/k8s-monitor`              | Debian LXC for external Prometheus/Grafana/Alertmanager    |
 | `modules/k8s-*`                    | K8s HA LB / control-plane / worker pool                    |
 | `stacks/misc-core`                 | In-hub misc-core Terraform root + manifest                 |
+| `stacks/k8s-monitor`               | In-hub monitoring LXC + Compose addons                     |
 | `stacks/k8s-ha`                    | K8s HA live stack (Atlantis spoke; `manage=false` default) |
 | `envs/lab`                         | Hub root + MinIO remote state                              |
 | `connectors/`                      | Schema, client registry, stacks registry                   |
@@ -28,7 +30,7 @@ Declarative **infrastructure backbone** for Proxmox cluster `pvecm-oldtimers`. O
 
 ```bash
 make fmt validate plan
-make schema-check misc-core-plan k8s-ha-plan
+make schema-check misc-core-plan k8s-ha-plan k8s-monitor-plan
 make stacks-resolve
 ```
 

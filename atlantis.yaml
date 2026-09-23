@@ -51,6 +51,20 @@ projects:
     workflow: papita-spoke-live
     apply_requirements: [mergeable]
 
+  - name: k8s-monitor
+    dir: stacks/k8s-monitor/infra
+    terraform_version: v1.9.8
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+        - "../../../modules/k8s-monitor/**/*.tf"
+        - "../../../modules/lxc-guest/**/*.tf"
+        - "../.papita/iac.yaml"
+    workflow: papita-spoke-live
+    apply_requirements: [mergeable]
+
 workflows:
   papita-hub:
     plan:

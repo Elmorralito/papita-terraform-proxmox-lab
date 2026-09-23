@@ -9,6 +9,7 @@ Reusable Proxmox LXC guest module (`bpg/proxmox` ~> 0.113). Mirrors `qemu-guest`
 | `ostemplate` | PVE volume id, e.g. `truenas-nfs-media:vztmpl/debian-13-standard_….tar.zst` |
 | `storage` | Use shared HA storage (`truenas-nfs-main`) if `ha_enabled` |
 | `ha_nodes` | Cluster node list for HA node-affinity when `ha_enabled` (PVE 9+) |
+| `nesting` | Set `true` for Docker-in-LXC / nested containers (default `false`) |
 | Static LAN | Set `ipv4_address` CIDR + `ipv4_gateway` from cluster facts |
 
 ## Firewall / egress
@@ -58,6 +59,7 @@ No modules.
 | <a name="input_manage"></a> [manage](#input\_manage) | When true, create proxmox\_virtual\_environment\_container (requires ostemplate). | `bool` | `false` | no |
 | <a name="input_memory_mb"></a> [memory\_mb](#input\_memory\_mb) | n/a | `number` | `2048` | no |
 | <a name="input_name"></a> [name](#input\_name) | n/a | `string` | n/a | yes |
+| <a name="input_nesting"></a> [nesting](#input\_nesting) | Enable LXC nesting (required for Docker-in-LXC and many OCI runtimes). | `bool` | `false` | no |
 | <a name="input_nic_name"></a> [nic\_name](#input\_nic\_name) | n/a | `string` | `"eth0"` | no |
 | <a name="input_node"></a> [node](#input\_node) | n/a | `string` | n/a | yes |
 | <a name="input_os_type"></a> [os\_type](#input\_os\_type) | n/a | `string` | `"debian"` | no |
