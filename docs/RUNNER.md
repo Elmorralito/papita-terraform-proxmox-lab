@@ -64,13 +64,20 @@ runs-on: [self-hosted, papita-lab]
 
 Configure repository or environment secrets (not in git):
 
-| Secret                                  | Use                                             |
-| --------------------------------------- | ----------------------------------------------- |
-| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | Terraform S3 backend                            |
-| `PROXMOX_VE_ENDPOINT`                   | e.g. `https://100.101.166.114:8006/`            |
-| `PROXMOX_VE_API_TOKEN`                  | `user@realm!token=secret`                       |
-| `PROXMOX_VE_INSECURE`                   | `true` until cert matches Tailscale IP          |
-| `PAPITA_CLIENT_READ_TOKEN`              | Hub `dispatch-apply`: read private client repos |
+| Secret                                  | Use                                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------ |
+| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | Terraform S3 backend                                                           |
+| `PROXMOX_VE_ENDPOINT`                   | e.g. `https://100.101.166.114:8006/`                                           |
+| `PROXMOX_VE_API_TOKEN`                  | `user@realm!token=secret`                                                      |
+| `PROXMOX_VE_INSECURE`                   | `true` until cert matches Tailscale IP                                         |
+| `PROXMOX_SSH_PRIVATE_KEY`               | PEM for snippet SSH (optional if runner-owned `~/.ssh/id_ed25519` is readable) |
+| `PROXMOX_SSH_PUBLIC_KEY`                | Matching public key for guest cloud-init                                       |
+| `PAPITA_CLIENT_READ_TOKEN`              | Hub `dispatch-apply`: read private client repos                                |
+
+**SSH gotcha:** user-systemd runners run as the workstation user (e.g. `nkwn`). If
+`~/.ssh/id_ed25519` is `root:root` mode `600`, apply cannot read it and snippet
+upload fails. Either `chown` the key to the runner user or set the
+`PROXMOX_SSH_*` repo secrets.
 
 ## Lab status (2026-09-21)
 
