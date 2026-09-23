@@ -1,4 +1,5 @@
 terraform {
+  # CI confirm: papita_proxmox_tf key + Atlantis apply path (2026-09-23).
   required_version = ">= 1.9.0"
 
   required_providers {
