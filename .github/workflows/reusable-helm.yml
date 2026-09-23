@@ -85,10 +85,13 @@ jobs:
       - name: Checkout hub (schema + registry)
         uses: actions/checkout@v7
         with:
+          # Must pin hub — without repository:, checkout uses the *caller* repo
+          # (e.g. Piggies), so hub/connectors/* is missing and lint crashes.
+          repository: Elmorralito/papita-terraform-proxmox-lab
+          ref: ${{ github.repository == 'Elmorralito/papita-terraform-proxmox-lab' && github.sha || 'main' }}
           path: hub
           sparse-checkout: |
             connectors
-          sparse-checkout-cone-mode: false
 
       - name: Checkout consumer
         uses: actions/checkout@v7
