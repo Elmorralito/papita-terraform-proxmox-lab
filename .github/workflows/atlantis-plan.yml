@@ -20,6 +20,10 @@ on:
         required: false
       PROXMOX_VE_ENDPOINT:
         required: false
+      PROXMOX_SSH_PRIVATE_KEY:
+        required: false
+      PROXMOX_SSH_PUBLIC_KEY:
+        required: false
 
 permissions:
   contents: read
@@ -94,6 +98,8 @@ jobs:
           PROXMOX_VE_INSECURE: "true"
           TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
           TF_VAR_proxmox_endpoint: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PROXMOX_SSH_PRIVATE_KEY: ${{ secrets.PROXMOX_SSH_PRIVATE_KEY }}
+          PROXMOX_SSH_PUBLIC_KEY: ${{ secrets.PROXMOX_SSH_PUBLIC_KEY }}
           PROJECT_NAME: ${{ matrix.name }}
           PROJECT_DIR: ${{ matrix.dir }}
           MODE: ${{ matrix.mode }}

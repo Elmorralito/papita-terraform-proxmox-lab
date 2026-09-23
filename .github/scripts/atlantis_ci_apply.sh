@@ -30,16 +30,8 @@ if [[ "$MODE" != "live" ]]; then
 fi
 
 # papita-lab runner defaults for QEMU snippet upload + guest cloud-init SSH.
-papita_export_lab_ssh() {
-  local pub="${PAPITA_SSH_PUBLIC_KEY_FILE:-${HOME}/.ssh/id_ed25519.pub}"
-  local key="${PAPITA_SSH_PRIVATE_KEY_FILE:-${HOME}/.ssh/id_ed25519}"
-  if [[ -z "${TF_VAR_ssh_public_key_file:-}" && -r "$pub" ]]; then
-    export TF_VAR_ssh_public_key_file="$pub"
-  fi
-  if [[ -z "${TF_VAR_proxmox_ssh_private_key_file:-}" && -r "$key" ]]; then
-    export TF_VAR_proxmox_ssh_private_key_file="$key"
-  fi
-}
+# shellcheck source=.github/scripts/papita_export_lab_ssh.sh
+source "${ROOT}/.github/scripts/papita_export_lab_ssh.sh"
 
 tf_parallelism_args() {
   if [[ "$PROJECT_NAME" == "k8s-ha" ]]; then
@@ -47,7 +39,8 @@ tf_parallelism_args() {
   fi
 }
 
-papita_export_lab_ssh
+# Fail closed before plan/apply so we never destroy snippets then fail mid-upload.
+papita_export_lab_ssh --require
 cp -f backend.hcl.example backend.hcl
 printf '%s\n' 'terraform {' '  backend "s3" {}' '}' > backend.generated.tf
 export TF_VAR_use_fixture=false

@@ -77,6 +77,17 @@ python3 .github/scripts/atlantis_resolve.py --all --applyable-only --json
 
 Same as live plan/apply: `MINIO_*`, `PROXMOX_VE_*` on the self-hosted runner jobs.
 
+For **snippet upload** (`proxmox_virtual_environment_file` / cloud-init on shared NFS),
+`bpg/proxmox` needs SSH to the upload node (`root@172.16.0.101`). Live apply fails closed
+unless one of these is available to the runner user:
+
+| Source                          | How                                                                                    |
+| ------------------------------- | -------------------------------------------------------------------------------------- |
+| Repo secrets (preferred for CI) | `PROXMOX_SSH_PRIVATE_KEY` (PEM) + `PROXMOX_SSH_PUBLIC_KEY`                             |
+| Readable files on the runner    | `~/.ssh/id_ed25519` (+ `.pub`) owned by the **runner** user (not `root:root` mode 600) |
+
+Missing private key previously looked like: `ssh: unable to authenticate … attempted methods [none password]`.
+
 If `gh pr merge` is blocked by branch protection for `GITHUB_TOKEN`, allow the
 GitHub Actions app to bypass / merge (ruleset below) or use a classic PAT with
 `repo` scope as a follow-up.
