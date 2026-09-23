@@ -39,7 +39,9 @@ Configure branch protection / rulesets so humans cannot merge to `main` (see bel
    - Ack immediately (🚀 on the comment + reply with the Actions run URL)
    - Authorize commenter (`OWNER` / `MEMBER` / `COLLABORATOR` only; no forks)
    - **Wait until all PR CI checks finish green** (excludes `atlantis-apply` itself;
-     hard-requires `terraform-gate` success; up to 30m)
+     `atlantis apply` hard-requires `terraform-gate` success; `merge no apply`
+     requires it only when the terraform workflow ran — docs/CI/Helm-only PRs may
+     omit the gate when path filters skip `terraform.yml`; up to 30m)
    - Merge the PR into `main`/`master` and delete the head branch
    - Apply matching **live** projects from `atlantis.yaml` on `[self-hosted, papita-lab]`
      against the **merged tip of `main`** (not the deleted PR head)
@@ -49,7 +51,9 @@ or a follow-up PR (the failure comment links the Actions run).
 
 ## Merge without deploy (non-Terraform)
 
-1. PR CI green (`terraform-gate`).
+1. PR CI green. Prefer a green **`terraform-gate`** when the terraform workflow ran;
+   docs/CI/Helm-only PRs may have no gate if `terraform.yml` path filters skipped it —
+   then quality/supply-chain (and friends) must still be green.
 2. Comment:
 
    ```text
@@ -57,6 +61,7 @@ or a follow-up PR (the failure comment links the Actions run).
    ```
 
 3. Workflow acks, waits for CI, refuses if Terraform/IaC is in the diff, then merges and deletes the branch.
+   Note: `atlantis-apply.yml` runs from **`main`** — gate-policy fixes only apply after that file is on `main`.
 
 Hub project (`hub-lab`) is **plan-only** (no live guest apply). Live spokes today:
 `misc-core`, `k8s-ha`. Cross-repo clients still use `dispatch-apply.yml`.
