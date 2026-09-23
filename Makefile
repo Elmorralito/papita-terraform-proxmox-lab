@@ -1,7 +1,8 @@
-.PHONY: fmt fmt-check init validate plan apply schema-check misc-core-plan stacks-resolve
+.PHONY: fmt fmt-check init validate plan apply schema-check misc-core-plan k8s-ha-plan stacks-resolve
 
 ENV := envs/lab
 MISC_CORE := stacks/misc-core/infra
+K8S_HA := stacks/k8s-ha/infra
 
 fmt:
 	terraform fmt -recursive
@@ -24,6 +25,7 @@ apply: init
 schema-check:
 	pip install -q check-jsonschema pyyaml
 	check-jsonschema --schemafile connectors/iac.schema.json stacks/misc-core/.papita/iac.yaml
+	check-jsonschema --schemafile connectors/iac.schema.json stacks/k8s-ha/.papita/iac.yaml
 
 stacks-resolve:
 	python3 -m pip install -q pyyaml
@@ -32,3 +34,7 @@ stacks-resolve:
 misc-core-plan:
 	cd $(MISC_CORE) && terraform init -input=false -backend=false -reconfigure && \
 	  terraform plan -input=false -var='use_fixture=true' -var='use_remote_state=false'
+
+k8s-ha-plan:
+	cd $(K8S_HA) && terraform init -input=false -backend=false -reconfigure && \
+	  terraform plan -input=false -var='use_fixture=true' -var='use_remote_state=false' -var='manage=false'

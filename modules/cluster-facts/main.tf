@@ -78,15 +78,14 @@ locals {
         ha_capable_disks = false
       }
     }
-    # ARCHITECTURE §6.2 / §8.3: .103 omitted from NFS host ACL (open follow-up).
+    # ARCHITECTURE §6.2 / §8.3: all four PVE LAN IPs write-verified on NFS (2026-09-23).
     nfs_client_hosts_documented = [
       "172.16.0.101",
       "172.16.0.102",
+      "172.16.0.103",
       "172.16.0.104",
     ]
-    nfs_client_hosts_missing = [
-      "172.16.0.103", # pve-003
-    ]
+    nfs_client_hosts_missing = []
   }
 
   storage_local = {
@@ -135,6 +134,38 @@ locals {
     infra = { min = 100, max = 199 }
     apps  = { min = 200, max = 899 }
     temp  = { min = 900, max = 999 }
+  }
+
+  # Planned Kubernetes HA topology for stacks/k8s-ha.
+  # IPs use 172.16.30.0/24 inside lan_cidr; VMIDs use apps band (avoid 100/101/230).
+  # Ops verified 2026-09-23: snippets on truenas-nfs-media, template 9000, NFS writable on pve-003.
+  k8s = {
+    api_vip           = "172.16.30.10"
+    api_dns_name      = "api.k8s.oldtimers.lab"
+    api_port          = 6443
+    dns_domain        = "k8s.oldtimers.lab"
+    ingress_vip       = "172.16.30.50" # application ingress only — never the API VIP
+    vm_datastore      = "truenas-nfs-main"
+    snippet_datastore = "truenas-nfs-media"
+    template_vm_id    = 9000 # ubuntu-2404-cloud (cloud-init + guest-agent enabled)
+    template_node     = "pve-001"
+    # Placement spreads K8s guests across all four PVE nodes; keep stacked-etcd CPs
+    # off the busy entry node (pve-001 already hosts pfSense/Fedora/misc-core).
+    load_balancers = {
+      # Keep LBs off CP-colocated hosts where possible: lb-01 with worker on entry node.
+      k8s-lb-01 = { pve_node = "pve-001", vm_id = 240, ip = "172.16.30.11", priority = 150 }
+      k8s-lb-02 = { pve_node = "pve-004", vm_id = 241, ip = "172.16.30.12", priority = 100 }
+    }
+    control_planes = {
+      k8s-cp-01 = { pve_node = "pve-002", vm_id = 242, ip = "172.16.30.21", cpu_cores = 4, memory_mb = 8192 }
+      k8s-cp-02 = { pve_node = "pve-003", vm_id = 243, ip = "172.16.30.22", cpu_cores = 4, memory_mb = 8192 }
+      k8s-cp-03 = { pve_node = "pve-004", vm_id = 244, ip = "172.16.30.23", cpu_cores = 4, memory_mb = 8192 }
+    }
+    workers = {
+      k8s-worker-01 = { pve_node = "pve-003", vm_id = 245, ip = "172.16.30.31", cpu_cores = 4, memory_mb = 8192 }
+      k8s-worker-02 = { pve_node = "pve-001", vm_id = 246, ip = "172.16.30.32", cpu_cores = 4, memory_mb = 8192 }
+    }
+    ops_blockers = []
   }
 
   meta = {

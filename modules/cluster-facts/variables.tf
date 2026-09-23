@@ -4,13 +4,13 @@
 variable "architecture_source" {
   type        = string
   description = "Human-readable pointer to the ops architecture doc this module encodes."
-  default     = "papita-proxmox-lab/docs/ARCHITECTURE.md (snapshot 2026-09-19)"
+  default     = "papita-proxmox-lab/docs/ARCHITECTURE.md (snapshot 2026-09-23)"
 }
 
 variable "last_verified" {
   type        = string
   description = "Date of last live confirm (docs or MCP). Update after Tailscale/MCP reconcile."
-  default     = "2026-09-19"
+  default     = "2026-09-23"
 
   validation {
     condition     = can(regex("^\\d{4}-\\d{2}-\\d{2}$", var.last_verified))
@@ -21,5 +21,5 @@ variable "last_verified" {
 variable "live_reconciled" {
   type        = bool
   description = "True only after MCP/docs reconcile. Keep false until re-confirmed."
-  default     = false
+  default     = true
 }

@@ -55,6 +55,11 @@ output "vmid_bands" {
   value       = local.vmid_bands
 }
 
+output "k8s" {
+  description = "Planned Kubernetes HA topology (IPs, VMIDs, ops blockers). Additive to spoke_contract."
+  value       = local.k8s
+}
+
 output "meta" {
   description = "Provenance: architecture source, verify date, reconcile flag."
   value       = local.meta
@@ -76,6 +81,7 @@ output "spoke_contract" {
     ha_disk_storage  = local.ha.shared_disk_storage_id
     default_bridge   = local.network.bridges.lan.name
     vmid_bands       = local.vmid_bands
+    k8s              = local.k8s
     # infra 100–199 includes reserved unmanaged guests 100/101 — treat as allocated, not free.
     live_reconciled = var.live_reconciled
   }
