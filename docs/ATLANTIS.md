@@ -64,7 +64,7 @@ or a follow-up PR (the failure comment links the Actions run).
    Note: `atlantis-apply.yml` runs from **`main`** — gate-policy fixes only apply after that file is on `main`.
 
 Hub project (`hub-lab`) is **plan-only** (no live guest apply). Live spokes today:
-`misc-core`, `k8s-ha`. Cross-repo clients still use `dispatch-apply.yml`.
+`misc-core`, `k8s-ha`, `k8s-monitor`. Cross-repo clients still use `dispatch-apply.yml`.
 
 For `k8s-ha`, migrate any local `terraform.tfstate` into MinIO
 (`clients/k8s-ha/lab/terraform.tfstate`) before the first `atlantis apply` if guests

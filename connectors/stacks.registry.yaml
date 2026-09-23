@@ -53,3 +53,18 @@ stacks:
       - modules/k8s-control-plane/
       - modules/k8s-worker-pool/
       - modules/cluster-facts/
+
+  k8s-monitor:
+    client_id: k8s-monitor
+    working_directory: stacks/k8s-monitor/infra
+    manifest: stacks/k8s-monitor/.papita/iac.yaml
+    kind: spoke
+    fixture: true
+    live: true
+    hub_plan: false
+    apply_on_main: false
+    sandbox_apply_on_pr: false
+    paths:
+      - stacks/k8s-monitor/
+      - modules/k8s-monitor/
+      - modules/lxc-guest/

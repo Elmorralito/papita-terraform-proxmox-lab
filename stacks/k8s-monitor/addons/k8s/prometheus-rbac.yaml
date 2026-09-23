@@ -1,0 +1,63 @@
+# ServiceAccount + ClusterRole for external Prometheus on CT 231 (172.16.20.11).
+# Apply: kubectl apply -f stacks/k8s-monitor/addons/k8s/prometheus-rbac.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    app.kubernetes.io/part-of: k8s-monitor
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus-external
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: k8s-monitor
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: prometheus-external
+  labels:
+    app.kubernetes.io/part-of: k8s-monitor
+rules:
+  - apiGroups: [""]
+    resources:
+      - nodes
+      - nodes/metrics
+      - nodes/proxy
+      - services
+      - endpoints
+      - pods
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get"]
+  - nonResourceURLs: ["/metrics"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: prometheus-external
+  labels:
+    app.kubernetes.io/part-of: k8s-monitor
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: prometheus-external
+subjects:
+  - kind: ServiceAccount
+    name: prometheus-external
+    namespace: monitoring
+---
+# Long-lived token Secret (K8s 1.24+ does not auto-create SA tokens).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: prometheus-external-token
+  namespace: monitoring
+  annotations:
+    kubernetes.io/service-account.name: prometheus-external
+type: kubernetes.io/service-account-token

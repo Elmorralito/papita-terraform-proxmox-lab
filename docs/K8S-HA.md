@@ -16,6 +16,13 @@ Hub IaC for a multi-node Kubernetes cluster on the existing Proxmox VE 9 cluster
 | Lab DNS                  | **Mitigated** — CoreDNS hosts for `api`/`ingress`; guest `/etc/hosts`; pfSense override still recommended   |
 | Placement                | **pve-001:** lb-01+worker-02 · **pve-002:** cp-01 · **pve-003:** cp-02+worker-01 · **pve-004:** lb-02+cp-03 |
 
+## Monitoring (external LXC)
+
+Prometheus + Grafana + Alertmanager run on Debian LXC **CT 231** (`172.16.20.11`) —
+stack `k8s-monitor` — not in-cluster `kube-prometheus-stack`. Grafana:
+`http://172.16.20.11:3000`. Scrapes API VIP `172.16.30.10:6443` after addon bootstrap
+(`stacks/k8s-monitor/addons/`).
+
 Deploy via PR comment **`atlantis apply`** ([docs/ATLANTIS.md](./ATLANTIS.md)); `k8s-ha` is a live Atlantis spoke. Migrate local state to MinIO before the first CI apply if guests already exist (`stacks/k8s-ha/README.md`). kubeadm remains out of band.
 
 ## Topology (planned)
