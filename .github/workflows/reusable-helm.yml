@@ -194,6 +194,14 @@ jobs:
               set_map.setdefault("backend.image.tag", image_tag)
               set_map.setdefault("frontend.image.tag", image_tag)
 
+          # Unresolved {{ placeholders }} break helm --set ("key } has no value").
+          # Lint/template without image_tag should rely on chart values defaults.
+          set_map = {
+              k: v
+              for k, v in set_map.items()
+              if not (isinstance(v, str) and "{{" in v)
+          }
+
           chart_abs = Path("consumer") / chart_path
           if not (chart_abs / "Chart.yaml").is_file():
               print(f"::error::no Chart.yaml at {chart_abs}", file=sys.stderr)
@@ -239,7 +247,7 @@ jobs:
           done
           while IFS= read -r line; do
             [[ -n "$line" ]] || continue
-            args+=(--set "$line")
+            args+=(--set-string "$line")
           done <<< "${SET_ARGS}"
           helm "${args[@]}" > /tmp/rendered.yaml
           echo "Rendered $(wc -l < /tmp/rendered.yaml) lines"
@@ -277,7 +285,7 @@ jobs:
           done
           while IFS= read -r line; do
             [[ -n "$line" ]] || continue
-            args+=(--set "$line")
+            args+=(--set-string "$line")
           done <<< "${SET_ARGS}"
           helm "${args[@]}"
 
