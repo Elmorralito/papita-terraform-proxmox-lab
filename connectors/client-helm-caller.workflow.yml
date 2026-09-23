@@ -34,3 +34,5 @@ jobs:
       client_id: piggies-vetpharma-track # change per client
       command: ${{ github.event.inputs.command || 'lint' }}
       use_fixture: true
+    # Required so hub can checkout connectors/ from the private hub repo.
+    secrets: inherit

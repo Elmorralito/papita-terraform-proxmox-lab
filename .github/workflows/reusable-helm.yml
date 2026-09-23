@@ -48,6 +48,12 @@ on:
     secrets:
       PAPITA_CLIENT_READ_TOKEN:
         required: false
+      # Client PAT with contents:read on this hub (lint/template checkout of connectors/).
+      # Reuse PAPITA_HUB_DISPATCH_TOKEN when that PAT already has hub repo access.
+      PAPITA_HUB_DISPATCH_TOKEN:
+        required: false
+      PAPITA_HUB_READ_TOKEN:
+        required: false
       PAPITA_K8S_KUBECONFIG:
         description: kubeconfig for k8s-ha (hub secret; deploy SA preferred)
         required: false
@@ -89,6 +95,9 @@ jobs:
           # (e.g. Piggies), so hub/connectors/* is missing and lint crashes.
           repository: Elmorralito/papita-terraform-proxmox-lab
           ref: ${{ github.repository == 'Elmorralito/papita-terraform-proxmox-lab' && github.sha || 'main' }}
+          # Caller GITHUB_TOKEN cannot read a private hub (workflow-call access ≠ contents).
+          # Clients: secrets.inherit + PAPITA_HUB_DISPATCH_TOKEN (or PAPITA_HUB_READ_TOKEN).
+          token: ${{ secrets.PAPITA_HUB_READ_TOKEN || secrets.PAPITA_HUB_DISPATCH_TOKEN || github.token }}
           path: hub
           sparse-checkout: |
             connectors

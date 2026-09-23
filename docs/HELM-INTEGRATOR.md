@@ -35,8 +35,9 @@ Clients may call `reusable-helm` with `use_fixture: true` for **lint/template** 
 2. Hub registry entry in `connectors/helm.clients.registry.yaml`.
 3. Copy `connectors/client-helm-caller.workflow.yml` → `.github/workflows/papita-helm.yml`.
 4. Copy `connectors/client-helm-deploy.workflow.yml` → `.github/workflows/papita-helm-deploy.yml`.
-5. Client secret `PAPITA_HUB_DISPATCH_TOKEN` (same as IaC).
-6. Optional var `PAPITA_CLIENT_ID`.
+5. Client secret `PAPITA_HUB_DISPATCH_TOKEN` (same as IaC) — also used by fixture lint to checkout hub `connectors/` (private repo). Optional alias: `PAPITA_HUB_READ_TOKEN`.
+6. Client workflow must use `secrets: inherit` on the `reusable-helm` job (see `client-helm-caller.workflow.yml`).
+7. Optional var `PAPITA_CLIENT_ID`.
 
 ## Hub bootstrap (once)
 
