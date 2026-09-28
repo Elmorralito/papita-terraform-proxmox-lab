@@ -19,7 +19,7 @@ repos:
 
   # Markdown / YAML / JSON formatting
   - repo: https://github.com/rbubley/mirrors-prettier
-    rev: v3.9.8
+    rev: v3.9.9
     hooks:
       - id: prettier
         types_or: [markdown, yaml, json]
@@ -51,6 +51,6 @@ repos:
           - --hook-config=--create-file-if-not-exist=true
 
   - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.11
+    rev: v1.7.12
     hooks:
       - id: actionlint
