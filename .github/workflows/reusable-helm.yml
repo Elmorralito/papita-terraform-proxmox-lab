@@ -111,13 +111,13 @@ jobs:
           path: consumer
 
       - name: Install Helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@v5
         with:
           version: ${{ inputs.helm_version }}
 
       - name: Install kubectl
         if: inputs.command == 'upgrade'
-        uses: azure/setup-kubectl@v4
+        uses: azure/setup-kubectl@v5
 
       - name: Install PyYAML + jsonschema
         # Self-hosted papita-lab runners are PEP 668 (externally-managed); use a job venv.
