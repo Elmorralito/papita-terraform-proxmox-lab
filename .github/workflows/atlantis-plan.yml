@@ -82,6 +82,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Prepare runner (unzip + Proxmox DNS)
+        env:
+          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/papita_prepare_lab_runner.sh
+          .github/scripts/papita_prepare_lab_runner.sh
+
       - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ matrix.terraform_version || inputs.terraform_version }}

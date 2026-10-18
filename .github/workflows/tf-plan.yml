@@ -22,6 +22,8 @@ on:
         required: false
       MINIO_SECRET_KEY:
         required: false
+      PROXMOX_VE_ENDPOINT:
+        required: false
 
 permissions:
   contents: read
@@ -99,6 +101,16 @@ jobs:
 
       - uses: actions/checkout@v7
         if: steps.minio.outputs.available == 'true'
+
+      - name: Prepare runner (unzip + Proxmox DNS)
+        if: steps.minio.outputs.available == 'true'
+        working-directory: ${{ github.workspace }}
+        env:
+          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/papita_prepare_lab_runner.sh
+          .github/scripts/papita_prepare_lab_runner.sh
 
       - uses: hashicorp/setup-terraform@v4
         if: steps.minio.outputs.available == 'true'
