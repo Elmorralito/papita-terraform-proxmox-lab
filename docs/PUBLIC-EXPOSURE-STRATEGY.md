@@ -1,6 +1,6 @@
 # Implementation strategy: public HTTPS exposure (option H)
 
-> Status: **strategy only**. This document plans *how and where to start*; it implements nothing.
+> Status: **strategy only**. This document plans _how and where to start_; it implements nothing.
 > It is derived from the research in [PUBLIC-EXPOSURE.md](./PUBLIC-EXPOSURE.md) (section references
 > like "R §17" point there). Remove the `[AI-DRAFT]` tag after review.
 
@@ -32,15 +32,15 @@ through Terraform + Atlantis.
 
 ## 2. Strategy principles
 
-| # | Principle | What it means here |
-| --- | --- | --- |
-| P1 | **Pay down security debt first** | Fix what is already risky (committed credential, tag-pinned Actions, broad Tailscale grants, insecure cookie) before adding attack surface |
-| P2 | **Retire unknowns with cheap spikes before commitments** | MFA-over-`aws login`, IPv6-only relay + DERP, Envoy+Cognito OIDC and CloudFront Free-plan limits are each tested in hours, for cents, before anything is bought or built for real |
-| P3 | **Reversible before irreversible** | Purchases (domain, RI, flat-rate plan) happen at the last responsible moment. The RI only after weeks of stable on-demand use |
-| P4 | **Private before public** | Build and test the public plane over the tailnet first. CloudFront is attached last, and Cognito is in front from the first public request |
-| P5 | **Foundations as code early** | Identities, state and CI roles come before edge resources, so everything after is reviewed, planned and applied the same way |
-| P6 | **One app, then a template** | Piggies is the pilot. Onboarding a second app must be a single PR (R §9 "Onboarding the next app") |
-| P7 | **Budget visible from day 1** | Budget alert is set up in the first hour of the AWS account. Spikes use on-demand IPv6-only resources and are torn down the same day |
+| #   | Principle                                                | What it means here                                                                                                                                                                |
+| --- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | **Pay down security debt first**                         | Fix what is already risky (committed credential, tag-pinned Actions, broad Tailscale grants, insecure cookie) before adding attack surface                                        |
+| P2  | **Retire unknowns with cheap spikes before commitments** | MFA-over-`aws login`, IPv6-only relay + DERP, Envoy+Cognito OIDC and CloudFront Free-plan limits are each tested in hours, for cents, before anything is bought or built for real |
+| P3  | **Reversible before irreversible**                       | Purchases (domain, RI, flat-rate plan) happen at the last responsible moment. The RI only after weeks of stable on-demand use                                                     |
+| P4  | **Private before public**                                | Build and test the public plane over the tailnet first. CloudFront is attached last, and Cognito is in front from the first public request                                        |
+| P5  | **Foundations as code early**                            | Identities, state and CI roles come before edge resources, so everything after is reviewed, planned and applied the same way                                                      |
+| P6  | **One app, then a template**                             | Piggies is the pilot. Onboarding a second app must be a single PR (R §9 "Onboarding the next app")                                                                                |
+| P7  | **Budget visible from day 1**                            | Budget alert is set up in the first hour of the AWS account. Spikes use on-demand IPv6-only resources and are torn down the same day                                              |
 
 ## 3. Where to start
 
@@ -57,6 +57,7 @@ Start in two parallel tracks, both with **no AWS spend**:
      - sanitize proxy path segments (R §8, risk R14)
 
      Useful even on the LAN.
+
   4. **Repo hardening quick wins:**
      - pin Actions by SHA
      - `permissions: {}` defaults
@@ -76,16 +77,16 @@ changes later.
 
 Each wave ends with a gate (§6). Effort is a rough estimate for one person working part-time.
 
-| Wave | Name | Main outcomes | Repos | AWS spend | Effort (rough) |
-| --- | --- | --- | --- | --- | --- |
-| **0** | Security debt & prerequisites | Track 1 items; Terraform pinned to ≥ 1.11 in all ~20 places; CI concurrency per stack; tightened Tailscale grants (T2) with policy in git and tests in **report-only** mode | terraform, proxmox-lab, Piggies | $0 | 1–2 weeks |
-| **1** | AWS account foundation | R §18 A–D done; MFA path decided (gate G1) | — (manual) | ~$0 | 1–2 evenings |
-| **2** | Bootstrap IaC, state migration, agent | `stacks/aws-bootstrap` (manual apply); hub + Proxmox stacks state → S3 with `use_lockfile`; nightly S3→MinIO mirror; OIDC CI roles; registry/schema support for AWS stacks; agent enabled read-only (R §18 E–F) | terraform | < $1/mo | 1–2 weeks |
-| **3** | Edge spikes (throwaway) | Spike S1: IPv6-only relay + Tailscale + DERP to a test service. Spike S2: Envoy Gateway + Cognito OIDC on the tailnet. Spike S3: CloudFront Free-plan feature check (gate G2) | scratch branches / console | cents (on-demand, torn down) | 3–5 evenings |
-| **4** | Cluster public plane (private) | Domain purchased; Gateway API + Envoy Gateway (ClusterIP); cert-manager + LE wildcard via Route 53; Tailscale operator exposing the Gateway as `tag:k8s-public-gw`; shared OIDC/rate-limit policies; NetworkPolicy enforcement if feasible | terraform (addons), proxmox-lab (tailnet) | domain $16 (once) | 1–2 weeks |
-| **5** | AWS edge via Terraform | `stacks/aws-edge`: DNS, ACM, Cognito, relay (on-demand), CloudFront + WAF, Free plan subscription; "hello" route first, then verification suite (gate G3) | terraform | ≈ $3/mo on-demand | 1–2 weeks |
-| **6** | Piggies go-live | `HTTPRoute` + `values.public.yaml` via the Helm integrator; soft launch to the owner only, then known users; alerts and runbooks (gate G4) | Piggies, terraform | same | ~1 week |
-| **7** | Optimize & commit | After ≥ 2–4 weeks stable: buy the 1-yr RI; Access Analyzer policy trim; weekly drift plan; migrate LAN ingress off ingress-nginx; review DNSSEC / Tier 2 / lab IPv6 | all | → ≈ $41.70/yr steady state | ongoing |
+| Wave  | Name                                  | Main outcomes                                                                                                                                                                                                                              | Repos                                     | AWS spend                    | Effort (rough) |
+| ----- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- | ---------------------------- | -------------- |
+| **0** | Security debt & prerequisites         | Track 1 items; Terraform pinned to ≥ 1.11 in all ~20 places; CI concurrency per stack; tightened Tailscale grants (T2) with policy in git and tests in **report-only** mode                                                                | terraform, proxmox-lab, Piggies           | $0                           | 1–2 weeks      |
+| **1** | AWS account foundation                | R §18 A–D done; MFA path decided (gate G1)                                                                                                                                                                                                 | — (manual)                                | ~$0                          | 1–2 evenings   |
+| **2** | Bootstrap IaC, state migration, agent | `stacks/aws-bootstrap` (manual apply); hub + Proxmox stacks state → S3 with `use_lockfile`; nightly S3→MinIO mirror; OIDC CI roles; registry/schema support for AWS stacks; agent enabled read-only (R §18 E–F)                            | terraform                                 | < $1/mo                      | 1–2 weeks      |
+| **3** | Edge spikes (throwaway)               | Spike S1: IPv6-only relay + Tailscale + DERP to a test service. Spike S2: Envoy Gateway + Cognito OIDC on the tailnet. Spike S3: CloudFront Free-plan feature check (gate G2)                                                              | scratch branches / console                | cents (on-demand, torn down) | 3–5 evenings   |
+| **4** | Cluster public plane (private)        | Domain purchased; Gateway API + Envoy Gateway (ClusterIP); cert-manager + LE wildcard via Route 53; Tailscale operator exposing the Gateway as `tag:k8s-public-gw`; shared OIDC/rate-limit policies; NetworkPolicy enforcement if feasible | terraform (addons), proxmox-lab (tailnet) | domain $16 (once)            | 1–2 weeks      |
+| **5** | AWS edge via Terraform                | `stacks/aws-edge`: DNS, ACM, Cognito, relay (on-demand), CloudFront + WAF, Free plan subscription; "hello" route first, then verification suite (gate G3)                                                                                  | terraform                                 | ≈ $3/mo on-demand            | 1–2 weeks      |
+| **6** | Piggies go-live                       | `HTTPRoute` + `values.public.yaml` via the Helm integrator; soft launch to the owner only, then known users; alerts and runbooks (gate G4)                                                                                                 | Piggies, terraform                        | same                         | ~1 week        |
+| **7** | Optimize & commit                     | After ≥ 2–4 weeks stable: buy the 1-yr RI; Access Analyzer policy trim; weekly drift plan; migrate LAN ingress off ingress-nginx; review DNSSEC / Tier 2 / lab IPv6                                                                        | all                                       | → ≈ $41.70/yr steady state   | ongoing        |
 
 ## 5. Critical path and dependencies
 
@@ -106,36 +107,36 @@ flowchart LR
 
 Key dependencies:
 
-| Needs | Depends on | Reason |
-| --- | --- | --- |
-| S3 state migration | Terraform ≥ 1.11 (Wave 0), `aws-bootstrap` (Wave 2) | `use_lockfile`; bucket and roles must exist |
-| `aws-edge` in Atlantis | OIDC roles, `papita-lab-aws` Environment, registry/schema changes (Wave 2) | no static keys in CI |
-| cert-manager LE certs, ACM | domain + hosted zone (Wave 4) | DNS-01 / DNS validation |
-| CloudFront origin | relay (Wave 5) + public Gateway on the tailnet (Wave 4) | origin must answer TLS for `*.domain` |
-| Go-live | Cognito gate + verification suite (Wave 5/G3) | never expose without identity in front |
-| RI purchase | weeks of stable on-demand (Wave 7/G4) | avoid committing to a wrong size or design |
-| Agent help in later waves | Wave 2 agent enablement | read-only agent can review plans and run diagnostics from Wave 3 on |
+| Needs                      | Depends on                                                                 | Reason                                                              |
+| -------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| S3 state migration         | Terraform ≥ 1.11 (Wave 0), `aws-bootstrap` (Wave 2)                        | `use_lockfile`; bucket and roles must exist                         |
+| `aws-edge` in Atlantis     | OIDC roles, `papita-lab-aws` Environment, registry/schema changes (Wave 2) | no static keys in CI                                                |
+| cert-manager LE certs, ACM | domain + hosted zone (Wave 4)                                              | DNS-01 / DNS validation                                             |
+| CloudFront origin          | relay (Wave 5) + public Gateway on the tailnet (Wave 4)                    | origin must answer TLS for `*.domain`                               |
+| Go-live                    | Cognito gate + verification suite (Wave 5/G3)                              | never expose without identity in front                              |
+| RI purchase                | weeks of stable on-demand (Wave 7/G4)                                      | avoid committing to a wrong size or design                          |
+| Agent help in later waves  | Wave 2 agent enablement                                                    | read-only agent can review plans and run diagnostics from Wave 3 on |
 
 Wave 0 and Wave 1 run **in parallel**. Wave 3 spikes S1, S2 and S3 are independent and can run in
 any order.
 
 ## 6. Decision gates
 
-| Gate | When | Pass criteria | If it fails |
-| --- | --- | --- | --- |
-| **G1: MFA path** | end of Wave 1 | T-B passes (TOTP to STS works with `aws login` credentials) | Only T-A passes: keep the `start` command with a local TOTP check. Both fail: CloudShell-started sessions, or the keychain-only owner key restricted to MFA AssumeRole (R §17.12) |
-| **G2: edge feasible** | end of Wave 3 | **S1:** relay boots IPv6-only, installs packages, joins the tailnet without NAT64, SSM works (or the fallback EC2 Instance Connect Endpoint does); TTFB through DERP to a test page p95 < ~1 s. **S2:** Envoy OIDC with Cognito login + logout works. **S3:** Free plan accepts the custom origin header, wildcard alias (or per-app aliases) and the needed WAF rules | **S1 latency/IPv6 issues:** get lab IPv6 from the ISP, or fall back to option A (needs a public IP, R §6). **S2:** Envoy `ext_authz` + oauth2-proxy. **S3:** CloudFront Function for the header; per-app aliases; adjusted WAF rules (R §16 G11) |
-| **G3: ready to expose** | end of Wave 5 | Verification suite (§8) all green; Tailscale tests enforced; Budget alert test received; no CloudFront direct-to-relay bypass | Fix forward; nothing is public until green |
-| **G4: commit** | 2–4 weeks after go-live | No incidents; spend ≤ estimate; request volume < 50% of the Free plan; relay stable | Stay on-demand; revisit relay size/design before buying the RI |
+| Gate                    | When                    | Pass criteria                                                                                                                                                                                                                                                                                                                                                          | If it fails                                                                                                                                                                                                                                      |
+| ----------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **G1: MFA path**        | end of Wave 1           | T-B passes (TOTP to STS works with `aws login` credentials)                                                                                                                                                                                                                                                                                                            | Only T-A passes: keep the `start` command with a local TOTP check. Both fail: CloudShell-started sessions, or the keychain-only owner key restricted to MFA AssumeRole (R §17.12)                                                                |
+| **G2: edge feasible**   | end of Wave 3           | **S1:** relay boots IPv6-only, installs packages, joins the tailnet without NAT64, SSM works (or the fallback EC2 Instance Connect Endpoint does); TTFB through DERP to a test page p95 < ~1 s. **S2:** Envoy OIDC with Cognito login + logout works. **S3:** Free plan accepts the custom origin header, wildcard alias (or per-app aliases) and the needed WAF rules | **S1 latency/IPv6 issues:** get lab IPv6 from the ISP, or fall back to option A (needs a public IP, R §6). **S2:** Envoy `ext_authz` + oauth2-proxy. **S3:** CloudFront Function for the header; per-app aliases; adjusted WAF rules (R §16 G11) |
+| **G3: ready to expose** | end of Wave 5           | Verification suite (§8) all green; Tailscale tests enforced; Budget alert test received; no CloudFront direct-to-relay bypass                                                                                                                                                                                                                                          | Fix forward; nothing is public until green                                                                                                                                                                                                       |
+| **G4: commit**          | 2–4 weeks after go-live | No incidents; spend ≤ estimate; request volume < 50% of the Free plan; relay stable                                                                                                                                                                                                                                                                                    | Stay on-demand; revisit relay size/design before buying the RI                                                                                                                                                                                   |
 
 ## 7. Workstreams by repository
 
-| Repository | Waves | Main work items |
-| --- | --- | --- |
+| Repository                     | Waves         | Main work items                                                                                                                                                                                                                                      |
+| ------------------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `papita-terraform-proxmox-lab` | 0, 2, 4, 5, 7 | CI hardening; TF 1.11 + locking; `stacks/aws-bootstrap`; `stacks/aws-edge`; registry/schema; policy-as-code; state migration; `stacks/k8s-ha/addons/edge/` (Envoy Gateway, cert-manager, Tailscale operator, shared policies, agent RBAC); drift job |
-| `papita-proxmox-lab` | 0, 4 | Tailscale policy file in git + tests (T1/T2, R §17.11); narrow SSH (check mode); fix docs wording ("EFS planned"); replace `pfsense-mcp` admin-key fallback with the read-only OAuth client |
-| `Piggies-VetPharma-Track` | 0, 6 | Secure cookie / public origin values; FastAPI docs off; proxy path sanitizing; `HTTPRoute` template + `values.public.yaml`; `require_image_digest: true` |
-| Manual (owner) | 1, 2, 4, 5, 7 | R §18 runbook; domain purchase; flat-rate plan subscription; RI purchase; out-of-band Secrets (R §19.6); Tailscale OAuth/WIF clients |
+| `papita-proxmox-lab`           | 0, 4          | Tailscale policy file in git + tests (T1/T2, R §17.11); narrow SSH (check mode); fix docs wording ("EFS planned"); replace `pfsense-mcp` admin-key fallback with the read-only OAuth client                                                          |
+| `Piggies-VetPharma-Track`      | 0, 6          | Secure cookie / public origin values; FastAPI docs off; proxy path sanitizing; `HTTPRoute` template + `values.public.yaml`; `require_image_digest: true`                                                                                             |
+| Manual (owner)                 | 1, 2, 4, 5, 7 | R §18 runbook; domain purchase; flat-rate plan subscription; RI purchase; out-of-band Secrets (R §19.6); Tailscale OAuth/WIF clients                                                                                                                 |
 
 Suggested PR slicing: one concern per PR, so plans and reviews stay small. For example:
 
@@ -151,29 +152,29 @@ Suggested PR slicing: one concern per PR, so plans and reviews stay small. For e
 
 ## 8. Verification strategy (option H)
 
-| Layer | Check | Wave |
-| --- | --- | --- |
-| Identity | Policy Simulator: agent role denies state/secrets/PII/writes (R §18 E3); CloudTrail shows `sourceIdentity=papita-agent` + MFA (R §18 F6) | 2 |
-| Tailnet | Policy `tests` + `sshTests` enforced in CI; the relay can reach only `tag:k8s-public-gw:443` | 0 → 4 |
-| Relay | SG allows only the CloudFront IPv6 origin-facing list; a direct request from elsewhere times out; no SSH port; IMDSv2 | 5 |
-| Origin auth | Request through **another** CloudFront distribution (or `curl` over the tailnet) without the secret header → 404 | 5 |
-| App gate | Unauthenticated → Cognito login → MFA → app login; non-allowlisted user denied | 5–6 |
-| Headers / cookies | HSTS (with `includeSubDomains` from the Gateway), `nosniff`, frame protection; `vp_session` has `Secure; HttpOnly; SameSite=Strict` | 6 |
-| Caching | Two users never see each other's data; only `/_next/static/*` cached | 6 |
-| App surface | `/docs`, `/openapi.json`, encoded `..` via the proxy → not reachable | 6 |
-| DNS | CAA present; records only from Terraform; registrar lock + auto-renew on | 5 |
-| Cost | Budget alert test; Free-plan usage emails at 50/80/100% reach the owner | 1, 6 |
-| Home exposure | External scan of the home IP shows **no new open ports** | 6 |
+| Layer             | Check                                                                                                                                    | Wave  |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Identity          | Policy Simulator: agent role denies state/secrets/PII/writes (R §18 E3); CloudTrail shows `sourceIdentity=papita-agent` + MFA (R §18 F6) | 2     |
+| Tailnet           | Policy `tests` + `sshTests` enforced in CI; the relay can reach only `tag:k8s-public-gw:443`                                             | 0 → 4 |
+| Relay             | SG allows only the CloudFront IPv6 origin-facing list; a direct request from elsewhere times out; no SSH port; IMDSv2                    | 5     |
+| Origin auth       | Request through **another** CloudFront distribution (or `curl` over the tailnet) without the secret header → 404                         | 5     |
+| App gate          | Unauthenticated → Cognito login → MFA → app login; non-allowlisted user denied                                                           | 5–6   |
+| Headers / cookies | HSTS (with `includeSubDomains` from the Gateway), `nosniff`, frame protection; `vp_session` has `Secure; HttpOnly; SameSite=Strict`      | 6     |
+| Caching           | Two users never see each other's data; only `/_next/static/*` cached                                                                     | 6     |
+| App surface       | `/docs`, `/openapi.json`, encoded `..` via the proxy → not reachable                                                                     | 6     |
+| DNS               | CAA present; records only from Terraform; registrar lock + auto-renew on                                                                 | 5     |
+| Cost              | Budget alert test; Free-plan usage emails at 50/80/100% reach the owner                                                                  | 1, 6  |
+| Home exposure     | External scan of the home IP shows **no new open ports**                                                                                 | 6     |
 
 ## 9. Budget plan across the rollout
 
-| Period | Expected AWS spend | Notes |
-| --- | --- | --- |
-| Waves 0–2 | ≈ $0–1/mo | S3 state cents; no compute |
-| Wave 3 spikes | cents | IPv6-only on-demand t4g.nano for hours; **no public IPv4** ($0.005/h would apply) |
-| Wave 4 | + $16 once | domain (renewal-priced) |
-| Waves 5–6 | ≈ $3/mo | on-demand relay ($0.0042/h) + 2 GiB gp3 |
-| Wave 7 onward | ≈ $41.70/yr | 1-yr RI ($22.78) + disk ($1.92) + domain ($16) + state (≈ $1), before tax |
+| Period        | Expected AWS spend | Notes                                                                             |
+| ------------- | ------------------ | --------------------------------------------------------------------------------- |
+| Waves 0–2     | ≈ $0–1/mo          | S3 state cents; no compute                                                        |
+| Wave 3 spikes | cents              | IPv6-only on-demand t4g.nano for hours; **no public IPv4** ($0.005/h would apply) |
+| Wave 4        | + $16 once         | domain (renewal-priced)                                                           |
+| Waves 5–6     | ≈ $3/mo            | on-demand relay ($0.0042/h) + 2 GiB gp3                                           |
+| Wave 7 onward | ≈ $41.70/yr        | 1-yr RI ($22.78) + disk ($1.92) + domain ($16) + state (≈ $1), before tax         |
 
 Guardrails:
 
@@ -184,16 +185,16 @@ Guardrails:
 
 ## 10. Risks to the plan
 
-| Risk | Likelihood | Effect | Mitigation in the plan |
-| --- | --- | --- | --- |
-| T-B fails (no MFA-to-STS from `aws login`) | Medium | agent/admin CLI flow changes | G1 fallbacks; decided before any bootstrap work |
-| DERP latency too high (lab IPv4-only) | Medium | poor user experience | S1 measures it early; lab IPv6 or option A as fallbacks |
-| CloudFront Free-plan limitation (header/wildcard/WAF) | Medium | config workarounds | S3 checks before `aws-edge` is written |
-| Envoy OIDC + Cognito incompatibility | Low–Med | gateway auth redesign | S2 spike; ext_authz + oauth2-proxy fallback |
-| State migration error | Low | broken stacks / split brain | Wave 2 after the TF bump; one stack at a time; `plan` = no changes; MinIO copy kept 30 days |
-| Scope creep (Tier 2, EFS, DNSSEC, LAN ingress migration) | High | delays go-live | Explicitly parked in Wave 7 |
-| Budget overrun (tax, IPv4 by mistake, plan overage) | Low–Med | > $50/yr | Budget alert; IPv4 ban in policy-as-code; Free plan can't overage |
-| Solo-operator bottleneck | High | slow waves | small PRs; read-only agent assists from Wave 2; each wave independently valuable |
+| Risk                                                     | Likelihood | Effect                       | Mitigation in the plan                                                                      |
+| -------------------------------------------------------- | ---------- | ---------------------------- | ------------------------------------------------------------------------------------------- |
+| T-B fails (no MFA-to-STS from `aws login`)               | Medium     | agent/admin CLI flow changes | G1 fallbacks; decided before any bootstrap work                                             |
+| DERP latency too high (lab IPv4-only)                    | Medium     | poor user experience         | S1 measures it early; lab IPv6 or option A as fallbacks                                     |
+| CloudFront Free-plan limitation (header/wildcard/WAF)    | Medium     | config workarounds           | S3 checks before `aws-edge` is written                                                      |
+| Envoy OIDC + Cognito incompatibility                     | Low–Med    | gateway auth redesign        | S2 spike; ext_authz + oauth2-proxy fallback                                                 |
+| State migration error                                    | Low        | broken stacks / split brain  | Wave 2 after the TF bump; one stack at a time; `plan` = no changes; MinIO copy kept 30 days |
+| Scope creep (Tier 2, EFS, DNSSEC, LAN ingress migration) | High       | delays go-live               | Explicitly parked in Wave 7                                                                 |
+| Budget overrun (tax, IPv4 by mistake, plan overage)      | Low–Med    | > $50/yr                     | Budget alert; IPv4 ban in policy-as-code; Free plan can't overage                           |
+| Solo-operator bottleneck                                 | High       | slow waves                   | small PRs; read-only agent assists from Wave 2; each wave independently valuable            |
 
 ## 11. What not to do early
 
@@ -207,11 +208,11 @@ Guardrails:
 
 ## 12. First two weeks at a glance
 
-| Day(s) | Track 1 (repos) | Track 2 (AWS) |
-| --- | --- | --- |
-| 1 | Verify/rotate the MinIO credential; confirm the CNI | Create account; root hardening; Budget |
-| 2–3 | Piggies cookie/origin/docs hardening PR | Owner user, admin role, MFA devices; baseline (CloudTrail, Analyzer, BPA) |
-| 4–5 | Actions SHA pinning + `permissions` + CODEOWNERS PRs | Workstation setup; MFA tests T-A/B/C → **G1** |
-| 6–8 | Terraform ≥ 1.11 bump PR; CI concurrency per stack | Draft `stacks/aws-bootstrap` (plan only) |
-| 9–10 | Tailscale policy in git with tests (report-only); narrow grants | Apply `aws-bootstrap`; Policy Simulator checks |
-| 11–14 | State migration, hub first, then each stack | Agent enablement (read-only) → start Wave 3 spikes |
+| Day(s) | Track 1 (repos)                                                 | Track 2 (AWS)                                                             |
+| ------ | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 1      | Verify/rotate the MinIO credential; confirm the CNI             | Create account; root hardening; Budget                                    |
+| 2–3    | Piggies cookie/origin/docs hardening PR                         | Owner user, admin role, MFA devices; baseline (CloudTrail, Analyzer, BPA) |
+| 4–5    | Actions SHA pinning + `permissions` + CODEOWNERS PRs            | Workstation setup; MFA tests T-A/B/C → **G1**                             |
+| 6–8    | Terraform ≥ 1.11 bump PR; CI concurrency per stack              | Draft `stacks/aws-bootstrap` (plan only)                                  |
+| 9–10   | Tailscale policy in git with tests (report-only); narrow grants | Apply `aws-bootstrap`; Policy Simulator checks                            |
+| 11–14  | State migration, hub first, then each stack                     | Agent enablement (read-only) → start Wave 3 spikes                        |
