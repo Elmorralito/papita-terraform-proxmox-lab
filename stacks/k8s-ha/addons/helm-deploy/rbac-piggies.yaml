@@ -37,7 +37,6 @@ rules:
       - persistentvolumeclaims
       - pods
       - pods/attach
-      - pods/exec
       - pods/log
       - pods/portforward
       - secrets

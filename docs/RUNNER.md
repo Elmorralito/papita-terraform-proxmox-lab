@@ -17,7 +17,7 @@
 - Repo (or org) admin to add runners
 - Host can curl MinIO `:9000` and Proxmox `:8006` (Tailscale OK)
 - `unzip` on PATH (CI installs it if missing; `hashicorp/setup-terraform` needs it)
-- MagicDNS or a LAN/Tailscale IP for `PROXMOX_VE_ENDPOINT` (CI maps `*.ts.net` via `100.100.100.100` or pve-001 `172.16.0.101`)
+- MagicDNS or a LAN/Tailscale IP for `PROXMOX_VE_ENDPOINT` (CI resolves `*.ts.net` via `100.100.100.100` or pve-001 `172.16.0.101`; no passwordless sudo required)
 - `gh` authenticated: `gh auth login`
 
 ## Install (Linux x86_64 example)
