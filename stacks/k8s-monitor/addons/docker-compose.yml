@@ -1,6 +1,7 @@
-# External Prometheus stack on the k8s-monitor Debian LXC.
-# Copy this tree to the CT as /opt/k8s-monitor then: docker compose up -d
-# See addons/k8s/README.md for token + exporter bootstrap.
+# External Prometheus stack on k8s-monitor Debian LXC (CT 231).
+# Sync with papita-sync-k8s-monitor.sh. Secrets stay on the CT (not in git).
+# Token: k8s-monitor/secrets/k8s-bearer.token (see secrets/README.txt).
+# Grafana moved to raspi-qdevice-oldtimers (../qdevice-grafana/); it queries :9090 here.
 
 services:
   prometheus:
@@ -16,6 +17,7 @@ services:
       - "9090:9090"
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules:/etc/prometheus/rules:ro
       - ./secrets:/etc/prometheus/secrets:ro
       - prometheus_data:/prometheus
     extra_hosts:
@@ -34,24 +36,6 @@ services:
       - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager_data:/alertmanager
 
-  grafana:
-    image: grafana/grafana:11.5.2
-    container_name: grafana
-    restart: unless-stopped
-    environment:
-      GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: changeme
-      GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_SERVER_ROOT_URL: http://172.16.20.11:3000
-    ports:
-      - "3000:3000"
-    volumes:
-      - grafana_data:/var/lib/grafana
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro
-    depends_on:
-      - prometheus
-
 volumes:
   prometheus_data:
   alertmanager_data:
-  grafana_data:
