@@ -22,6 +22,15 @@ echo
 # shellcheck source=.github/scripts/papita_export_lab_ssh.sh
 source "${ROOT}/.github/scripts/papita_export_lab_ssh.sh"
 
+# Remote-state data sources use TF_VAR_minio_endpoint, not backend.hcl.
+use_chosen_minio_endpoint() {
+  local chosen="backend.hcl.chosen-endpoint"
+  if [[ -f "$chosen" ]]; then
+    TF_VAR_minio_endpoint="$(cat "$chosen")"
+    export TF_VAR_minio_endpoint
+  fi
+}
+
 # NFS-backed K8s clones serialize better on shared storage.
 tf_parallelism_args() {
   if [[ "$PROJECT_NAME" == "k8s-ha" ]]; then
@@ -43,6 +52,8 @@ case "$MODE" in
     ;;
   hub)
     cp -f backend.hcl.example backend.hcl
+    /bin/bash "${ROOT}/.github/scripts/papita_prefer_reachable_minio.sh" backend.hcl
+    use_chosen_minio_endpoint
     terraform init -input=false -reconfigure -backend-config=backend.hcl
     set +e
     terraform plan -input=false -no-color -detailed-exitcode -out=tfplan.atlantis 2>&1 | tee "$OUT"
@@ -52,6 +63,8 @@ case "$MODE" in
   live)
     papita_export_lab_ssh
     cp -f backend.hcl.example backend.hcl
+    /bin/bash "${ROOT}/.github/scripts/papita_prefer_reachable_minio.sh" backend.hcl
+    use_chosen_minio_endpoint
     printf '%s\n' 'terraform {' '  backend "s3" {}' '}' > backend.generated.tf
     export TF_VAR_use_fixture=false
     export TF_VAR_use_remote_state=true

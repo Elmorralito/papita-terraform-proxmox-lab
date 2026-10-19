@@ -2,7 +2,7 @@
 
 | File | Purpose |
 |------|---------|
-| `rbac-piggies.yaml` | Namespace `piggies-vetpharma` + SA `github-deploy-piggies` + Role |
+| `rbac-piggies.yaml` | Namespace `piggies-vetpharma` + SA `github-deploy-piggies` + Role (explicit Helm resources; no namespace `*` / NetworkPolicy) |
 | `coredns-piggies-hosts.yaml` | Source of truth for `piggies.lab.papita` → `172.16.30.50` |
 
 ## Apply RBAC

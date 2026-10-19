@@ -21,6 +21,7 @@ crash.*.log
 # Remote backend config with secrets/endpoints (use backend.hcl.example)
 backend.hcl
 **/backend.hcl
+*.chosen-endpoint
 backend.generated.tf
 **/backend.generated.tf
 # CI-only local backend override (generated in Actions; never commit)

@@ -74,6 +74,6 @@ Import community dashboards (or use QDevice provisioning under `qdevice-grafana/
 
 ## Notes
 
-- Prometheus scrapes API VIP `https://172.16.30.10:6443` with `insecure_skip_verify` for lab MVP.
+- Prometheus scrapes API VIP `https://172.16.30.10:6443` and kubelet `:10250` on each node InternalIP (`insecure_skip_verify` for lab MVP). It does **not** use apiserver `nodes/proxy`.
 - Keep Grafana/Prometheus LAN-only; deny WAN on pfSense for `172.16.20.11` and the Pi UI.
 - Alertmanager ships a null receiver stub — wire Slack/email later.

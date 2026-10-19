@@ -37,6 +37,7 @@ scrape_configs:
         action: keep
         regex: default;kubernetes;https
 
+  # Direct kubelet scrape (LAN :10250). Avoids apiserver nodes/proxy (KSV-0047).
   - job_name: kubernetes-nodes
     scheme: https
     tls_config:
@@ -51,12 +52,12 @@ scrape_configs:
     relabel_configs:
       - action: labelmap
         regex: __meta_kubernetes_node_label_(.+)
-      - target_label: __address__
-        replacement: 172.16.30.10:6443
-      - source_labels: [__meta_kubernetes_node_name]
+      - source_labels: [__meta_kubernetes_node_address_InternalIP]
         regex: (.+)
-        target_label: __metrics_path__
-        replacement: /api/v1/nodes/${1}/proxy/metrics
+        replacement: $1:10250
+        target_label: __address__
+      - target_label: __metrics_path__
+        replacement: /metrics
 
   - job_name: kubernetes-nodes-cadvisor
     scheme: https
@@ -72,12 +73,12 @@ scrape_configs:
     relabel_configs:
       - action: labelmap
         regex: __meta_kubernetes_node_label_(.+)
-      - target_label: __address__
-        replacement: 172.16.30.10:6443
-      - source_labels: [__meta_kubernetes_node_name]
+      - source_labels: [__meta_kubernetes_node_address_InternalIP]
         regex: (.+)
-        target_label: __metrics_path__
-        replacement: /api/v1/nodes/${1}/proxy/metrics/cadvisor
+        replacement: $1:10250
+        target_label: __address__
+      - target_label: __metrics_path__
+        replacement: /metrics/cadvisor
 
   # LAN-reachable annotated endpoints only (node-exporter hostNetwork).
   # Drop pod CIDR — external Prometheus cannot route 10.244.0.0/16.

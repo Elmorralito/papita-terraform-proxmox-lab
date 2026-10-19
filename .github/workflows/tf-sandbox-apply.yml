@@ -62,6 +62,14 @@ jobs:
         with:
           ref: ${{ inputs.checkout_ref != '' && inputs.checkout_ref || github.sha }}
 
+      - name: Prepare runner (unzip + Proxmox DNS)
+        env:
+          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/papita_prepare_lab_runner.sh
+          .github/scripts/papita_prepare_lab_runner.sh
+
       - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ inputs.terraform_version }}
@@ -75,10 +83,10 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
           PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
-          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PROXMOX_VE_ENDPOINT: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
           PROXMOX_VE_INSECURE: "true"
           TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
-          TF_VAR_proxmox_endpoint: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          TF_VAR_proxmox_endpoint: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
           PR_NUMBER: ${{ inputs.pr_number }}
           WORKING_DIRECTORY: ${{ matrix.working_directory }}
           PROD_STATE_KEY: ${{ matrix.state_key }}
@@ -99,10 +107,10 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
           PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
-          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PROXMOX_VE_ENDPOINT: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
           PROXMOX_VE_INSECURE: "true"
           TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
-          TF_VAR_proxmox_endpoint: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          TF_VAR_proxmox_endpoint: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
           PR_NUMBER: ${{ inputs.pr_number }}
           WORKING_DIRECTORY: ${{ matrix.working_directory }}
           PROD_STATE_KEY: ${{ matrix.state_key }}

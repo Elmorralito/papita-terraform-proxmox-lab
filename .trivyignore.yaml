@@ -1,0 +1,10 @@
+# Path-scoped exceptions only. Do not blanket-ignore KSV IDs repo-wide.
+misconfigurations:
+  - id: KSV-0056
+    paths:
+      - "stacks/k8s-ha/addons/helm-deploy/rbac-piggies.yaml"
+    statement: Namespace Helm deployer must mutate Services and Ingresses for chart releases; Role no longer grants endpoints, EndpointSlices, or NetworkPolicies.
+  - id: AVD-KSV-0056
+    paths:
+      - "stacks/k8s-ha/addons/helm-deploy/rbac-piggies.yaml"
+    statement: Same exception as KSV-0056 (AVD alias).
