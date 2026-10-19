@@ -247,6 +247,7 @@ jobs:
             terraform init -input=false -backend=false -reconfigure
           else
             test -f backend.hcl || cp backend.hcl.example backend.hcl
+            /bin/bash "$GITHUB_WORKSPACE/.github/scripts/papita_prefer_reachable_minio.sh" backend.hcl
             printf '%s\n' 'terraform {' '  backend "s3" {}' '}' > backend.generated.tf
             terraform init -input=false -reconfigure -backend-config=backend.hcl
           fi
