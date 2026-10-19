@@ -19,8 +19,8 @@ RBAC live under `stacks/k8s-monitor/addons/` and are applied **after** TF apply.
 Requires `manage=true` and `ostemplate` (PVE vztmpl volume id), same as `lxc-guest`.
 
 <!-- BEGIN_TF_DOCS -->
-k8s-monitor — Debian LXC for external Prometheus + Grafana + Alertmanager
-(Docker Compose bootstrap lives under stacks/k8s-monitor/addons/).
+k8s-monitor — Debian LXC for external Prometheus + Alertmanager
+(Docker Compose under stacks/k8s-monitor/addons/; Grafana on QDevice 172.16.0.99).
 
 ## Requirements
 

@@ -3,6 +3,10 @@
 After Terraform creates CT **231** (`172.16.20.11`), finish monitoring on the guest
 and wire scrape credentials into the cluster.
 
+**Grafana** runs on the QDevice Pi (`http://172.16.0.99:3000`), not on this CT.
+Canonical ops tree: `papita-proxmox-lab/deploy/setup/misc/monitoring/`
+(`papita-sync-k8s-monitor.sh`, `papita-qdevice-grafana.sh`).
+
 ## 1. On the CT — Docker + Compose files
 
 ```bash
@@ -17,7 +21,8 @@ echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.
 apt-get update && apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
 
 mkdir -p /opt/k8s-monitor/secrets
-# Copy stacks/k8s-monitor/addons/{docker-compose.yml,prometheus,alertmanager,grafana} → /opt/k8s-monitor/
+# Prefer: papita-sync-k8s-monitor.sh from papita-proxmox-lab monitoring tree
+# Or copy stacks/k8s-monitor/addons/{docker-compose.yml,prometheus,alertmanager} → /opt/k8s-monitor/
 ```
 
 ## 2. In-cluster scrape RBAC
@@ -42,33 +47,33 @@ helm repo update
 
 helm upgrade --install node-exporter prometheus-community/prometheus-node-exporter \
   -n monitoring --create-namespace \
-  --set service.annotations."prometheus\.io/scrape"=true \
-  --set service.annotations."prometheus\.io/port"="9100"
+  --set-string service.annotations.prometheus\\.io/scrape=true \
+  --set-string service.annotations.prometheus\\.io/port=9100
 
 helm upgrade --install kube-state-metrics prometheus-community/kube-state-metrics \
   -n monitoring \
-  --set service.annotations."prometheus\.io/scrape"=true \
-  --set service.annotations."prometheus\.io/port"="8080"
+  --set-string service.annotations.prometheus\\.io/scrape=true \
+  --set-string service.annotations.prometheus\\.io/port=8080
 ```
 
 ## 4. Start the stack on the CT
 
 ```bash
 cd /opt/k8s-monitor
-docker compose up -d
+docker compose up -d --remove-orphans
 docker compose ps
 ```
 
 | UI | URL |
 |----|-----|
-| Grafana | http://172.16.20.11:3000 (admin / changeme — rotate) |
+| Grafana | http://172.16.0.99:3000 (QDevice Pi — admin password in `/etc/grafana/papita.env` on the Pi) |
 | Prometheus | http://172.16.20.11:9090 |
 | Alertmanager | http://172.16.20.11:9093 |
 
-Import community dashboards (e.g. Kubernetes / Node Exporter) in Grafana against the provisioned Prometheus datasource.
+Import community dashboards (or use QDevice provisioning under `qdevice-grafana/`) against Prometheus on CT 231.
 
 ## Notes
 
 - Prometheus scrapes API VIP `https://172.16.30.10:6443` and kubelet `:10250` on each node InternalIP (`insecure_skip_verify` for lab MVP). It does **not** use apiserver `nodes/proxy`.
-- Keep Grafana/Prometheus LAN-only; deny WAN on pfSense for `172.16.20.11`.
+- Keep Grafana/Prometheus LAN-only; deny WAN on pfSense for `172.16.20.11` and the Pi UI.
 - Alertmanager ships a null receiver stub — wire Slack/email later.

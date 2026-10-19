@@ -1,6 +1,6 @@
 /**
- * k8s-monitor — Debian LXC for external Prometheus + Grafana + Alertmanager
- * (Docker Compose bootstrap lives under stacks/k8s-monitor/addons/).
+ * k8s-monitor — Debian LXC for external Prometheus + Alertmanager
+ * (Docker Compose under stacks/k8s-monitor/addons/; Grafana on QDevice 172.16.0.99).
  */
 
 variable "vmid" {
@@ -149,10 +149,11 @@ output "planned_guest" {
 output "monitor" {
   description = "Stable identity + LAN endpoints for operators."
   value = {
-    vmid             = var.vmid
-    name             = var.name
-    ipv4_address     = var.ipv4_address
-    grafana_url      = "http://${split("/", var.ipv4_address)[0]}:3000"
+    vmid         = var.vmid
+    name         = var.name
+    ipv4_address = var.ipv4_address
+    # Grafana is on the QDevice Pi (outside this CT); Prometheus/Alertmanager stay here.
+    grafana_url      = "http://172.16.0.99:3000"
     prometheus_url   = "http://${split("/", var.ipv4_address)[0]}:9090"
     alertmanager_url = "http://${split("/", var.ipv4_address)[0]}:9093"
     k8s_api_scrape   = "https://172.16.30.10:6443"

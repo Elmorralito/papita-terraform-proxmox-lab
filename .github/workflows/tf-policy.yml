@@ -29,7 +29,7 @@ jobs:
       # and 0 checks on this monorepo (Proxmox modules + multiple roots).
       - name: Checkov (stacks)
         id: checkov_stacks
-        uses: bridgecrewio/checkov-action@c13aafd679d3814a25067d10fcaf98c4f7594931 # v12
+        uses: bridgecrewio/checkov-action@6f26dc90000b74feb589a906cdfae540f5119895 # v12
         with:
           directory: stacks
           framework: terraform
@@ -42,7 +42,7 @@ jobs:
 
       - name: Checkov (modules)
         id: checkov_modules
-        uses: bridgecrewio/checkov-action@c13aafd679d3814a25067d10fcaf98c4f7594931 # v12
+        uses: bridgecrewio/checkov-action@6f26dc90000b74feb589a906cdfae540f5119895 # v12
         with:
           directory: modules
           framework: terraform
@@ -55,7 +55,7 @@ jobs:
 
       - name: Checkov (envs)
         id: checkov_envs
-        uses: bridgecrewio/checkov-action@c13aafd679d3814a25067d10fcaf98c4f7594931 # v12
+        uses: bridgecrewio/checkov-action@6f26dc90000b74feb589a906cdfae540f5119895 # v12
         with:
           directory: envs
           framework: terraform
