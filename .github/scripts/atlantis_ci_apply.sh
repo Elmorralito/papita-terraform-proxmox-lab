@@ -42,6 +42,7 @@ tf_parallelism_args() {
 # Fail closed before plan/apply so we never destroy snippets then fail mid-upload.
 papita_export_lab_ssh --require
 cp -f backend.hcl.example backend.hcl
+/bin/bash "${ROOT}/.github/scripts/papita_prefer_reachable_minio.sh" backend.hcl
 printf '%s\n' 'terraform {' '  backend "s3" {}' '}' > backend.generated.tf
 export TF_VAR_use_fixture=false
 export TF_VAR_use_remote_state=true

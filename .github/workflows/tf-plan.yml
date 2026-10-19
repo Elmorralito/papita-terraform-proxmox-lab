@@ -123,6 +123,7 @@ jobs:
         run: |
           set -euo pipefail
           cp backend.hcl.example backend.hcl
+          /bin/bash "$GITHUB_WORKSPACE/.github/scripts/papita_prefer_reachable_minio.sh" backend.hcl
           grep -q 'papita-tfstate' backend.hcl
 
       - name: Terraform init (MinIO)

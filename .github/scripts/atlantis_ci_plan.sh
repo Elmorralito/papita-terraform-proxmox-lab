@@ -43,6 +43,7 @@ case "$MODE" in
     ;;
   hub)
     cp -f backend.hcl.example backend.hcl
+    /bin/bash "${ROOT}/.github/scripts/papita_prefer_reachable_minio.sh" backend.hcl
     terraform init -input=false -reconfigure -backend-config=backend.hcl
     set +e
     terraform plan -input=false -no-color -detailed-exitcode -out=tfplan.atlantis 2>&1 | tee "$OUT"
@@ -52,6 +53,7 @@ case "$MODE" in
   live)
     papita_export_lab_ssh
     cp -f backend.hcl.example backend.hcl
+    /bin/bash "${ROOT}/.github/scripts/papita_prefer_reachable_minio.sh" backend.hcl
     printf '%s\n' 'terraform {' '  backend "s3" {}' '}' > backend.generated.tf
     export TF_VAR_use_fixture=false
     export TF_VAR_use_remote_state=true
