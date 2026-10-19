@@ -22,8 +22,18 @@ tcp_open() {
   timeout 3 bash -c "echo >/dev/tcp/${host}/${port}" >/dev/null 2>&1
 }
 
+publish_endpoint() {
+  local url="$1"
+  if [[ -n "${GITHUB_ENV:-}" ]]; then
+    echo "TF_VAR_minio_endpoint=${url}" >> "$GITHUB_ENV"
+  fi
+  # Same-step callers (Atlantis plan/apply) cannot see GITHUB_ENV yet.
+  printf '%s\n' "$url" > "${file}.chosen-endpoint"
+}
+
 if tcp_open "100.81.26.61" "9000"; then
   echo "MinIO Tailscale reachable (100.81.26.61:9000)"
+  publish_endpoint "http://100.81.26.61:9000"
   exit 0
 fi
 
@@ -32,6 +42,7 @@ if tcp_open "172.16.0.99" "9000"; then
   tmp="$(mktemp)"
   sed 's|http://100.81.26.61:9000|http://172.16.0.99:9000|g' "$file" > "$tmp"
   mv "$tmp" "$file"
+  publish_endpoint "http://172.16.0.99:9000"
   exit 0
 fi
 
