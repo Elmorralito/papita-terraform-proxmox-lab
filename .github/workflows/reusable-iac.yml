@@ -272,10 +272,10 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
           PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
-          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PROXMOX_VE_ENDPOINT: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
           PROXMOX_VE_INSECURE: "true"
           TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
-          TF_VAR_proxmox_endpoint: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          TF_VAR_proxmox_endpoint: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
         run: |
           set +e
           # Exit 0 = no changes, 2 = changes — both OK for plan gate. Only fail on error (1).
@@ -481,10 +481,10 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
           PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
-          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PROXMOX_VE_ENDPOINT: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
           PROXMOX_VE_INSECURE: "true"
           TF_VAR_use_fixture: "false"
           TF_VAR_use_remote_state: "true"
           TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
-          TF_VAR_proxmox_endpoint: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          TF_VAR_proxmox_endpoint: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
         run: terraform apply -input=false -auto-approve tfplan
