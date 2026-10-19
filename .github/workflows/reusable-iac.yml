@@ -201,6 +201,14 @@ jobs:
           print("manifest ok")
           PY
 
+      - name: Prepare runner (unzip + Proxmox DNS)
+        env:
+          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/papita_prepare_lab_runner.sh
+          .github/scripts/papita_prepare_lab_runner.sh
+
       - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ inputs.terraform_version }}
@@ -239,6 +247,7 @@ jobs:
             terraform init -input=false -backend=false -reconfigure
           else
             test -f backend.hcl || cp backend.hcl.example backend.hcl
+            /bin/bash "$GITHUB_WORKSPACE/.github/scripts/papita_prefer_reachable_minio.sh" backend.hcl
             printf '%s\n' 'terraform {' '  backend "s3" {}' '}' > backend.generated.tf
             terraform init -input=false -reconfigure -backend-config=backend.hcl
           fi
@@ -264,10 +273,10 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
           PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
-          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PROXMOX_VE_ENDPOINT: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
           PROXMOX_VE_INSECURE: "true"
           TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
-          TF_VAR_proxmox_endpoint: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          TF_VAR_proxmox_endpoint: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
         run: |
           set +e
           # Exit 0 = no changes, 2 = changes — both OK for plan gate. Only fail on error (1).
@@ -324,6 +333,10 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
+          if ! command -v gh >/dev/null 2>&1; then
+            echo "::warning::gh is not on PATH; validate/plan result stands and the PR comment was skipped"
+            exit 0
+          fi
           MARKER="<!-- papita-tf-plan:${CLIENT_ID} -->"
           VFILE="$GITHUB_WORKSPACE/${CLIENT_ID}.validate.txt"
           PFILE="$GITHUB_WORKSPACE/${CLIENT_ID}.plan.txt"
@@ -473,10 +486,10 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
           PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
-          PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          PROXMOX_VE_ENDPOINT: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
           PROXMOX_VE_INSECURE: "true"
           TF_VAR_use_fixture: "false"
           TF_VAR_use_remote_state: "true"
           TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
-          TF_VAR_proxmox_endpoint: ${{ secrets.PROXMOX_VE_ENDPOINT }}
+          TF_VAR_proxmox_endpoint: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
         run: terraform apply -input=false -auto-approve tfplan

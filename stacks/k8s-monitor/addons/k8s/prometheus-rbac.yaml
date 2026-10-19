@@ -24,11 +24,11 @@ metadata:
   labels:
     app.kubernetes.io/part-of: k8s-monitor
 rules:
+  # Scrape kubelet :10250 directly (not apiserver nodes/proxy — KSV-0047).
   - apiGroups: [""]
     resources:
       - nodes
       - nodes/metrics
-      - nodes/proxy
       - services
       - services/proxy
       - endpoints

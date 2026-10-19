@@ -16,6 +16,8 @@
 
 - Repo (or org) admin to add runners
 - Host can curl MinIO `:9000` and Proxmox `:8006` (Tailscale OK)
+- `unzip` on PATH (CI installs it if missing; `hashicorp/setup-terraform` needs it)
+- MagicDNS or a LAN/Tailscale IP for `PROXMOX_VE_ENDPOINT` (CI resolves `*.ts.net` via `100.100.100.100` or pve-001 `172.16.0.101`; no passwordless sudo required)
 - `gh` authenticated: `gh auth login`
 
 ## Install (Linux x86_64 example)
@@ -64,15 +66,15 @@ runs-on: [self-hosted, papita-lab]
 
 Configure repository or environment secrets (not in git):
 
-| Secret                                  | Use                                                                            |
-| --------------------------------------- | ------------------------------------------------------------------------------ |
-| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | Terraform S3 backend                                                           |
-| `PROXMOX_VE_ENDPOINT`                   | e.g. `https://100.64.0.101:8006/`                                           |
-| `PROXMOX_VE_API_TOKEN`                  | `user@realm!token=secret`                                                      |
-| `PROXMOX_VE_INSECURE`                   | `true` until cert matches Tailscale IP                                         |
-| `PROXMOX_SSH_PRIVATE_KEY`               | PEM for snippet SSH (optional if runner-owned `~/.ssh/id_ed25519` is readable) |
-| `PROXMOX_SSH_PUBLIC_KEY`                | Matching public key for guest cloud-init                                       |
-| `PAPITA_CLIENT_READ_TOKEN`              | Hub `dispatch-apply`: read private client repos                                |
+| Secret                                  | Use                                                                                                                                               |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | Terraform S3 backend                                                                                                                              |
+| `PROXMOX_VE_ENDPOINT`                   | Prefer a reachable IP, e.g. `https://172.16.0.101:8006/` or `https://100.64.0.101:8006/` (MagicDNS `*.ts.net` often fails on systemd-resolved) |
+| `PROXMOX_VE_API_TOKEN`                  | `user@realm!token=secret`                                                                                                                         |
+| `PROXMOX_VE_INSECURE`                   | `true` until cert matches Tailscale IP                                                                                                            |
+| `PROXMOX_SSH_PRIVATE_KEY`               | PEM for snippet SSH (optional if runner-owned `~/.ssh/id_ed25519` is readable)                                                                    |
+| `PROXMOX_SSH_PUBLIC_KEY`                | Matching public key for guest cloud-init                                                                                                          |
+| `PAPITA_CLIENT_READ_TOKEN`              | Hub `dispatch-apply`: read private client repos                                                                                                   |
 
 **SSH gotcha:** user-systemd runners run as the workstation user (e.g. `nkwn`). If
 `~/.ssh/id_ed25519` is `root:root` mode `600`, apply cannot read it and snippet
