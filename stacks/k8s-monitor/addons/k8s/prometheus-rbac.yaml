@@ -1,5 +1,7 @@
 # ServiceAccount + ClusterRole for external Prometheus on CT 231 (172.16.20.11).
 # Apply: kubectl apply -f stacks/k8s-monitor/addons/k8s/prometheus-rbac.yaml
+# Token on CT: /opt/k8s-monitor/secrets/k8s-bearer.token (never commit).
+# Grafana runs on the QDevice Pi (172.16.0.99:3000), not on this CT.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -28,13 +30,18 @@ rules:
       - nodes
       - nodes/metrics
       - services
+      - services/proxy
       - endpoints
       - pods
+      - namespaces
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
     verbs: ["get", "list", "watch"]
   - apiGroups: [""]
     resources: ["configmaps"]
     verbs: ["get"]
-  - nonResourceURLs: ["/metrics"]
+  - nonResourceURLs: ["/metrics", "/metrics/cadvisor"]
     verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

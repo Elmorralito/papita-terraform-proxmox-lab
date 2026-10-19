@@ -17,7 +17,7 @@
 | Features | nesting (Docker-in-LXC); unprivileged |
 | HA | node-affinity rule (`ha_nodes`, PVE 9+) |
 | LAN IP (default) | `172.16.20.11/16` via `vmbr0` |
-| Ports (LAN) | Grafana `3000`, Prometheus `9090`, Alertmanager `9093` |
+| Ports (LAN) | Prometheus `9090`, Alertmanager `9093` on CT; Grafana `3000` on QDevice `172.16.0.99` |
 | Egress | NIC FW flag on; **WAN deny except updates / image pulls** → pfSense |
 
 ## CI (hub)
@@ -51,7 +51,7 @@ Terraform only creates the Debian CT. Then follow **[addons/k8s/README.md](addon
 4. Place SA token at `/opt/k8s-monitor/secrets/k8s-bearer.token`
 5. `docker compose up -d`
 
-Grafana: `http://172.16.20.11:3000` (LAN-only; do not publish on WAN).
+Grafana: `http://172.16.0.99:3000` on the QDevice Pi (not on CT 231; LAN-only).
 
 ## Egress policy (outside this repo)
 
