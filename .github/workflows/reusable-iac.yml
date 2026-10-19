@@ -333,6 +333,10 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
+          if ! command -v gh >/dev/null 2>&1; then
+            echo "::warning::gh is not on PATH; validate/plan result stands and the PR comment was skipped"
+            exit 0
+          fi
           MARKER="<!-- papita-tf-plan:${CLIENT_ID} -->"
           VFILE="$GITHUB_WORKSPACE/${CLIENT_ID}.validate.txt"
           PFILE="$GITHUB_WORKSPACE/${CLIENT_ID}.plan.txt"

@@ -149,6 +149,10 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
+          if ! command -v gh >/dev/null 2>&1; then
+            echo "::warning::gh is not on PATH; Atlantis plan result stands and the PR comment was skipped"
+            exit 0
+          fi
           MARKER="<!-- papita-atlantis-plan:${PROJECT_NAME} -->"
           EMOJI="✅"
           [[ "$PLAN_OUTCOME" == "success" ]] || EMOJI="❌"
