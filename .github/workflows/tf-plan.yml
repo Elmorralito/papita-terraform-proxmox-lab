@@ -106,7 +106,7 @@ jobs:
         if: steps.state.outputs.available == 'true'
 
       - name: Prepare runner (unzip + Proxmox DNS)
-        if: steps.minio.outputs.available == 'true'
+        if: steps.state.outputs.available == 'true'
         working-directory: ${{ github.workspace }}
         env:
           PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
@@ -116,7 +116,7 @@ jobs:
           .github/scripts/papita_prepare_lab_runner.sh
 
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
-        if: steps.minio.outputs.available == 'true'
+        if: steps.state.outputs.available == 'true'
         with:
           terraform_version: ${{ inputs.terraform_version }}
           terraform_wrapper: false
