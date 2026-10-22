@@ -7,7 +7,7 @@ Thin Terraform root for the misc-core spoke → `modules/misc-core` (PostgreSQL 
 
 | Name | Version |
 | ---- | ------- |
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0 |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.11.0 |
 | <a name="requirement_proxmox"></a> [proxmox](#requirement\_proxmox) | ~> 0.113.1 |
 | <a name="requirement_random"></a> [random](#requirement\_random) | ~> 3.6 |
 
@@ -34,18 +34,17 @@ Thin Terraform root for the misc-core spoke → `modules/misc-core` (PostgreSQL 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_credential_rotation_epoch"></a> [credential\_rotation\_epoch](#input\_credential\_rotation\_epoch) | Bump to regenerate POSTGRES\_PASSWORD (see module credentials\_rotation). | `number` | `1` | no |
-| <a name="input_hub_state_bucket"></a> [hub\_state\_bucket](#input\_hub\_state\_bucket) | n/a | `string` | `"papita-tfstate"` | no |
+| <a name="input_hub_state_bucket"></a> [hub\_state\_bucket](#input\_hub\_state\_bucket) | n/a | `string` | `"papita-project-tfstate-946033678981-us-east-2-an"` | no |
 | <a name="input_hub_state_key"></a> [hub\_state\_key](#input\_hub\_state\_key) | n/a | `string` | `"proxmox-lab/lab/terraform.tfstate"` | no |
 | <a name="input_ipv4_address"></a> [ipv4\_address](#input\_ipv4\_address) | Static LAN CIDR for the Postgres CT. | `string` | `"172.16.20.10/16"` | no |
 | <a name="input_manage"></a> [manage](#input\_manage) | When true, pull OCI image and create the Postgres CT on Proxmox. | `bool` | `false` | no |
-| <a name="input_minio_endpoint"></a> [minio\_endpoint](#input\_minio\_endpoint) | S3 API endpoint (Tailscale or LAN). | `string` | `"http://100.64.0.61:9000"` | no |
 | <a name="input_postgres_oci_reference"></a> [postgres\_oci\_reference](#input\_postgres\_oci\_reference) | Pinned official postgres OCI reference. | `string` | `"docker.io/library/postgres:18"` | no |
 | <a name="input_proxmox_api_token"></a> [proxmox\_api\_token](#input\_proxmox\_api\_token) | n/a | `string` | `null` | no |
 | <a name="input_proxmox_endpoint"></a> [proxmox\_endpoint](#input\_proxmox\_endpoint) | n/a | `string` | `null` | no |
 | <a name="input_sandbox_pr"></a> [sandbox\_pr](#input\_sandbox\_pr) | When set (CI PR sandbox), isolate guests from production: unique name/VMID/IP<br/>and small disks (8G/8G). Null means production defaults (VMID 230, 16G/128G).<br/>Sandbox VMIDs use band 850–899; never overlap production 230. | `number` | `null` | no |
 | <a name="input_sandbox_vmid"></a> [sandbox\_vmid](#input\_sandbox\_vmid) | Optional explicit sandbox VMID (850–899). CI preflight sets this after a free-slot check. | `number` | `null` | no |
-| <a name="input_use_fixture"></a> [use\_fixture](#input\_use\_fixture) | Use spoke\_contract.fixture.json instead of MinIO remote state. | `bool` | `true` | no |
-| <a name="input_use_remote_state"></a> [use\_remote\_state](#input\_use\_remote\_state) | Read hub spoke\_contract from MinIO. Mutually exclusive with use\_fixture in practice. | `bool` | `false` | no |
+| <a name="input_use_fixture"></a> [use\_fixture](#input\_use\_fixture) | Use spoke\_contract.fixture.json instead of AWS S3 remote state. | `bool` | `true` | no |
+| <a name="input_use_remote_state"></a> [use\_remote\_state](#input\_use\_remote\_state) | Read hub spoke\_contract from AWS S3. Mutually exclusive with use\_fixture in practice. | `bool` | `false` | no |
 
 ## Outputs
 

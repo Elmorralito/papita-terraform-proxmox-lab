@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.9.0"
+  required_version = ">= 1.11.0"
 
   # Pinned for upcoming guest modules; not configured in providers.tf until first proxmox_* resource.
   required_providers {

@@ -1,28 +1,15 @@
-# Shared remote state via MinIO on QDevice (S3 API).
-# Copy to backend.hcl (gitignored). Never commit secrets.
+# Remote state in AWS S3 (us-east-2).
+# Copy to backend.hcl (gitignored). Never put access keys in this file.
 #
-#   export AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=…
+# Local:  export AWS_PROFILE=Proxmox-AWS-Agent
+# CI:     AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY from GitHub Actions secrets
+#         AWS_TF_STATE_ACCESS_KEY_ID and AWS_TF_STATE_SECRET_ACCESS_KEY
+#
+#   cp backend.hcl.example backend.hcl
 #   terraform init -reconfigure -backend-config=backend.hcl
-#
-# Create a dedicated MinIO user (not root). See docs/STATE.md.
 
-bucket = "papita-tfstate"
-key    = "proxmox-lab/lab/terraform.tfstate"
-region = "us-east-1"
-
-# Tailscale (workstations without 172.16 routes):
-endpoints = {
-  s3 = "http://100.64.0.61:9000"
-}
-
-# Lab LAN:
-# endpoints = { s3 = "http://172.16.0.99:9000" }
-
-skip_credentials_validation = true
-skip_requesting_account_id  = true
-skip_metadata_api_check     = true
-skip_region_validation      = true
-use_path_style              = true
-
-# Prefer env AWS_* — do not put keys here in committed files.
-# access_key / secret_key omitted on purpose.
+bucket       = "papita-project-tfstate-946033678981-us-east-2-an"
+key          = "proxmox-lab/lab/terraform.tfstate"
+region       = "us-east-2"
+encrypt      = true
+use_lockfile = true

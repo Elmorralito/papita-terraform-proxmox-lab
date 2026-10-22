@@ -4,37 +4,37 @@
 
 | Item        | Value                                                                                                                                  |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend     | MinIO S3 API (`backend "s3" {}` in `envs/lab`)                                                                                         |
-| Endpoint    | Tailscale `http://100.64.0.61:9000` (LAN `172.16.0.99:9000`)                                                                          |
-| Bucket      | `papita-tfstate`                                                                                                                       |
+| Backend     | AWS S3 (`backend "s3" {}`)                                                                                                             |
+| Bucket      | `papita-project-tfstate-946033678981-us-east-2-an`                                                                                     |
+| Region      | `us-east-2`                                                                                                                            |
+| Encryption  | SSE-S3 (`encrypt = true`)                                                                                                              |
+| Locking     | `use_lockfile = true` (Terraform ≥ 1.11)                                                                                               |
 | Hub key     | `proxmox-lab/lab/terraform.tfstate`                                                                                                    |
 | Client keys | `clients/<client_id>/<env>/terraform.tfstate`                                                                                          |
 | PR sandbox  | **Superseded** — key pattern `…/pr-<N>/terraform.tfstate` retained only for break-glass ([SANDBOX-PR-APPLY.md](./SANDBOX-PR-APPLY.md)) |
-| Lockfile    | Commit `envs/lab/.terraform.lock.hcl`                                                                                                  |
 | Git         | never commit `*.tfstate`, `backend.hcl`, `.secrets/`                                                                                   |
 
 ## Credentials
 
-| Identity      | Role                                                   |
-| ------------- | ------------------------------------------------------ |
-| `papita-tf`   | Terraform / CI — bucket-scoped policy `papita-tfstate` |
-| `raspi_admin` | MinIO root breakglass only — do not use in Terraform   |
+Do not put access keys in git, in `backend.hcl`, or in the state bucket.
 
-Local keys (gitignored): `.secrets/minio-tf.env`
+| Where            | How                                                                                                                                                                                                                                                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| This workstation | `AWS_PROFILE=Proxmox-AWS-Agent` (`aws login`). No keys in the shell history.                                                                                                                                                                                                                                         |
+| GitHub Actions   | Environment `papita-tf-state` secrets `AWS_TF_STATE_ACCESS_KEY_ID` and `AWS_TF_STATE_SECRET_ACCESS_KEY` for IAM user `papita-tf-state`. That user can only list and read/write objects in the state bucket. They are not repository secrets. Pull request workflows select `papita-ci-open` and do not receive them. |
 
 ```bash
-set -a && source .secrets/minio-tf.env && set +a
+export AWS_PROFILE=Proxmox-AWS-Agent
 cd envs/lab
-cp backend.hcl.example backend.hcl   # if needed
+cp backend.hcl.example backend.hcl
 terraform init -reconfigure -backend-config=backend.hcl
 terraform plan
 ```
 
-Add the same values as GitHub Actions secrets `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY`.
-
 ## Security
 
-- Prefer `AWS_*` env over keys in `backend.hcl`.
-- Rotate MinIO root away from the install password when convenient.
-- Restrict API to lab LAN / Tailscale; runner docs: [RUNNER.md](./RUNNER.md).
-- After guest modules: treat state as secret (may contain sensitive attrs).
+- The bucket blocks public access, denies non-TLS requests, and expires noncurrent versions after 90 days.
+- CI must not reuse these credentials as `AWS_ACCESS_KEY_ID` for any other AWS workload.
+- Treat state as secret. It can contain sensitive attributes.
+- The state key was rotated on 2026-10-19. Rotate it again by 2027-01-17, and after any workflow change that could have printed it.
+- This GitHub plan cannot require a reviewer on an environment. The control is that `pull_request` jobs never select `papita-tf-state`. `atlantis apply` does.

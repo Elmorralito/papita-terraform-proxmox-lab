@@ -14,6 +14,7 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
+  deployments: write
   # actions:read required for gh pr view --json statusCheckRollup
   # (GraphQL checkSuite.workflowRun); checks:read alone is not enough.
   actions: read
@@ -277,7 +278,7 @@ jobs:
             -F body=@"$BODY_FILE" >/dev/null
           rm -f "$BODY_FILE"
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.parse.outputs.should_run == 'true'
         with:
           fetch-depth: 0
@@ -402,6 +403,7 @@ jobs:
       needs.gate.outputs.command == 'apply' &&
       needs.gate.outputs.count != '0' &&
       needs.merge.result == 'success'
+    environment: papita-tf-state
     runs-on: [self-hosted, papita-lab]
     timeout-minutes: 45
     strategy:
@@ -410,7 +412,7 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.gate.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # Apply the merged tip of the base branch (not the deleted PR head).
           ref: ${{ needs.gate.outputs.base_ref }}
@@ -424,7 +426,7 @@ jobs:
           chmod +x .github/scripts/papita_prepare_lab_runner.sh
           .github/scripts/papita_prepare_lab_runner.sh
 
-      - uses: hashicorp/setup-terraform@v4
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
         with:
           terraform_version: ${{ matrix.terraform_version }}
           terraform_wrapper: false
@@ -432,8 +434,8 @@ jobs:
       - name: Atlantis apply
         working-directory: ${{ github.workspace }}
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_TF_STATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_TF_STATE_SECRET_ACCESS_KEY }}
           PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
           PROXMOX_VE_ENDPOINT: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
           PROXMOX_VE_INSECURE: "true"
@@ -470,8 +472,9 @@ jobs:
 
       - name: Upload apply log
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
+          retention-days: 3
           name: atlantis-apply-${{ matrix.name }}-pr-${{ needs.gate.outputs.pr_number }}
           path: ${{ matrix.name }}.atlantis-apply.txt
           if-no-files-found: warn

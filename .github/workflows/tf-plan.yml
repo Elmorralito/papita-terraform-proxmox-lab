@@ -1,4 +1,4 @@
-# Generic Terraform plan — fixture (ubuntu) or hub MinIO (papita-lab).
+# Generic Terraform plan — fixture (ubuntu) or hub S3 state (papita-lab).
 # Live Proxmox spoke plans use reusable-iac.yml (called from terraform.yml matrix).
 name: tf-plan
 
@@ -16,17 +16,18 @@ on:
       terraform_version:
         type: string
         required: false
-        default: "1.9.8"
+        default: "1.11.4"
     secrets:
-      MINIO_ACCESS_KEY:
+      AWS_TF_STATE_ACCESS_KEY_ID:
         required: false
-      MINIO_SECRET_KEY:
+      AWS_TF_STATE_SECRET_ACCESS_KEY:
         required: false
       PROXMOX_VE_ENDPOINT:
         required: false
 
 permissions:
   contents: read
+  deployments: write
 
 jobs:
   plan-fixture:
@@ -39,9 +40,9 @@ jobs:
       matrix:
         include: ${{ fromJson(inputs.stacks_json) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: hashicorp/setup-terraform@v4
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
         with:
           terraform_version: ${{ inputs.terraform_version }}
           terraform_wrapper: false
@@ -65,8 +66,9 @@ jobs:
           /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
 
       - name: Upload plan artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
+          retention-days: 3
           name: tfplan-fixture-${{ matrix.id }}
           path: ${{ matrix.id }}.plan.txt
           if-no-files-found: error
@@ -74,6 +76,7 @@ jobs:
   plan-hub:
     name: plan-hub (${{ matrix.id }})
     if: inputs.mode == 'hub' && inputs.stacks_json != '[]'
+    environment: ${{ github.event_name == 'pull_request' && 'papita-ci-open' || 'papita-tf-state' }}
     runs-on: [self-hosted, papita-lab]
     timeout-minutes: 25
     strategy:
@@ -84,26 +87,26 @@ jobs:
       run:
         working-directory: ${{ matrix.working_directory }}
     steps:
-      - name: Check MinIO credentials
-        id: minio
+      - name: Check AWS state credentials
+        id: state
         working-directory: ${{ github.workspace }}
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_TF_STATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_TF_STATE_SECRET_ACCESS_KEY }}
         run: |
           set -euo pipefail
           if [[ -z "${AWS_ACCESS_KEY_ID}" || -z "${AWS_SECRET_ACCESS_KEY}" ]]; then
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Skipping hub MinIO plan — credentials unavailable (expected for Dependabot/fork PRs)."
+            echo "::notice::Skipping hub S3 plan — state credentials unavailable (expected for Dependabot/fork PRs)."
           else
             echo "available=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v7
-        if: steps.minio.outputs.available == 'true'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.state.outputs.available == 'true'
 
       - name: Prepare runner (unzip + Proxmox DNS)
-        if: steps.minio.outputs.available == 'true'
+        if: steps.state.outputs.available == 'true'
         working-directory: ${{ github.workspace }}
         env:
           PROXMOX_VE_ENDPOINT: ${{ secrets.PROXMOX_VE_ENDPOINT }}
@@ -112,25 +115,24 @@ jobs:
           chmod +x .github/scripts/papita_prepare_lab_runner.sh
           .github/scripts/papita_prepare_lab_runner.sh
 
-      - uses: hashicorp/setup-terraform@v4
-        if: steps.minio.outputs.available == 'true'
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
+        if: steps.state.outputs.available == 'true'
         with:
           terraform_version: ${{ inputs.terraform_version }}
           terraform_wrapper: false
 
       - name: Prepare backend.hcl
-        if: steps.minio.outputs.available == 'true'
+        if: steps.state.outputs.available == 'true'
         run: |
           set -euo pipefail
           cp backend.hcl.example backend.hcl
-          /bin/bash "$GITHUB_WORKSPACE/.github/scripts/papita_prefer_reachable_minio.sh" backend.hcl
-          grep -q 'papita-tfstate' backend.hcl
+          grep -q 'papita-project-tfstate-946033678981-us-east-2-an' backend.hcl
 
-      - name: Terraform init (MinIO)
-        if: steps.minio.outputs.available == 'true'
+      - name: Terraform init (S3)
+        if: steps.state.outputs.available == 'true'
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_TF_STATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_TF_STATE_SECRET_ACCESS_KEY }}
           TF_DATA_DIR: ${{ runner.temp }}/tfdata-${{ matrix.id }}
         run: |
           set -euo pipefail
@@ -138,10 +140,10 @@ jobs:
           terraform init -input=false -reconfigure -backend-config=backend.hcl
 
       - name: Terraform plan (hub — no apply)
-        if: steps.minio.outputs.available == 'true'
+        if: steps.state.outputs.available == 'true'
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_TF_STATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_TF_STATE_SECRET_ACCESS_KEY }}
           TF_DATA_DIR: ${{ runner.temp }}/tfdata-${{ matrix.id }}
         run: |
           set -euo pipefail
@@ -157,9 +159,10 @@ jobs:
           /bin/bash "$GITHUB_WORKSPACE/.github/scripts/tfplan_apply_dry_run.sh" tfplan
 
       - name: Upload hub plan artifact
-        if: steps.minio.outputs.available == 'true'
-        uses: actions/upload-artifact@v7
+        if: steps.state.outputs.available == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
+          retention-days: 3
           name: tfplan-hub-${{ matrix.id }}
           path: ${{ matrix.id }}.plan.txt
           if-no-files-found: error

@@ -1,18 +1,11 @@
-# Live MinIO state for misc-core spoke (self-hosted / hub CI).
+# Live AWS S3 state for misc-core (us-east-2).
 # Fixture mode: terraform init -backend=false (ignores this).
 # Live: cp backend.hcl.example backend.hcl && terraform init -backend-config=backend.hcl
-# Credentials via AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (never commit keys).
+# Credentials come from the environment (AWS_PROFILE locally, GitHub Actions secrets in CI).
+# Never commit access keys.
 
-bucket = "papita-tfstate"
-key    = "clients/misc-core/lab/terraform.tfstate"
-region = "us-east-1"
-
-endpoints = {
-  s3 = "http://100.64.0.61:9000"
-}
-
-skip_credentials_validation = true
-skip_requesting_account_id  = true
-skip_metadata_api_check     = true
-skip_region_validation      = true
-use_path_style              = true
+bucket       = "papita-project-tfstate-946033678981-us-east-2-an"
+key          = "clients/misc-core/lab/terraform.tfstate"
+region       = "us-east-2"
+encrypt      = true
+use_lockfile = true

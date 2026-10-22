@@ -1,8 +1,8 @@
-# Remote state: MinIO S3 API on QDevice (172.16.0.99 / Tailscale).
+# Remote state: AWS S3 in us-east-2.
 # Config lives in backend.hcl (gitignored) — see backend.hcl.example and docs/STATE.md.
 #
 #   cp backend.hcl.example backend.hcl
-#   export AWS_ACCESS_KEY_ID=raspi_admin AWS_SECRET_ACCESS_KEY=raspi_admin
+#   export AWS_PROFILE=Proxmox-AWS-Agent
 #   terraform init -migrate-state -backend-config=backend.hcl
 
 terraform {

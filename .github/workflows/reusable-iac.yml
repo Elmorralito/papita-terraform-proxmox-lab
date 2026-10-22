@@ -1,6 +1,6 @@
 # Reusable IaC connector.
 # Clients: fixture validate/plan only (ubuntu-latest).
-# Live MinIO/Proxmox plan+apply: hub only via dispatch-apply.yml / terraform.yml (papita-lab).
+# Live AWS S3 state + Proxmox plan+apply: hub only via dispatch-apply.yml / terraform.yml (papita-lab).
 
 name: reusable-iac
 
@@ -75,11 +75,11 @@ on:
       terraform_version:
         type: string
         required: false
-        default: "1.9.8"
+        default: "1.11.4"
     secrets:
-      MINIO_ACCESS_KEY:
+      AWS_TF_STATE_ACCESS_KEY_ID:
         required: false
-      MINIO_SECRET_KEY:
+      AWS_TF_STATE_SECRET_ACCESS_KEY:
         required: false
       PROXMOX_VE_API_TOKEN:
         required: false
@@ -96,9 +96,13 @@ permissions:
   contents: read
   pull-requests: write
   issues: write
+  deployments: write
 
 jobs:
   iac:
+    # State keys live on papita-tf-state. Pull requests use an empty environment
+    # so a PR workflow cannot read or write the bucket.
+    environment: ${{ github.event_name == 'pull_request' && 'papita-ci-open' || 'papita-tf-state' }}
     runs-on: ${{ inputs.use_fixture && 'ubuntu-latest' || fromJSON('["self-hosted","papita-lab"]') }}
     timeout-minutes: 30
     steps:
@@ -120,13 +124,13 @@ jobs:
             exit 1
           fi
           if [[ "$USE_FIXTURE" != "true" ]]; then
-            echo "::error::Live MinIO/Proxmox Terraform (use_fixture=false) runs only in ${HUB_REPO}. Client CI must use fixture plan (use_fixture=true)."
+            echo "::error::Live Proxmox Terraform (AWS S3 state) (use_fixture=false) runs only in ${HUB_REPO}. Client CI must use fixture plan (use_fixture=true)."
             exit 1
           fi
           echo "client fixture run ok"
 
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ inputs.source_repository || github.repository }}
           ref: ${{ inputs.source_ref || github.sha }}
@@ -209,7 +213,7 @@ jobs:
           chmod +x .github/scripts/papita_prepare_lab_runner.sh
           .github/scripts/papita_prepare_lab_runner.sh
 
-      - uses: hashicorp/setup-terraform@v4
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
         with:
           terraform_version: ${{ inputs.terraform_version }}
           terraform_wrapper: false
@@ -235,11 +239,19 @@ jobs:
             echo "TF_VAR_ostemplate=${{ inputs.ostemplate }}" >> "$GITHUB_ENV"
           fi
 
+      - name: Refuse state credentials on pull_request
+        id: state_gate
+        if: ${{ inputs.use_fixture == false && github.event_name == 'pull_request' }}
+        run: |
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+          echo "::notice::Pull requests do not receive the S3 state key. Remote Terraform runs from atlantis apply."
+
       - name: Terraform init
+        if: steps.state_gate.outputs.skip != 'true'
         working-directory: ${{ steps.paths.outputs.infra }}
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_TF_STATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_TF_STATE_SECRET_ACCESS_KEY }}
         run: |
           set -euo pipefail
           if [[ "${{ inputs.use_fixture }}" == "true" ]]; then
@@ -254,6 +266,7 @@ jobs:
 
       - name: Terraform validate
         id: validate
+        if: steps.state_gate.outputs.skip != 'true'
         working-directory: ${{ steps.paths.outputs.infra }}
         continue-on-error: true
         run: |
@@ -270,8 +283,8 @@ jobs:
         continue-on-error: true
         working-directory: ${{ steps.paths.outputs.infra }}
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_TF_STATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_TF_STATE_SECRET_ACCESS_KEY }}
           PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
           PROXMOX_VE_ENDPOINT: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
           PROXMOX_VE_INSECURE: "true"
@@ -310,8 +323,9 @@ jobs:
 
       - name: Upload plan artifact
         if: ${{ always() && !cancelled() && (inputs.command == 'plan' || inputs.command == 'apply') }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
+          retention-days: 3
           name: terraform-${{ inputs.client_id }}-${{ inputs.command }}-plan
           path: |
             ${{ inputs.client_id }}.validate.txt
@@ -454,7 +468,7 @@ jobs:
           OCI_SELF_PULL: ${{ inputs.oci_self_pull }}
           CLONE_VMID: ${{ inputs.clone_vmid }}
           HAS_PROXMOX_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN != '' }}
-          HAS_MINIO_KEY: ${{ secrets.MINIO_ACCESS_KEY != '' }}
+          HAS_TF_STATE_KEY: ${{ secrets.AWS_TF_STATE_ACCESS_KEY_ID != '' }}
         run: |
           set -euo pipefail
           echo "runner_name=${RUNNER_NAME}"
@@ -463,8 +477,8 @@ jobs:
             echo "::error::apply is blocked on GitHub-hosted runners. Use self-hosted papita-lab (docs/RUNNER.md)."
             exit 1
           fi
-          if [[ "$HAS_PROXMOX_TOKEN" != "true" || "$HAS_MINIO_KEY" != "true" ]]; then
-            echo "::error::PROXMOX_VE_API_TOKEN and MINIO_ACCESS_KEY secrets are required for apply."
+          if [[ "$HAS_PROXMOX_TOKEN" != "true" || "$HAS_TF_STATE_KEY" != "true" ]]; then
+            echo "::error::PROXMOX_VE_API_TOKEN and AWS_TF_STATE_ACCESS_KEY_ID secrets are required for apply."
             exit 1
           fi
           if [[ "$MANAGE" == "true" ]]; then
@@ -483,8 +497,8 @@ jobs:
         if: ${{ inputs.command == 'apply' && steps.validate.outcome == 'success' && steps.plan.outcome == 'success' && steps.apply_dry_run.outcome == 'success' }}
         working-directory: ${{ steps.paths.outputs.infra }}
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_TF_STATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_TF_STATE_SECRET_ACCESS_KEY }}
           PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
           PROXMOX_VE_ENDPOINT: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
           PROXMOX_VE_INSECURE: "true"

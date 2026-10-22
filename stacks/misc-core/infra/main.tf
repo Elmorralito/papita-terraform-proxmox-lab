@@ -3,15 +3,10 @@ data "terraform_remote_state" "papita_lab" {
 
   backend = "s3"
   config = {
-    bucket                      = var.hub_state_bucket
-    key                         = var.hub_state_key
-    region                      = "us-east-1"
-    endpoints                   = { s3 = var.minio_endpoint }
-    skip_credentials_validation = true
-    skip_requesting_account_id  = true
-    skip_metadata_api_check     = true
-    skip_region_validation      = true
-    use_path_style              = true
+    bucket  = var.hub_state_bucket
+    key     = var.hub_state_key
+    region  = "us-east-2"
+    encrypt = true
   }
 }
 

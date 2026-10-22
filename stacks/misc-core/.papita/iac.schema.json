@@ -23,7 +23,7 @@
         "client_id": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,62}$",
-          "description": "Stable tenant id; used in MinIO state key and tags."
+          "description": "Stable tenant id; used in the S3 state key and tags."
         },
         "env": {
           "type": "string",

@@ -6,7 +6,7 @@ contact_links:
     about: Spoke contracts, MCP reconcile, and consumer guidance.
   - name: State / backend notes
     url: https://github.com/Elmorralito/papita-terraform-proxmox-lab/blob/main/docs/STATE.md
-    about: Local → S3/MinIO state migration and secrets handling.
+    about: Local → AWS S3 state migration and secrets handling.
   - name: Companion ops repo
     url: https://github.com/Elmorralito/papita-proxmox-lab
     about: Node bootstrap, HA, and NFS attach (out of scope for this Terraform root).

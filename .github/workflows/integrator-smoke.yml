@@ -1,4 +1,4 @@
-# Hub self-test for reusable-iac connector (fixture mode, no MinIO/Proxmox).
+# Hub self-test for reusable-iac connector (fixture mode, no AWS state/Proxmox).
 
 name: integrator-smoke
 
@@ -40,5 +40,5 @@ jobs:
       oci_self_pull: true
       guest_kind: lxc
       manage: false
-      terraform_version: "1.9.8"
+      terraform_version: "1.11.4"
     secrets: inherit

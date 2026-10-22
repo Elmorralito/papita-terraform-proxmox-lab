@@ -2,7 +2,7 @@
 
 #
 
-# GitHub-hosted ubuntu-latest cannot reach MinIO (QDevice) or Proxmox APIs.
+# GitHub-hosted ubuntu-latest cannot reach Proxmox APIs.
 
 # Use a runner on a lab-reachable host with label `papita-lab`.
 
@@ -15,9 +15,7 @@
 ## Prerequisites
 
 - Repo (or org) admin to add runners
-- Host can curl MinIO `:9000` and Proxmox `:8006` (Tailscale OK)
-- `unzip` on PATH (CI installs it if missing; `hashicorp/setup-terraform` needs it)
-- MagicDNS or a LAN/Tailscale IP for `PROXMOX_VE_ENDPOINT` (CI resolves `*.ts.net` via `100.100.100.100` or pve-001 `172.16.0.101`; no passwordless sudo required)
+- Host can reach S3 (HTTPS 443) and Proxmox `:8006` (Tailscale OK)
 - `gh` authenticated: `gh auth login`
 
 ## Install (Linux x86_64 example)
@@ -51,10 +49,10 @@ gh api -X POST repos/Elmorralito/papita-terraform-proxmox-lab/actions/runners/re
 
 ## Labels
 
-| Label         | Purpose                           |
-| ------------- | --------------------------------- |
-| `self-hosted` | Default                           |
-| `papita-lab`  | Workflows that need MinIO/Proxmox |
+| Label         | Purpose                                        |
+| ------------- | ---------------------------------------------- |
+| `self-hosted` | Default                                        |
+| `papita-lab`  | Workflows that need Proxmox (and the S3 state) |
 
 Phase 2+ reusable apply jobs should use:
 
@@ -66,15 +64,15 @@ runs-on: [self-hosted, papita-lab]
 
 Configure repository or environment secrets (not in git):
 
-| Secret                                  | Use                                                                                                                                               |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | Terraform S3 backend                                                                                                                              |
-| `PROXMOX_VE_ENDPOINT`                   | Prefer a reachable IP, e.g. `https://172.16.0.101:8006/` or `https://100.64.0.101:8006/` (MagicDNS `*.ts.net` often fails on systemd-resolved) |
-| `PROXMOX_VE_API_TOKEN`                  | `user@realm!token=secret`                                                                                                                         |
-| `PROXMOX_VE_INSECURE`                   | `true` until cert matches Tailscale IP                                                                                                            |
-| `PROXMOX_SSH_PRIVATE_KEY`               | PEM for snippet SSH (optional if runner-owned `~/.ssh/id_ed25519` is readable)                                                                    |
-| `PROXMOX_SSH_PUBLIC_KEY`                | Matching public key for guest cloud-init                                                                                                          |
-| `PAPITA_CLIENT_READ_TOKEN`              | Hub `dispatch-apply`: read private client repos                                                                                                   |
+| Secret                                                          | Use                                                                            |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `AWS_TF_STATE_ACCESS_KEY_ID` / `AWS_TF_STATE_SECRET_ACCESS_KEY` | Environment `papita-tf-state` (not a repository secret). S3 state bucket only. |
+| `PROXMOX_VE_ENDPOINT`                                           | e.g. `https://100.64.0.101:8006/`                                           |
+| `PROXMOX_VE_API_TOKEN`                                          | `user@realm!token=secret`                                                      |
+| `PROXMOX_VE_INSECURE`                                           | `true` until cert matches Tailscale IP                                         |
+| `PROXMOX_SSH_PRIVATE_KEY`                                       | PEM for snippet SSH (optional if runner-owned `~/.ssh/id_ed25519` is readable) |
+| `PROXMOX_SSH_PUBLIC_KEY`                                        | Matching public key for guest cloud-init                                       |
+| `PAPITA_CLIENT_READ_TOKEN`                                      | Hub `dispatch-apply`: read private client repos                                |
 
 **SSH gotcha:** user-systemd runners run as the workstation user (e.g. `nkwn`). If
 `~/.ssh/id_ed25519` is `root:root` mode `600`, apply cannot read it and snippet
@@ -87,7 +85,7 @@ upload fails. Either `chown` the key to the runner user or set the
 | --------------------------- | -------------------------------------------------------------------------------------------- |
 | Runner `papita-lab-Nkwn-PC` | Registered with labels `self-hosted`, `papita-lab`; user systemd `papita-lab-runner.service` |
 | Install dir                 | `~/actions-runner-papita-lab`                                                                |
-| MinIO                       | Reachable via Tailscale; user `papita-tf`                                                    |
+| AWS S3 state                | Reachable over HTTPS; IAM user `papita-tf-state` via GitHub Environment                      |
 | Proxmox MCP token           | **HTTP 401** — recreate token for `mcp-agent@pam` / `mcp-cursor` (see below)                 |
 
 ### Recreate Proxmox API token (required for reconcile + live guests)

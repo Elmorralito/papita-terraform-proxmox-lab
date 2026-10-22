@@ -2,13 +2,13 @@
 
 How `papita-terraform-proxmox-lab` enables owned client repos to declare and deploy IaC on the Papita Proxmox lab without duplicating cluster truth.
 
-Related: [INTEGRATION.md](./INTEGRATION.md) (spoke contract), [STATE.md](./STATE.md) (MinIO backend).
+Related: [INTEGRATION.md](./INTEGRATION.md) (spoke contract), [STATE.md](./STATE.md) (S3 backend).
 
 ---
 
 ## 1. Problem statement
 
-Client apps (e.g. [save-ma-money](https://github.com/Elmorralito/save-ma-money), [Piggies-VetPharma-Track](https://github.com/Elmorralito/Piggies-VetPharma-Track)) need lab capacity: VMs/LXC, bridge/storage defaults, naming/VMID policy. Today those facts live only in this hub (`spoke_contract` + MinIO state). Clients have rich app CI but **no Proxmox Terraform**. The hub must expose a **stable connector** (manifest + reusable GitHub Actions + optional dispatch hook) so any owned repo can request platform assets and run plan/apply against this lab safely.
+Client apps (e.g. [save-ma-money](https://github.com/Elmorralito/save-ma-money), [Piggies-VetPharma-Track](https://github.com/Elmorralito/Piggies-VetPharma-Track)) need lab capacity: VMs/LXC, bridge/storage defaults, naming/VMID policy. Today those facts live only in this hub (`spoke_contract` + S3 state). Clients have rich app CI but **no Proxmox Terraform**. The hub must expose a **stable connector** (manifest + reusable GitHub Actions + optional dispatch hook) so any owned repo can request platform assets and run plan/apply against this lab safely.
 
 ---
 
@@ -18,11 +18,11 @@ Client apps (e.g. [save-ma-money](https://github.com/Elmorralito/save-ma-money),
 | --------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------- |
 | Thin caller + central reusable workflow (`workflow_call`) | aws-samples terraform reusable workflow; generic GHA platform repos | Single `uses:` line; version with `@v1`; inputs for dir/env                    | AWS OIDC / TFC Remote-only assumptions |
 | Cross-repo stack trigger                                  | nuvibit `repository_dispatch` / workflow-trigger                    | Hub-orchestrated apply after client signals “infra needed”                     | Heavy multi-account AWS matrices       |
-| Secrets: inherit / org secrets                            | GitHub docs + SO on reusable workflows                              | Org or hub-held MinIO/Proxmox secrets; clients pass none                       | Duplicating tokens in every client     |
-| Hub/spoke remote state                                    | This repo already                                                   | `spoke_contract` + per-client state keys under MinIO                           | Pointing clients at laptop local state |
+| Secrets: inherit / org secrets                            | GitHub docs + SO on reusable workflows                              | Org or hub-held AWS state/Proxmox secrets; clients pass none                   | Duplicating tokens in every client     |
+| Hub/spoke remote state                                    | This repo already                                                   | `spoke_contract` + per-client state keys in S3                                 | Pointing clients at laptop local state |
 | Atlantis / Terraform Cloud                                | Common enterprise                                                   | **GHA autoplan adopted** ([ATLANTIS.md](./ATLANTIS.md)); server optional later | Day-1 complexity for 2–3 private repos |
 
-**Homelab constraint:** GitHub-hosted `ubuntu-latest` cannot reach MinIO (`172.16.0.99` / Tailscale) or Proxmox `:8006` unless a **self-hosted runner** (or Tailscale Action + subnet) is on the lab network. Architecture assumes a labeled runner `runs-on: [self-hosted, papita-lab]` for plan/apply that touch state or Proxmox.
+**Homelab constraint:** GitHub-hosted `ubuntu-latest` cannot reach Proxmox `:8006` unless a **self-hosted runner** (or Tailscale Action + subnet) is on the lab network. Architecture assumes a labeled runner `runs-on: [self-hosted, papita-lab]` for plan/apply that touch state or Proxmox.
 
 ---
 
@@ -69,7 +69,7 @@ flowchart TB
 
   subgraph lab [Lab network]
     RUN[self-hosted runner papita-lab]
-    MINIO[MinIO QDevice :9000]
+    S3[AWS S3 state bucket]
     PVE[Proxmox API :8006]
   end
 
@@ -77,14 +77,14 @@ flowchart TB
   CALL -.->|optional dispatch| DH
   RW --> RUN
   DH --> RUN
-  RUN --> MINIO
+  RUN --> S3
   RUN --> PVE
-  FACTS --> MINIO
+  FACTS --> S3
 ```
 
 **State keys**
 
-| Stack        | MinIO key                                     |
+| Stack        | S3 key                                        |
 | ------------ | --------------------------------------------- |
 | Hub backbone | `proxmox-lab/lab/terraform.tfstate`           |
 | Client env   | `clients/<client_id>/<env>/terraform.tfstate` |
@@ -129,7 +129,7 @@ Validation rules (hub workflow / later OPA):
 
 **Inputs:** `client_id`, `env`, `working_directory` (default `infra`), `command` (`validate` | `plan` | `apply`), `hub_ref` (default pin).
 
-**Secrets (prefer hub/org, not client):** `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN` (when guests exist).
+**Secrets (prefer hub/org, not client):** `AWS_TF_STATE_ACCESS_KEY_ID`, `AWS_TF_STATE_SECRET_ACCESS_KEY`, `PROXMOX_VE_API_TOKEN` (when guests exist).
 
 **Outputs:** plan artifact path, `spoke_contract_version`, apply result summary.
 
@@ -196,7 +196,7 @@ Neither client has Proxmox TF today — pilot adds thin `infra/` + caller only, 
 1. **Self-hosted runner host** — workstation Tailscale, a PVE guest, or the QDevice Pi (avoid overloading QDevice; prefer small LXC/VM)?
 2. **Who holds apply authority** — **Hub only** via `dispatch-apply.yml` (`repository_dispatch` / `workflow_dispatch`). Clients run fixture plan; they must not call live `use_fixture=false` or `command=apply` on the reusable workflow.
 3. **VMID allocation** — manual in manifest vs hub registry file/PR?
-4. **MinIO creds** — rotate off `raspi_admin`; use scoped IAM user + org secret?
+4. **State creds** — done: scoped IAM user `papita-tf-state` in GitHub Environment `papita-tf-state`; MinIO is decommissioned.
 5. **Public vs private reusable workflows** — private repos need same-org access settings for `uses:`.
 
 ---
