@@ -1,0 +1,22 @@
+# gitleaks configuration: default ruleset plus repo-specific guards.
+title = "papita-terraform-proxmox-lab"
+
+[extend]
+useDefault = true
+
+# Fail on AWS key material and PEM blocks anywhere (also covered by the default
+# rules; kept explicit because plan output is posted to PRs, see PUBLIC-EXPOSURE.md H4).
+[[rules]]
+id = "papita-aws-access-key"
+description = "AWS access key id"
+regex = '''\b(AKIA|ASIA)[0-9A-Z]{16}\b'''
+tags = ["aws", "key"]
+
+[allowlist]
+description = "Lockfiles and scripts that only reference env-supplied credentials"
+paths = [
+  '''(^|/)\.terraform\.lock\.hcl$''',
+  '''(^|/)uv\.lock$''',
+  # curl -u "${TAILSCALE_API_KEY}:" — env var, not a committed secret
+  '''stacks/aws-edge/policy/merge-service-channel-acl\.sh$''',
+]

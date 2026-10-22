@@ -1,5 +1,5 @@
 # Hub-owned live plan/apply for client spokes.
-# Clients must not hold MinIO/Proxmox secrets.
+# Clients must not hold AWS state/Proxmox secrets.
 #
 # Triggers:
 #   - repository_dispatch papita-iac-plan | papita-iac-apply
@@ -81,7 +81,7 @@ jobs:
       guest_kind: ${{ steps.out.outputs.guest_kind }}
     steps:
       - name: Checkout hub (registry)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install PyYAML
         run: python3 -m pip install --user pyyaml

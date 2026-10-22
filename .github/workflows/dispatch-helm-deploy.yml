@@ -57,7 +57,7 @@ jobs:
       use_fixture: ${{ steps.out.outputs.use_fixture }}
     steps:
       - name: Checkout hub (registry)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install PyYAML
         run: python3 -m pip install --user pyyaml

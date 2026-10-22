@@ -15,7 +15,7 @@ Path: `envs/lab`
 
 ```bash
 make init validate plan
-make apply   # local state only; see docs/STATE.md for S3/MinIO
+make apply   # local state only; see docs/STATE.md for S3
 ```
 
 Provider is pinned (`bpg/proxmox` in `versions.tf`) for later guest work — not configured until a `proxmox_*` resource exists. Commit `envs/lab/.terraform.lock.hcl`.
@@ -60,8 +60,8 @@ For connecting client app repos (e.g. save-ma-money, Piggies) via reusable workf
 2. Add thin `infra/` root in the **client** repo (mirror `stacks/misc-core/infra` layout: providers, versions, fixture contract).
 3. Copy `connectors/client-caller.workflow.yml` → `.github/workflows/papita-iac.yml` and set `client_id` (fixture plan only).
 4. Copy `connectors/client-after-plan.workflow.yml` → `.github/workflows/papita-after-plan.yml` and set default `client_id` (or repo variable `PAPITA_CLIENT_ID`).
-5. Client secret **`PAPITA_HUB_DISPATCH_TOKEN`**: fine-grained PAT that can create `repository_dispatch` on this hub only (no MinIO/Proxmox keys in the client).
-6. Call hub reusable workflow with **`use_fixture: true` only**. Live MinIO/Proxmox Terraform is **not** allowed from clients.
+5. Client secret **`PAPITA_HUB_DISPATCH_TOKEN`**: fine-grained PAT that can create `repository_dispatch` on this hub only (no AWS state/Proxmox keys in the client).
+6. Call hub reusable workflow with **`use_fixture: true` only**. Live Proxmox Terraform with AWS S3 state is **not** allowed from clients.
 
 Hub self-test: `.github/workflows/integrator-smoke.yml`.
 
@@ -94,11 +94,11 @@ Hub dispatch-apply.yml
 | Client `workflow_dispatch` `hub_event=apply` | Hub apply                                                                          |
 | Hub operator                                 | `gh workflow run dispatch-apply.yml -f client_id=… -f command=apply`               |
 
-**Hub registry** (`connectors/clients.registry.yaml`): maps `client_id` → `repository`, `guest_kind` (`qemu`|`lxc`), `clone_vmid` or `ostemplate` (or `oci_self_pull: true` for module-managed OCI pulls), `apply_manage`, optional `manifest`. Clients never pass Proxmox/MinIO secrets or template IDs.
+**Hub registry** (`connectors/clients.registry.yaml`): maps `client_id` → `repository`, `guest_kind` (`qemu`|`lxc`), `clone_vmid` or `ostemplate` (or `oci_self_pull: true` for module-managed OCI pulls), `apply_manage`, optional `manifest`. Clients never pass Proxmox/AWS state secrets or template IDs.
 
 **In-hub CI stacks** (`connectors/stacks.registry.yaml`): path-triggered validate/plan/apply matrices consumed by `.github/workflows/terraform.yml` (generic `tf-validate` / `tf-plan` / `tf-apply` + live `reusable-iac`).
 
-**Hub secrets:** `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`, `PAPITA_CLIENT_READ_TOKEN`.
+**Hub secrets:** `AWS_TF_STATE_ACCESS_KEY_ID`, `AWS_TF_STATE_SECRET_ACCESS_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`, `PAPITA_CLIENT_READ_TOKEN`.
 
 **Hub Environment (optional):** on paid plans, add `environment: papita-lab-apply` to the apply job and require reviewers. Free/personal plans can omit it and gate via `PAPITA_AUTO_APPLY` / manual `hub_event=apply` only.
 
@@ -117,10 +117,10 @@ See [CI.md](./CI.md). Prefer required check **`terraform-gate`**. Selected stack
 
 ```bash
 make schema-check
-make misc-core-plan   # fixture mode — no MinIO required
+make misc-core-plan   # fixture mode — no remote state required
 ```
 
-Live hub contract (Tailscale + MinIO):
+Live hub contract (AWS S3 state):
 
 ```bash
 cd stacks/misc-core/infra

@@ -1,0 +1,40 @@
+output "state_bucket_name" {
+  value = aws_s3_bucket.state.id
+}
+
+output "state_bucket_arn" {
+  value = aws_s3_bucket.state.arn
+}
+
+output "boundary_policy_arn" {
+  value = aws_iam_policy.boundary.arn
+}
+
+output "ci_users" {
+  description = "CI IAM users. Create access keys out-of-band; store only in GitHub Environments."
+  value = {
+    tf_state     = aws_iam_user.tf_state.arn
+    tf_plan      = aws_iam_user.tf_plan.arn
+    tf_apply_aws = aws_iam_user.tf_apply_aws.arn
+  }
+}
+
+output "github_repo" {
+  description = "GitHub repository documented for CI key scope (no OIDC on Free plan)."
+  value       = var.github_repo
+}
+
+output "deferred_on_free_plan" {
+  description = "Identities and features deferred until the Paid plan / advanced features."
+  value = [
+    "oidc_provider",
+    "papita-owner",
+    "papita-admin",
+    "papita-viewer",
+    "papita-agent-ro",
+    "mfa_devices",
+    "waf_cloudfront",
+    "cloudfront_flat_rate_plan",
+    "route53domains",
+  ]
+}

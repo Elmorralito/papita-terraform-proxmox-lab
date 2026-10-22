@@ -11,11 +11,11 @@ on:
       terraform_version:
         type: string
         required: false
-        default: "1.9.8"
+        default: "1.11.4"
     secrets:
-      MINIO_ACCESS_KEY:
+      AWS_TF_STATE_ACCESS_KEY_ID:
         required: false
-      MINIO_SECRET_KEY:
+      AWS_TF_STATE_SECRET_ACCESS_KEY:
         required: false
       PROXMOX_VE_API_TOKEN:
         required: false
@@ -31,7 +31,7 @@ permissions:
   pull-requests: write
   issues: write
 
-# Serialize production applies on the shared Proxmox/MinIO runner.
+# Serialize production applies on the shared Proxmox lab runner.
 concurrency:
   group: papita-lab-tf
   cancel-in-progress: false

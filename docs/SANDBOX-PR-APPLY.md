@@ -8,7 +8,7 @@
 
 ## Why it existed
 
-`terraform plan` on PRs misses apply-time failures. Applying against production MinIO
+`terraform plan` on PRs misses apply-time failures. Applying against the production S3
 state would mutate live guests. The sandbox used a separate state key + VMID band
 850–899, then always destroyed.
 

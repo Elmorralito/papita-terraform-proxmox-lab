@@ -28,7 +28,7 @@ backend.generated.tf
 **/ci_backend_override.tf
 *.tfstate.ci
 
-# Local secret material (MinIO keys, etc.) — never commit
+# Local secret material (AWS keys, tokens, etc.) — never commit
 .secrets/
 
 # Generated Ansible inventory from k8s-ha stack
@@ -44,19 +44,17 @@ override.tf.json
 # Ignore transient lock info files created by terraform apply
 .terraform.tfstate.lock.info
 
-# Plan artifacts
+# Plan artifacts (any name: tfplan, tfplan-caa, foo.tfplan, …)
 *.tfplan
 tfplan
+tfplan-*
+**/tfplan-*
 tfplan.atlantis
 **/tfplan.atlantis
 *.atlantis-apply.txt
 
-# Include override files you do wish to add to version control using negated pattern
+# Include override files as you wish to add to version control using negated pattern
 # !example_override.tf
-
-# Include tfplan files to ignore the plan output of command: terraform plan -out=tfplan
-# example: *tfplan*
-
 # Ignore CLI configuration files
 .terraformrc
 terraform.rc

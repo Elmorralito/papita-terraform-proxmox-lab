@@ -7,7 +7,7 @@ Kubernetes HA virtual infrastructure on `pvecm-oldtimers`: API LB pair, three st
 | Working dir | `stacks/k8s-ha/infra` |
 | Default | `manage=false` (fixture / stub plan) |
 | Facts | `spoke_contract.k8s` from hub / fixture |
-| MinIO state | `clients/k8s-ha/lab/terraform.tfstate` |
+| S3 state | `clients/k8s-ha/lab/terraform.tfstate` |
 | Docs | [docs/K8S-HA.md](../../docs/K8S-HA.md) · [docs/ATLANTIS.md](../../docs/ATLANTIS.md) |
 
 ## CI / Atlantis
@@ -18,7 +18,7 @@ Kubernetes HA virtual infrastructure on `pvecm-oldtimers`: API LB pair, three st
 | Deploy | PR comment `atlantis apply` — merges, then live apply on `main` |
 | Break-glass | `gh workflow run dispatch-apply.yml -f client_id=k8s-ha -f command=apply` |
 
-Secrets (repo): `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`, and for snippet SSH either `PROXMOX_SSH_PRIVATE_KEY` + `PROXMOX_SSH_PUBLIC_KEY` **or** a runner-owned `~/.ssh/id_ed25519` (+ `.pub`). Do not leave the private key `root:root` mode 600 under the runner user's home.
+Secrets (repo): `AWS_TF_STATE_ACCESS_KEY_ID`, `AWS_TF_STATE_SECRET_ACCESS_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`, and for snippet SSH either `PROXMOX_SSH_PRIVATE_KEY` + `PROXMOX_SSH_PUBLIC_KEY` **or** a runner-owned `~/.ssh/id_ed25519` (+ `.pub`). Do not leave the private key `root:root` mode 600 under the runner user's home.
 
 ```bash
 # Fixture stub plan (no Proxmox create):
@@ -38,7 +38,7 @@ Render Ansible inventory (fixture or state):
 
 Bootstrap after live apply: [docs/K8S-BOOTSTRAP.md](../../docs/K8S-BOOTSTRAP.md).
 
-## First-time MinIO state (existing local guests)
+## First-time S3 state (existing local guests)
 
 If VMs were created with local state, migrate **once** before the first Atlantis apply (avoids recreate of VMIDs 240–246):
 
@@ -46,7 +46,7 @@ If VMs were created with local state, migrate **once** before the first Atlantis
 cd stacks/k8s-ha/infra
 cp -f backend.hcl.example backend.hcl
 printf '%s\n' 'terraform {' '  backend "s3" {}' '}' > backend.generated.tf
-# AWS_* / MINIO creds in env
+# AWS_* creds in env (AWS_PROFILE or env vars)
 terraform init -migrate-state -backend-config=backend.hcl
 terraform plan -var='use_fixture=false' -var='use_remote_state=true' -var='manage=true' -parallelism=1
 ```

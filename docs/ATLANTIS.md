@@ -66,7 +66,7 @@ or a follow-up PR (the failure comment links the Actions run).
 Hub project (`hub-lab`) is **plan-only** (no live guest apply). Live spokes today:
 `misc-core`, `k8s-ha`, `k8s-monitor`. Cross-repo clients still use `dispatch-apply.yml`.
 
-For `k8s-ha`, migrate any local `terraform.tfstate` into MinIO
+For `k8s-ha`, migrate any local `terraform.tfstate` into the S3 state bucket
 (`clients/k8s-ha/lab/terraform.tfstate`) before the first `atlantis apply` if guests
 already exist — see `stacks/k8s-ha/README.md`.
 
@@ -80,7 +80,7 @@ python3 .github/scripts/atlantis_resolve.py --all --applyable-only --json
 
 ## Secrets
 
-Same as live plan/apply: `MINIO_*`, `PROXMOX_VE_*` on the self-hosted runner jobs.
+Same as live plan/apply: `AWS_TF_STATE_*` (GitHub Environment `papita-tf-state`), `PROXMOX_VE_*` on the self-hosted runner jobs.
 
 For **snippet upload** (`proxmox_virtual_environment_file` / cloud-init on shared NFS),
 `bpg/proxmox` needs SSH to the upload node (`root@172.16.0.101`). Live apply fails closed

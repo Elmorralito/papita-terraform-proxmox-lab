@@ -28,11 +28,11 @@ labels: ["bug"]
 
 ## Environment
 
-| Item            | Value                                      |
-| --------------- | ------------------------------------------ |
-| Branch / commit | <!-- -->                                   |
-| Runtime         | `make` / `uv run` / CI                     |
-| Backend         | local / MinIO S3 (name vars only, no keys) |
+| Item            | Value                                    |
+| --------------- | ---------------------------------------- |
+| Branch / commit | <!-- -->                                 |
+| Runtime         | `make` / `uv run` / CI                   |
+| Backend         | local / AWS S3 (name vars only, no keys) |
 
 ## Logs / evidence
 

@@ -58,7 +58,7 @@ git fetch origin main
 | -------------- | ----------------------------------------------------------------------------- |
 | Python         | 3.14.7 (`.python-version`; CI via `actions/setup-python`)                     |
 | uv             | `astral-sh/setup-uv@v7`                                                       |
-| Terraform (CI) | 1.9.8 (`hashicorp/setup-terraform@v4`)                                        |
+| Terraform (CI) | 1.11.4 (`hashicorp/setup-terraform@v4`)                                       |
 | checkout       | `actions/checkout@v7`                                                         |
 | Gitleaks       | `gitleaks/gitleaks-action` SHA-pinned v3                                      |
 | CodeQL / SARIF | `github/codeql-action` SHA-pinned                                             |

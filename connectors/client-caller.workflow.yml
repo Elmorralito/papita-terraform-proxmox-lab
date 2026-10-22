@@ -1,5 +1,5 @@
 # Copy into a client repo as `.github/workflows/papita-iac.yml`.
-# Fixture validate/plan only — no MinIO/Proxmox secrets in the client.
+# Fixture validate/plan only — no AWS state/Proxmox secrets in the client.
 #
 # After a successful plan on main/master, copy also:
 #   connectors/client-after-plan.workflow.yml → .github/workflows/papita-after-plan.yml

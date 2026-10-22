@@ -1,0 +1,37 @@
+# Requires Secret route53-certmanager (access-key-id / secret-access-key) out-of-band.
+# IAM user papita-certmanager — ChangeResourceRecordSets only on the public zone.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-route53
+spec:
+  acme:
+    email: admin@agroinversionesrbsas.com
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-route53-account-key
+    solvers:
+      - dns01:
+          route53:
+            region: us-east-2
+            hostedZoneID: Z0579444GNNFF8XNECAZ
+            accessKeyIDSecretRef:
+              name: route53-certmanager
+              key: access-key-id
+            secretAccessKeySecretRef:
+              name: route53-certmanager
+              key: secret-access-key
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-agroinversionesrbsas-com
+  namespace: envoy-gateway-system
+spec:
+  secretName: wildcard-agroinversionesrbsas-com
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-route53
+  dnsNames:
+    - "agroinversionesrbsas.com"
+    - "*.agroinversionesrbsas.com"
