@@ -6,12 +6,12 @@ Follow-on plan for [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md). T
 
 ## Phase 0 — Foundations (now → ~1 session)
 
-| #   | Task                                               | Exit check                      | Status                                                               |
-| --- | -------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------- |
-| 0.1 | Hub MinIO state healthy                            | `terraform plan` envs/lab clean | Done                                                                 |
-| 0.2 | Scoped MinIO user `papita-tf`; keys in `.secrets/` | List bucket with new user       | Done                                                                 |
-| 0.3 | Self-hosted runner `papita-lab`                    | Runner online                   | **Done** — `papita-lab-Nkwn-PC` + user systemd                       |
-| 0.4 | MCP reconcile → `live_reconciled=true`             | Meta flag true                  | **Done** (2026-09-21) — PVE 9.2.2, 4/4 nodes, storage + guests match |
+| #   | Task                                                        | Exit check                      | Status                                                               |
+| --- | ----------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------- |
+| 0.1 | Hub S3 state healthy                                        | `terraform plan` envs/lab clean | Done                                                                 |
+| 0.2 | Scoped IAM user `papita-tf-state`; keys in a GH Environment | List bucket with new user       | Done                                                                 |
+| 0.3 | Self-hosted runner `papita-lab`                             | Runner online                   | **Done** — `papita-lab-Nkwn-PC` + user systemd                       |
+| 0.4 | MCP reconcile → `live_reconciled=true`                      | Meta flag true                  | **Done** (2026-09-21) — PVE 9.2.2, 4/4 nodes, storage + guests match |
 
 **Deliverable:** trusted state + network path for CI.
 
@@ -40,7 +40,7 @@ Follow-on plan for [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md). T
 | 2.2 | Apply path in reusable-iac (blocked on GitHub-hosted) | Requires secrets + non-GH runner            | Done — hub-only gate                                 |
 | 2.3 | Optional dispatch-apply                               | Hub clones client; plan/apply on papita-lab | **Done** — registry + Environment `papita-lab-apply` |
 | 2.4 | Pilot client `save-ma-money` (external repo)          | Fixture plan via hub dispatch               | Done (scaffold; examples/ removed)                   |
-| 2.5 | Client state key in MinIO                             | After first live apply                      | Pending                                              |
+| 2.5 | Client state key in S3                                | After first live apply                      | Pending                                              |
 
 **Deliverable:** one real client workload on Proxmox via the integrator.
 
@@ -51,7 +51,7 @@ Follow-on plan for [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md). T
 | #   | Task                                                            | Exit check                          |
 | --- | --------------------------------------------------------------- | ----------------------------------- |
 | 3.1 | VMID registry (YAML in hub) + CI collision check                | Duplicate VMID fails validate       |
-| 3.2 | Scoped MinIO user per client prefix (optional)                  | Least privilege on `clients/<id>/*` |
+| 3.2 | Scoped IAM policy per client prefix (optional)                  | Least privilege on `clients/<id>/*` |
 | 3.3 | Pilot #2: Piggies-VetPharma-Track                               | Second tenant on same pattern       |
 | 3.4 | PR plan comments / artifact retention                           | Reviewers see plan without SSH      |
 | 3.5 | Tag reusable workflows `v1` / `v1.x`; changelog contract breaks | Clients pin `@v1`                   |
@@ -80,9 +80,9 @@ Follow-on plan for [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md). T
 
 ## Success metrics
 
-| Metric                                      | Target                                       |
-| ------------------------------------------- | -------------------------------------------- |
-| Time to onboard new client                  | &lt; 1 day (manifest + caller + first plan)  |
-| Secrets in client repos for Proxmox/MinIO   | Zero for apply-via-dispatch path             |
-| Hub `spoke_contract` breakage               | Semver / `contract_version` bump + changelog |
-| Accidental infra guest recreation (100/101) | Never                                        |
+| Metric                                        | Target                                       |
+| --------------------------------------------- | -------------------------------------------- |
+| Time to onboard new client                    | &lt; 1 day (manifest + caller + first plan)  |
+| Secrets in client repos for Proxmox/AWS state | Zero for apply-via-dispatch path             |
+| Hub `spoke_contract` breakage                 | Semver / `contract_version` bump + changelog |
+| Accidental infra guest recreation (100/101)   | Never                                        |

@@ -7,6 +7,9 @@ and wire scrape credentials into the cluster.
 Canonical ops tree: `papita-proxmox-lab/deploy/setup/misc/monitoring/`
 (`papita-sync-k8s-monitor.sh`, `papita-qdevice-grafana.sh`).
 
+Prometheus rule files under `addons/prometheus/rules/` (including `public-edge.yml` for
+Envoy Gateway once the public plane is up) are loaded via `prometheus.yml` `rule_files`.
+
 ## 1. On the CT — Docker + Compose files
 
 ```bash

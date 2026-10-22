@@ -12,7 +12,7 @@ delete_source_branch_on_merge: true
 projects:
   - name: hub-lab
     dir: envs/lab
-    terraform_version: v1.9.8
+    terraform_version: v1.11.4
     autoplan:
       enabled: true
       when_modified:
@@ -24,7 +24,7 @@ projects:
 
   - name: misc-core
     dir: stacks/misc-core/infra
-    terraform_version: v1.9.8
+    terraform_version: v1.11.4
     autoplan:
       enabled: true
       when_modified:
@@ -37,7 +37,7 @@ projects:
 
   - name: k8s-ha
     dir: stacks/k8s-ha/infra
-    terraform_version: v1.9.8
+    terraform_version: v1.11.4
     autoplan:
       enabled: true
       when_modified:
@@ -53,7 +53,7 @@ projects:
 
   - name: k8s-monitor
     dir: stacks/k8s-monitor/infra
-    terraform_version: v1.9.8
+    terraform_version: v1.11.4
     autoplan:
       enabled: true
       when_modified:
@@ -63,6 +63,28 @@ projects:
         - "../../../modules/lxc-guest/**/*.tf"
         - "../.papita/iac.yaml"
     workflow: papita-spoke-live
+    apply_requirements: [mergeable]
+
+  - name: aws-bootstrap
+    dir: stacks/aws-bootstrap/infra
+    terraform_version: v1.11.4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+    workflow: papita-aws-bootstrap
+    apply_requirements: [mergeable]
+
+  - name: aws-edge
+    dir: stacks/aws-edge/infra
+    terraform_version: v1.11.4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+    workflow: papita-aws-edge
     apply_requirements: [mergeable]
 
 workflows:
@@ -76,6 +98,30 @@ workflows:
     apply:
       steps:
         - run: echo "hub-lab is plan-only via Atlantis (no guest apply)."
+        - run: exit 1
+
+  papita-aws-bootstrap:
+    plan:
+      steps:
+        - run: cp -f backend.hcl.example backend.hcl
+        - init
+        - plan:
+            extra_args: ["-input=false", "-no-color"]
+    apply:
+      steps:
+        - run: 'echo "aws-bootstrap is owner-applied only (no OIDC apply role on Free plan)."'
+        - run: exit 1
+
+  papita-aws-edge:
+    plan:
+      steps:
+        - run: cp -f backend.hcl.example backend.hcl
+        - init
+        - plan:
+            extra_args: ["-input=false", "-no-color"]
+    apply:
+      steps:
+        - run: 'echo "aws-edge apply is owner-gated until CI keys exist; use local apply."'
         - run: exit 1
 
   papita-spoke-live:

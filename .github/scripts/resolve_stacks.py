@@ -94,7 +94,7 @@ def enrich_from_clients(stack_id: str, stack: dict, clients: dict) -> dict:
         "hub_plan": as_bool(stack.get("hub_plan"), False),
         "apply_on_main": as_bool(stack.get("apply_on_main"), False),
         "sandbox_apply_on_pr": as_bool(stack.get("sandbox_apply_on_pr"), False),
-        # Production state key under MinIO (sandbox inserts /pr-<N>/ before filename).
+        # Production state key in AWS S3 (sandbox inserts /pr-<N>/ before filename).
         "state_key": str(
             stack.get("state_key")
             or entry.get("state_key")

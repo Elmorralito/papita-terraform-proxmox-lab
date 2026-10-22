@@ -1,0 +1,21 @@
+locals {
+  enabled = var.domain_name != ""
+
+  apex        = var.domain_name
+  wildcard    = local.enabled ? "*.${local.apex}" : ""
+  origin_host = local.enabled ? "origin.${local.apex}" : ""
+  cognito_pref = var.cognito_domain_prefix != "" ? var.cognito_domain_prefix : (
+    local.enabled ? "papita-${replace(local.apex, ".", "-")}" : ""
+  )
+
+  app_fqdns = local.enabled ? [for h in var.app_hostnames : "${h}.${local.apex}"] : []
+
+  # Managed CloudFront policy IDs (AWS global, documented in PUBLIC-EXPOSURE.md §2).
+  cf_cache_disabled   = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad"
+  cf_cache_optimized  = "658327ea-f89d-4fab-a63d-7e88639e58f6"
+  cf_origin_allviewer = "216adef6-5c7f-47e4-b989-5492eafa07d3"
+  cf_security_headers = "67f7725c-6f97-4210-82d7-5512b31e9d03"
+
+  relay_enabled      = local.enabled && var.enable_relay
+  cloudfront_enabled = local.relay_enabled
+}

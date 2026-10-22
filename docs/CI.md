@@ -11,8 +11,8 @@ One orchestrator workflow drives **generic** actions over **changed stacks**
 | Resolver       | `.github/scripts/resolve_stacks.py`    | Diff → JSON matrices                                             |
 | Orchestrator   | `.github/workflows/terraform.yml`      | Wire detect → validate → plan → policy → atlantis-plan → gate    |
 | Validate       | `.github/workflows/tf-validate.yml`    | `fmt` + schema + `terraform validate` (matrix)                   |
-| Plan           | `.github/workflows/tf-plan.yml`        | Fixture (ubuntu) + hub MinIO (papita-lab)                        |
-| Live plan      | `.github/workflows/reusable-iac.yml`   | MinIO + Proxmox spoke plan (matrix)                              |
+| Plan           | `.github/workflows/tf-plan.yml`        | Fixture (ubuntu) + hub S3 state (papita-lab)                     |
+| Live plan      | `.github/workflows/reusable-iac.yml`   | S3 state + Proxmox spoke plan (matrix)                           |
 | Policy         | `.github/workflows/tf-policy.yml`      | OPA/Conftest + Checkov + Trivy (FOSS)                            |
 | Atlantis plan  | `.github/workflows/atlantis-plan.yml`  | GHA-native autoplan from `atlantis.yaml`                         |
 | Atlantis apply | `.github/workflows/atlantis-apply.yml` | Comment `atlantis apply` → merge → apply on main → delete branch |
@@ -63,19 +63,19 @@ Empty plan matrices → job `skipped` (OK). That is distinct from skip-after-ups
 | `detect-stacks`  | `ubuntu-latest`             | Resolve matrices from git diff + stacks registry |
 | `validate`       | `ubuntu-latest`             | Generic fmt/schema/validate for selected stacks  |
 | `plan-fixture`   | `ubuntu-latest`             | Offline plans for selected fixture stacks        |
-| `plan-hub`       | `[self-hosted, papita-lab]` | Hub MinIO plan when hub stack selected           |
+| `plan-hub`       | `[self-hosted, papita-lab]` | Hub S3 plan when hub stack selected              |
 | `plan-live`      | `[self-hosted, papita-lab]` | Live spoke plans (e.g. misc-core) when selected  |
 | `policy`         | `ubuntu-latest`             | Conftest (OPA) + Checkov + Trivy config          |
 | `atlantis-plan`  | ubuntu / `papita-lab`       | Automatic Atlantis autoplan (`atlantis.yaml`)    |
 | `terraform-gate` | `ubuntu-latest`             | Aggregate; also passes when no TF changes        |
 
-### Required secrets (repo)
+### Required secrets
 
-| Secret                                         | Used by                                   |
-| ---------------------------------------------- | ----------------------------------------- |
-| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY`        | Hub + live plan/apply                     |
-| `PROXMOX_VE_API_TOKEN` / `PROXMOX_VE_ENDPOINT` | Live plan/apply (`TF_VAR_*`)              |
-| `PAPITA_CLIENT_READ_TOKEN`                     | `dispatch-apply` for private client repos |
+| Secret                                                          | Used by                                                             |
+| --------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `AWS_TF_STATE_ACCESS_KEY_ID` / `AWS_TF_STATE_SECRET_ACCESS_KEY` | Environment `papita-tf-state` only. Not injected on `pull_request`. |
+| `PROXMOX_VE_API_TOKEN` / `PROXMOX_VE_ENDPOINT`                  | Live plan/apply (`TF_VAR_*`)                                        |
+| `PAPITA_CLIENT_READ_TOKEN`                                      | `dispatch-apply` for private client repos                           |
 
 ### Branch protection
 
@@ -119,8 +119,8 @@ TF_DATA_DIR=/tmp/tf-ci make misc-core-plan
 /bin/bash .github/scripts/tf_policy_gate.sh   # needs network for Conftest download
 python3 .github/scripts/atlantis_resolve.py --all --applyable-only --json
 
-# Hub MinIO plan (needs Tailscale + .secrets/minio-tf.env):
-set -a && source .secrets/minio-tf.env && set +a
+# Hub S3 plan (uses the AWS CLI profile; do not put keys in the shell history):
+export AWS_PROFILE=Proxmox-AWS-Agent
 cd envs/lab && cp backend.hcl.example backend.hcl
 TF_DATA_DIR=/tmp/tf-hub terraform init -reconfigure -backend-config=backend.hcl
 TF_DATA_DIR=/tmp/tf-hub terraform plan

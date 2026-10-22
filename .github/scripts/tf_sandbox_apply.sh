@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ephemeral PR sandbox: apply against an isolated MinIO state key, then destroy.
+# Ephemeral PR sandbox: apply against an isolated S3 state key, then destroy.
 # Modes: MODE=apply (plan+apply) | MODE=destroy (teardown only).
 # See docs/SANDBOX-PR-APPLY.md
 #
@@ -61,7 +61,7 @@ pick_sandbox_vmid() {
   local prefer=$((850 + (PR_NUMBER % 50)))
   local want_suffix="-pr-${PR_NUMBER}"
   local endpoint="${PROXMOX_VE_ENDPOINT:-}"
-  local token="FAKESECRET_a3b4c5d6e7f8g9h0i1j2"
+  local token="${PROXMOX_VE_API_TOKEN:-}"
   local resources=""
 
   if [[ -n "$endpoint" && -n "$token" ]]; then
@@ -143,14 +143,13 @@ export TF_VAR_sandbox_pr="${PR_NUMBER}"
 
 drop_state_objects() {
   if command -v aws >/dev/null 2>&1 && [[ -n "${AWS_ACCESS_KEY_ID:-}" ]]; then
-    ENDPOINT=$(awk -F'"' '/s3[[:space:]]*=/ {print $2; exit}' backend.hcl.example || true)
     BUCKET=$(awk -F'"' '/^bucket/ {print $2; exit}' backend.hcl.example || true)
-    if [[ -n "$ENDPOINT" && -n "$BUCKET" ]]; then
-      aws --endpoint-url "$ENDPOINT" s3 rm "s3://${BUCKET}/${SANDBOX_STATE_KEY}" || true
-      aws --endpoint-url "$ENDPOINT" s3 rm "s3://${BUCKET}/${SANDBOX_STATE_KEY}.tflock" || true
+    if [[ -n "$BUCKET" ]]; then
+      aws s3 rm "s3://${BUCKET}/${SANDBOX_STATE_KEY}" --region us-east-2 || true
+      aws s3 rm "s3://${BUCKET}/${SANDBOX_STATE_KEY}.tflock" --region us-east-2 || true
     fi
   else
-    echo "::notice::aws CLI unavailable — MinIO PR state key may remain until manual delete"
+    echo "::notice::aws CLI unavailable — PR state key may remain until manual delete"
   fi
 }
 
@@ -203,7 +202,7 @@ destroy_code=${PIPESTATUS[0]}
 set -e
 echo "::endgroup::"
 if [[ "$destroy_code" -ne 0 ]]; then
-  echo "::error::Sandbox destroy failed (exit ${destroy_code}). Check Proxmox guests named *-pr-${PR_NUMBER} and MinIO key ${SANDBOX_STATE_KEY}."
+  echo "::error::Sandbox destroy failed (exit ${destroy_code}). Check Proxmox guests named *-pr-${PR_NUMBER} and S3 key ${SANDBOX_STATE_KEY}."
   exit 1
 fi
 echo "destroy succeeded"

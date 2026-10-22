@@ -1,0 +1,101 @@
+// Merge into the live Tailscale ACL (papita-proxmox-lab / admin console).
+// Security goal: service channel is isolated from maintenance (T1 / §13.5 / §17.11).
+// HuJSON — trailing commas allowed.
+{
+  // Ensure these exist alongside existing tagOwners (do not remove maintenance tags).
+  "tagOwners": {
+    "tag:k8s-operator": ["autogroup:admin"],
+    "tag:k8s": ["tag:k8s-operator"],
+    "tag:k8s-public-gw": ["tag:k8s-operator"],
+    "tag:aws-edge": ["autogroup:admin"],
+  },
+
+  "grants": [
+    // Service channel ONLY. Do not add 172.16.0.0/16 or maintenance tags here.
+    {
+      "src": ["tag:aws-edge"],
+      "dst": ["tag:k8s-public-gw"],
+      "ip": ["tcp:443"],
+    },
+  ],
+
+  "autoApprovers": {
+    "routes": {},
+  },
+
+  "hosts": {
+    "openwrt": "172.16.0.1",
+    "minio-qdev": "172.16.0.99",
+    "truenas": "172.16.0.100",
+    "pve-001": "172.16.0.101",
+    "pve-002": "172.16.0.102",
+    "pve-003": "172.16.0.103",
+    "pve-004": "172.16.0.104",
+    "pg-misc-core": "172.16.20.10",
+    "monitor": "172.16.20.11",
+    "k8s-api-vip": "172.16.30.10",
+    "k8s-cp-01": "172.16.30.21",
+    "k8s-worker-01": "172.16.30.31",
+    "ingress-lan": "172.16.30.50",
+  },
+
+  "tests": [
+    {
+      "src": "tag:aws-edge",
+      "proto": "tcp",
+      "accept": ["tag:k8s-public-gw:443"],
+      "deny": [
+        "tag:k8s-public-gw:80",
+        "tag:k8s-public-gw:22",
+        "tag:k8s:443",
+        "tag:k8s-operator:443",
+        "pve-001:8006",
+        "pve-002:22",
+        "pve-003:8006",
+        "pve-004:22",
+        "minio-qdev:9000",
+        "truenas:443",
+        "openwrt:22",
+        "openwrt:443",
+        "k8s-api-vip:6443",
+        "k8s-cp-01:6443",
+        "k8s-worker-01:10250",
+        "ingress-lan:443",
+        "pg-misc-core:5432",
+        "monitor:3000",
+        "monitor:9090",
+        "monitor:9093",
+        "tag:private-node:22",
+        "tag:pve-oldtimers-cluster:22",
+      ],
+    },
+    {
+      "src": "tag:k8s-public-gw",
+      "deny": [
+        "tag:aws-edge:443",
+        "tag:aws-edge:22",
+        "pve-001:8006",
+        "minio-qdev:9000",
+        "k8s-api-vip:6443",
+        "pg-misc-core:5432",
+        "openwrt:22",
+      ],
+    },
+    // Note: autogroup:member is not valid on this Personal tailnet — omit.
+  ],
+
+  // sshTests: only tagged srcs are accepted on this Personal tailnet
+  // (autogroup:admin as sshTests src is rejected by the API).
+  "sshTests": [
+    {
+      "src": "tag:aws-edge",
+      "dst": ["tag:pve-oldtimers-cluster", "tag:k8s-public-gw"],
+      "deny": ["root"],
+    },
+    {
+      "src": "tag:k8s-public-gw",
+      "dst": ["tag:pve-oldtimers-cluster"],
+      "deny": ["root"],
+    },
+  ],
+}

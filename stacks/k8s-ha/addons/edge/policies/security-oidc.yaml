@@ -1,0 +1,30 @@
+# Hub OIDC policy — apps attach HTTPRoutes; they must not weaken this.
+# clientID from: terraform output cognito_client_id
+# issuer from: terraform output cognito_issuer_url
+#
+# Cognito Hosted UI is cross-site (*.amazoncognito.com → piggies.*). Without
+# SameSite=None the OauthNonce/CodeVerifier cookies are often dropped on the
+# callback navigation → Envoy returns "OAuth flow failed."
+# Prefer host-scoped cookies (no cookieDomain) until a second app needs SSO.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: public-oidc
+  namespace: envoy-gateway-system
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: public
+  oidc:
+    provider:
+      issuer: "https://cognito-idp.us-east-2.amazonaws.com/us-east-2_4Sn5f2nrL"
+    clientID: "33pfj5cgros69124hj1h00jg6i"
+    clientSecret:
+      name: cognito-client
+    cookieConfig:
+      # Required for Cognito Hosted UI (cross-site) callback to keep CSRF/PKCE cookies.
+      sameSite: None
+    # Must match a route on this Gateway (piggies callback is registered in Cognito).
+    redirectURL: "https://piggies.agroinversionesrbsas.com/oauth2/callback"
+    logoutPath: "/logout"

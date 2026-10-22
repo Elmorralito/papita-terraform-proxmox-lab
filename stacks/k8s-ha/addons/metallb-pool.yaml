@@ -5,6 +5,8 @@ metadata:
   namespace: metallb-system
 spec:
   # Application ingress / Service LB only — never include API VIP 172.16.30.10.
+  # .50 = LAN ingress-nginx; .51 reserved for optional Envoy public Gateway LAN tests
+  # (Option H: no WAN DNAT — Tailscale tag:k8s-public-gw is the internet path).
   addresses:
     - 172.16.30.50-172.16.30.59
   autoAssign: true

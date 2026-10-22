@@ -1,8 +1,25 @@
 # Implementation strategy: public HTTPS exposure (option H)
 
-> Status: **strategy only**. This document plans _how and where to start_; it implements nothing.
-> It is derived from the research in [PUBLIC-EXPOSURE.md](./PUBLIC-EXPOSURE.md) (section references
-> like "R §17" point there). Remove the `[AI-DRAFT]` tag after review.
+> Status: **implementation in progress** (updated 2026-10-22). Pilot path is live for
+> `piggies.agroinversionesrbsas.com`: CloudFront → IPv6 relay → Tailscale → Envoy → Cognito OIDC
+> (302 Hosted UI with `X-Origin-Verify`). Code: `stacks/aws-bootstrap`, `stacks/aws-edge`,
+> `stacks/k8s-ha/addons/edge/`. This document remains the wave plan; research detail stays in
+> [PUBLIC-EXPOSURE.md](./PUBLIC-EXPOSURE.md).
+>
+> **Still open in-lab:** Cognito Google/GitHub + PreSignUp ([`FEDERATION.md`](../stacks/aws-edge/FEDERATION.md)),
+> platform invite principal, Canal before a second public app, Piggies public cutover (app repo).
+>
+> **Scope (2026-10-19):** the project is the new AWS experience on the Free plan. AWS Shield, IAM Access Analyzer, and Amazon GuardDuty are out of scope until advanced AWS features are activated. Do not add them to the baseline, `aws-bootstrap`, or the edge. Policy checks use the IAM Policy Simulator and CloudTrail.
+>
+> **Amendment A (2026-10-19)** supersedes conflicting text below (details in PUBLIC-EXPOSURE.md "Amendment A"):
+>
+> - Project Region is **`us-east-2`**. `us-east-1` is used only for the CloudFront ACM certificate (aliased provider).
+> - **No WAF** (not available with CloudFront in this project) and **no flat-rate plan** (Free plan ineligible): CloudFront is pay-as-you-go. Edge controls: geo restriction, Envoy rate limit, Cognito TOTP, origin header secret, relay SG limited to CloudFront ranges.
+> - **No OIDC** (`iam:*Provider*` denied): CI uses scoped IAM users in GitHub Environments, rotated every 90 days.
+> - **Domain bought externally**; Route 53 only hosts the zone. No Route 53 DNSSEC.
+> - **MinIO is decommissioned**, not mirrored; replace the nightly S3→MinIO mirror with an encrypted offsite state backup (the Free plan ends **2027-04-19**).
+> - **CNI is Flannel**; Wave 4 includes **Canal** for NetworkPolicy before the second public app.
+> - Root has no credentials. **MFA setup is postponed** (not supported on the Free plan): gate G1 and tests T-A/T-B/T-C are deferred until the plan is upgraded; the agent keeps the `aws login` profile in the meantime (read-only use, changes via pull requests). Use a passkey/2-step on the social sign-in provider.
 
 ## 1. Goal and definition of done
 
@@ -10,7 +27,7 @@
 through:
 
 - Route 53
-- CloudFront (Free flat-rate plan)
+- CloudFront (pay-as-you-go; the flat-rate plan is unavailable on the Free account plan)
 - an IPv6-only EC2 relay
 - Tailscale
 - Envoy Gateway
@@ -67,7 +84,7 @@ Start in two parallel tracks, both with **no AWS spend**:
 
      (R §14)
 - **Track 2 (new AWS account foundation):**
-  1. R §18 **Phases A–C**: account, root hardening, owner, admin role, baseline, Budget.
+  1. R §18 **Phases A–C**: account, root hardening, owner, admin role, baseline, Budget. Skip C4 (Access Analyzer).
   2. R §18 **Phase D**: the three MFA tests (T-A/T-B/T-C). **This is the first decision gate.**
 
 Why here: these items are cheap, unblock everything else, and stay valuable even if the edge design
@@ -77,16 +94,16 @@ changes later.
 
 Each wave ends with a gate (§6). Effort is a rough estimate for one person working part-time.
 
-| Wave  | Name                                  | Main outcomes                                                                                                                                                                                                                              | Repos                                     | AWS spend                    | Effort (rough) |
-| ----- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- | ---------------------------- | -------------- |
-| **0** | Security debt & prerequisites         | Track 1 items; Terraform pinned to ≥ 1.11 in all ~20 places; CI concurrency per stack; tightened Tailscale grants (T2) with policy in git and tests in **report-only** mode                                                                | terraform, proxmox-lab, Piggies           | $0                           | 1–2 weeks      |
-| **1** | AWS account foundation                | R §18 A–D done; MFA path decided (gate G1)                                                                                                                                                                                                 | — (manual)                                | ~$0                          | 1–2 evenings   |
-| **2** | Bootstrap IaC, state migration, agent | `stacks/aws-bootstrap` (manual apply); hub + Proxmox stacks state → S3 with `use_lockfile`; nightly S3→MinIO mirror; OIDC CI roles; registry/schema support for AWS stacks; agent enabled read-only (R §18 E–F)                            | terraform                                 | < $1/mo                      | 1–2 weeks      |
-| **3** | Edge spikes (throwaway)               | Spike S1: IPv6-only relay + Tailscale + DERP to a test service. Spike S2: Envoy Gateway + Cognito OIDC on the tailnet. Spike S3: CloudFront Free-plan feature check (gate G2)                                                              | scratch branches / console                | cents (on-demand, torn down) | 3–5 evenings   |
-| **4** | Cluster public plane (private)        | Domain purchased; Gateway API + Envoy Gateway (ClusterIP); cert-manager + LE wildcard via Route 53; Tailscale operator exposing the Gateway as `tag:k8s-public-gw`; shared OIDC/rate-limit policies; NetworkPolicy enforcement if feasible | terraform (addons), proxmox-lab (tailnet) | domain $16 (once)            | 1–2 weeks      |
-| **5** | AWS edge via Terraform                | `stacks/aws-edge`: DNS, ACM, Cognito, relay (on-demand), CloudFront + WAF, Free plan subscription; "hello" route first, then verification suite (gate G3)                                                                                  | terraform                                 | ≈ $3/mo on-demand            | 1–2 weeks      |
-| **6** | Piggies go-live                       | `HTTPRoute` + `values.public.yaml` via the Helm integrator; soft launch to the owner only, then known users; alerts and runbooks (gate G4)                                                                                                 | Piggies, terraform                        | same                         | ~1 week        |
-| **7** | Optimize & commit                     | After ≥ 2–4 weeks stable: buy the 1-yr RI; Access Analyzer policy trim; weekly drift plan; migrate LAN ingress off ingress-nginx; review DNSSEC / Tier 2 / lab IPv6                                                                        | all                                       | → ≈ $41.70/yr steady state   | ongoing        |
+| Wave  | Name                                  | Main outcomes                                                                                                                                                                                                                                                                                                                 | Repos                                     | AWS spend                    | Effort (rough) |
+| ----- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ---------------------------- | -------------- |
+| **0** | Security debt & prerequisites         | Track 1 items; Terraform pinned to ≥ 1.11 in all ~20 places; CI concurrency per stack; tightened Tailscale grants (T2) with policy in git and tests in **report-only** mode                                                                                                                                                   | terraform, proxmox-lab, Piggies           | $0                           | 1–2 weeks      |
+| **1** | AWS account foundation                | R §18 A–D done, except Access Analyzer (C4); MFA path **postponed** (gate G1 deferred until the plan is upgraded)                                                                                                                                                                                                             | — (manual)                                | ~$0                          | 1–2 evenings   |
+| **2** | Bootstrap IaC, state migration, agent | `stacks/aws-bootstrap` (manual apply); hub + Proxmox stacks state → S3 with `use_lockfile` (done 2026-10-19); MinIO removed, encrypted offsite state backup instead of a mirror; scoped IAM-user CI keys (no OIDC); registry/schema support for AWS stacks; agent enabled read-only (R §18 E–F)                               | terraform                                 | < $1/mo                      | 1–2 weeks      |
+| **3** | Edge spikes (throwaway)               | Spike S1: IPv6-only relay + Tailscale + DERP to a test service. Spike S2: Envoy Gateway + Cognito OIDC on the tailnet. Spike S3: CloudFront Free-plan feature check (gate G2)                                                                                                                                                 | scratch branches / console                | cents (on-demand, torn down) | 3–5 evenings   |
+| **4** | Cluster public plane (private)        | Domain purchased; Gateway API + Envoy Gateway (ClusterIP); cert-manager + LE wildcard via Route 53; Tailscale operator exposing the Gateway as `tag:k8s-public-gw`; shared OIDC/rate-limit policies; NetworkPolicy enforcement via **Canal** (Flannel + Calico policy; CNI confirmed as Flannel) before the second public app | terraform (addons), proxmox-lab (tailnet) | domain $16 (once)            | 1–2 weeks      |
+| **5** | AWS edge via Terraform                | `stacks/aws-edge`: DNS, ACM, Cognito, relay (on-demand), CloudFront pay-as-you-go (no WAF, no plan subscription); "hello" route first, then verification suite (gate G3)                                                                                                                                                      | terraform                                 | ≈ $3/mo on-demand            | 1–2 weeks      |
+| **6** | Piggies go-live                       | `HTTPRoute` + `values.public.yaml` via the Helm integrator; soft launch to the owner only, then known users; alerts and runbooks (gate G4)                                                                                                                                                                                    | Piggies, terraform                        | same                         | ~1 week        |
+| **7** | Optimize & commit                     | After ≥ 2–4 weeks stable: buy the 1-yr RI; trim agent/CI policies from CloudTrail with the Policy Simulator; weekly drift plan; migrate LAN ingress off ingress-nginx; review DNSSEC / Tier 2 / lab IPv6                                                                                                                      | all                                       | → ≈ $41.70/yr steady state   | ongoing        |
 
 ## 5. Critical path and dependencies
 
@@ -205,14 +222,15 @@ Guardrails:
 - Don't **attach a public IPv4** to anything, even "temporarily", outside a costed spike.
 - Don't **start Tier 2 / EFS / DNSSEC / LAN ingress migration** before go-live.
 - Don't **change the OpenWrt router** for this project; option H needs no inbound rules.
+- Don't **enable AWS Shield, IAM Access Analyzer, or GuardDuty** until advanced AWS features are activated.
 
 ## 12. First two weeks at a glance
 
-| Day(s) | Track 1 (repos)                                                 | Track 2 (AWS)                                                             |
-| ------ | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| 1      | Verify/rotate the MinIO credential; confirm the CNI             | Create account; root hardening; Budget                                    |
-| 2–3    | Piggies cookie/origin/docs hardening PR                         | Owner user, admin role, MFA devices; baseline (CloudTrail, Analyzer, BPA) |
-| 4–5    | Actions SHA pinning + `permissions` + CODEOWNERS PRs            | Workstation setup; MFA tests T-A/B/C → **G1**                             |
-| 6–8    | Terraform ≥ 1.11 bump PR; CI concurrency per stack              | Draft `stacks/aws-bootstrap` (plan only)                                  |
-| 9–10   | Tailscale policy in git with tests (report-only); narrow grants | Apply `aws-bootstrap`; Policy Simulator checks                            |
-| 11–14  | State migration, hub first, then each stack                     | Agent enablement (read-only) → start Wave 3 spikes                        |
+| Day(s) | Track 1 (repos)                                                 | Track 2 (AWS)                                                                                       |
+| ------ | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 1      | Verify/rotate the MinIO credential; confirm the CNI             | Create account; root hardening; Budget                                                              |
+| 2–3    | Piggies cookie/origin/docs hardening PR                         | Owner user, admin role, MFA devices; baseline (CloudTrail, S3 Block Public Access, password policy) |
+| 4–5    | Actions SHA pinning + `permissions` + CODEOWNERS PRs            | Workstation setup; MFA tests T-A/B/C → **G1**                                                       |
+| 6–8    | Terraform ≥ 1.11 bump PR; CI concurrency per stack              | Draft `stacks/aws-bootstrap` (plan only)                                                            |
+| 9–10   | Tailscale policy in git with tests (report-only); narrow grants | Apply `aws-bootstrap`; Policy Simulator checks                                                      |
+| 11–14  | State migration, hub first, then each stack                     | Agent enablement (read-only) → start Wave 3 spikes                                                  |

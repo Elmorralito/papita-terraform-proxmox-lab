@@ -6,8 +6,8 @@ Reads atlantis.yaml and prints GitHub Actions outputs:
   count   — number of projects to plan
 
 mode is derived from workflow name:
-  papita-hub        → hub (MinIO, self-hosted)
-  papita-spoke-live → live (MinIO+Proxmox, self-hosted)
+  papita-hub        → hub (AWS S3 state, self-hosted)
+  papita-spoke-live → live (AWS S3 state + Proxmox, self-hosted)
   anything else     → fixture (ubuntu)
 
 Usage:
@@ -156,7 +156,7 @@ def main() -> int:
                 "dir": p["dir"],
                 "workflow": workflow,
                 "mode": mode,
-                "terraform_version": str(p.get("terraform_version") or "1.9.8").lstrip("v"),
+                "terraform_version": str(p.get("terraform_version") or "1.11.4").lstrip("v"),
             }
         )
 

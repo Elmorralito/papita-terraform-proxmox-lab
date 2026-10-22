@@ -89,7 +89,7 @@ jobs:
           fi
 
       - name: Checkout hub (schema + registry)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # Must pin hub — without repository:, checkout uses the *caller* repo
           # (e.g. Piggies), so hub/connectors/* is missing and lint crashes.
@@ -103,7 +103,7 @@ jobs:
             connectors
 
       - name: Checkout consumer
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ inputs.source_repository != '' && inputs.source_repository || github.repository }}
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
@@ -111,13 +111,13 @@ jobs:
           path: consumer
 
       - name: Install Helm
-        uses: azure/setup-helm@v5
+        uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5
         with:
           version: ${{ inputs.helm_version }}
 
       - name: Install kubectl
         if: inputs.command == 'upgrade'
-        uses: azure/setup-kubectl@v5
+        uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5
 
       - name: Install PyYAML + jsonschema
         # Self-hosted papita-lab runners are PEP 668 (externally-managed); use a job venv.
