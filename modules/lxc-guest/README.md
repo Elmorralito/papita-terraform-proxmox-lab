@@ -22,13 +22,13 @@ Reusable Proxmox LXC guest module (`bpg/proxmox` ~> 0.113). Mirrors `qemu-guest`
 | Name | Version |
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.11.0 |
-| <a name="requirement_proxmox"></a> [proxmox](#requirement\_proxmox) | ~> 0.113.1 |
+| <a name="requirement_proxmox"></a> [proxmox](#requirement\_proxmox) | ~> 0.117.0 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
-| <a name="provider_proxmox"></a> [proxmox](#provider\_proxmox) | 0.113.1 |
+| <a name="provider_proxmox"></a> [proxmox](#provider\_proxmox) | 0.117.0 |
 
 ## Modules
 
