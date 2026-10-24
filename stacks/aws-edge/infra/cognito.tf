@@ -32,6 +32,13 @@ resource "aws_cognito_user_pool" "edge" {
   username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
 
+  dynamic "lambda_config" {
+    for_each = local.federation_enabled ? [1] : []
+    content {
+      pre_sign_up = aws_lambda_function.cognito_presignup[0].arn
+    }
+  }
+
   lifecycle {
     prevent_destroy = true
   }
@@ -54,8 +61,8 @@ resource "aws_cognito_user_pool_client" "edge" {
   allowed_oauth_flows_user_pool_client = true
   allowed_oauth_flows                  = ["code"]
   allowed_oauth_scopes                 = ["openid", "email", "profile"]
-  # Keep COGNITO-only until PreSignUp + Google/GitHub land together — see ../FEDERATION.md
-  supported_identity_providers = ["COGNITO"]
+  # COGNITO always; Google/GitHub only when PreSignUp + secrets land together — see ../FEDERATION.md
+  supported_identity_providers = concat(["COGNITO"], local.federation_idp_names)
 
   callback_urls = [for fqdn in local.app_fqdns : "https://${fqdn}/oauth2/callback"]
   logout_urls   = [for fqdn in local.app_fqdns : "https://${fqdn}/"]
@@ -72,4 +79,10 @@ resource "aws_cognito_user_pool_client" "edge" {
     id_token      = "hours"
     refresh_token = "days"
   }
+
+  depends_on = [
+    aws_cognito_identity_provider.google,
+    aws_cognito_identity_provider.github,
+    aws_lambda_permission.cognito_presignup,
+  ]
 }

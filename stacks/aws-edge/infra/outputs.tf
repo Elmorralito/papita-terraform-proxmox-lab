@@ -76,6 +76,30 @@ output "cognito_domain" {
   value = try(aws_cognito_user_pool_domain.edge[0].domain, null)
 }
 
+output "cognito_federation_enabled" {
+  description = "True when PreSignUp + at least one federated IdP (Google and/or GitHub) are attached."
+  # local.federation_enabled touches sensitive IdP secret vars; the bool itself is not secret.
+  value = nonsensitive(local.federation_enabled)
+}
+
+output "cognito_github_oidc_issuer" {
+  description = "Issuer URL of the GitHub OIDC shim (null when GitHub federation is off)."
+  value       = try(aws_apigatewayv2_api.cognito_github_oidc[0].api_endpoint, null)
+}
+
+output "cognito_hosted_ui_base_url" {
+  description = "Hosted UI base (password + federated IdPs). Safe to commit."
+  value = try(
+    "https://${aws_cognito_user_pool_domain.edge[0].domain}.auth.${var.aws_region}.amazoncognito.com",
+    null
+  )
+}
+
+output "cognito_invite_user_arn" {
+  description = "Platform invite principal. Create an access key out of band; never put on the Piggies Deployment role."
+  value       = try(aws_iam_user.cognito_invite[0].arn, null)
+}
+
 output "certmanager_user_arn" {
   description = "Create an access key out of band for the cert-manager ClusterIssuer."
   value       = try(aws_iam_user.certmanager[0].arn, null)

@@ -6,12 +6,14 @@
 | Name | Version |
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.11.0 |
+| <a name="requirement_archive"></a> [archive](#requirement\_archive) | ~> 2.0 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 5.0 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
+| <a name="provider_archive"></a> [archive](#provider\_archive) | 2.8.1 |
 | <a name="provider_aws"></a> [aws](#provider\_aws) | 5.100.0 |
 | <a name="provider_aws.us_east_1"></a> [aws.us\_east\_1](#provider\_aws.us\_east\_1) | 5.100.0 |
 
@@ -25,19 +27,38 @@ No modules.
 | ---- | ---- |
 | [aws_acm_certificate.edge](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/acm_certificate) | resource |
 | [aws_acm_certificate_validation.edge](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/acm_certificate_validation) | resource |
+| [aws_apigatewayv2_api.cognito_github_oidc](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/apigatewayv2_api) | resource |
+| [aws_apigatewayv2_integration.cognito_github_oidc](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/apigatewayv2_integration) | resource |
+| [aws_apigatewayv2_route.cognito_github_oidc_default](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/apigatewayv2_route) | resource |
+| [aws_apigatewayv2_stage.cognito_github_oidc](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/apigatewayv2_stage) | resource |
 | [aws_cloudfront_distribution.edge](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudfront_distribution) | resource |
+| [aws_cognito_identity_provider.github](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_identity_provider) | resource |
+| [aws_cognito_identity_provider.google](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_identity_provider) | resource |
 | [aws_cognito_user_pool.edge](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_user_pool) | resource |
 | [aws_cognito_user_pool_client.edge](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_user_pool_client) | resource |
 | [aws_cognito_user_pool_domain.edge](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_user_pool_domain) | resource |
 | [aws_eip.relay](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/eip) | resource |
 | [aws_eip_association.relay](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/eip_association) | resource |
 | [aws_iam_instance_profile.relay](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_instance_profile) | resource |
+| [aws_iam_role.cognito_github_oidc](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
+| [aws_iam_role.cognito_presignup](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
 | [aws_iam_role.relay](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
+| [aws_iam_role_policy.cognito_github_oidc_kms](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_iam_role_policy.relay_ssm](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_iam_role_policy_attachment.cognito_github_oidc_basic](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy_attachment) | resource |
+| [aws_iam_role_policy_attachment.cognito_presignup_basic](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy_attachment) | resource |
 | [aws_iam_user.certmanager](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_user) | resource |
+| [aws_iam_user.cognito_invite](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_user) | resource |
 | [aws_iam_user_policy.certmanager](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_user_policy) | resource |
+| [aws_iam_user_policy.cognito_invite](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_user_policy) | resource |
 | [aws_instance.relay](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/instance) | resource |
 | [aws_internet_gateway.relay](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/internet_gateway) | resource |
+| [aws_kms_alias.cognito_github_oidc](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_alias) | resource |
+| [aws_kms_key.cognito_github_oidc](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_key) | resource |
+| [aws_lambda_function.cognito_github_oidc](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function) | resource |
+| [aws_lambda_function.cognito_presignup](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function) | resource |
+| [aws_lambda_permission.cognito_github_oidc_apigw](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_permission) | resource |
+| [aws_lambda_permission.cognito_presignup](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_permission) | resource |
 | [aws_route53_record.acm_validation](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_record) | resource |
 | [aws_route53_record.apex_alias](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_record) | resource |
 | [aws_route53_record.apex_alias_aaaa](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_record) | resource |
@@ -53,9 +74,13 @@ No modules.
 | [aws_security_group.relay_cf_v4](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/security_group) | resource |
 | [aws_subnet.relay](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/subnet) | resource |
 | [aws_vpc.relay](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc) | resource |
+| [archive_file.cognito_github_oidc](https://registry.terraform.io/providers/hashicorp/archive/latest/docs/data-sources/file) | data source |
+| [archive_file.cognito_presignup](https://registry.terraform.io/providers/hashicorp/archive/latest/docs/data-sources/file) | data source |
 | [aws_ec2_managed_prefix_list.cloudfront_origin_v4](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/ec2_managed_prefix_list) | data source |
 | [aws_ec2_managed_prefix_list.cloudfront_origin_v6](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/ec2_managed_prefix_list) | data source |
 | [aws_iam_policy.boundary](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy) | data source |
+| [aws_iam_policy_document.cognito_github_oidc_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.cognito_presignup_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_ssm_parameter.al2023_minimal](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/ssm_parameter) | data source |
 
 ## Inputs
@@ -66,7 +91,13 @@ No modules.
 | <a name="input_app_hostnames"></a> [app\_hostnames](#input\_app\_hostnames) | App host labels under the apex (e.g. piggies → piggies.example.com). Used for Cognito callbacks and future aliases. | `list(string)` | <pre>[<br/>  "piggies"<br/>]</pre> | no |
 | <a name="input_aws_region"></a> [aws\_region](#input\_aws\_region) | Project selected Region. Must stay us-east-2 on the Free plan. | `string` | `"us-east-2"` | no |
 | <a name="input_cognito_domain_prefix"></a> [cognito\_domain\_prefix](#input\_cognito\_domain\_prefix) | Cognito hosted UI prefix (must be globally unique). Empty derives from domain\_name. | `string` | `""` | no |
+| <a name="input_cognito_github_client_id"></a> [cognito\_github\_client\_id](#input\_cognito\_github\_client\_id) | GitHub OAuth App client ID. Empty skips GitHub IdP (requires OIDC shim in cognito\_github\_oidc.tf). | `string` | `""` | no |
+| <a name="input_cognito_github_client_secret"></a> [cognito\_github\_client\_secret](#input\_cognito\_github\_client\_secret) | GitHub OAuth App client secret. Never commit; pass via TF\_VAR\_ or gitignored tfvars. | `string` | `""` | no |
+| <a name="input_cognito_google_client_id"></a> [cognito\_google\_client\_id](#input\_cognito\_google\_client\_id) | Google OAuth client ID for Cognito identity provider. Empty skips Google IdP. | `string` | `""` | no |
+| <a name="input_cognito_google_client_secret"></a> [cognito\_google\_client\_secret](#input\_cognito\_google\_client\_secret) | Google OAuth client secret for Cognito identity provider. Never commit; pass via TF\_VAR\_ or gitignored tfvars. | `string` | `""` | no |
+| <a name="input_cognito_presignup_allowlist_emails"></a> [cognito\_presignup\_allowlist\_emails](#input\_cognito\_presignup\_allowlist\_emails) | Emails allowed to federate via Hosted UI (PreSignUp). Required non-empty when enable\_cognito\_federation is true. Sync from invited app\_user emails until the invite outbox owns this list. | `list(string)` | `[]` | no |
 | <a name="input_domain_name"></a> [domain\_name](#input\_domain\_name) | Public apex domain (bought at an external registrar). Empty = scaffold only (no edge resources). | `string` | `""` | no |
+| <a name="input_enable_cognito_federation"></a> [enable\_cognito\_federation](#input\_enable\_cognito\_federation) | When true (and PreSignUp allowlist + at least one of Google/GitHub secrets are set), attach PreSignUp and enable those IdPs on the Envoy app client in the same apply. Default false — keep COGNITO-only until Lambda is confirmed on the Free plan. | `bool` | `false` | no |
 | <a name="input_enable_relay"></a> [enable\_relay](#input\_enable\_relay) | Create the IPv6-only relay VPC and instance. Set false to bring up DNS/ACM/Cognito/CloudFront first. | `bool` | `true` | no |
 | <a name="input_geo_restriction_locations"></a> [geo\_restriction\_locations](#input\_geo\_restriction\_locations) | ISO country codes allowed to reach CloudFront (whitelist). Empty disables geo restriction. | `list(string)` | <pre>[<br/>  "CO",<br/>  "US"<br/>]</pre> | no |
 | <a name="input_origin_verify_secret"></a> [origin\_verify\_secret](#input\_origin\_verify\_secret) | Shared secret for CloudFront custom origin header X-Origin-Verify. Same value goes into the cluster origin-verify Secret. | `string` | `""` | no |
@@ -86,6 +117,10 @@ No modules.
 | <a name="output_cognito_client_id"></a> [cognito\_client\_id](#output\_cognito\_client\_id) | n/a |
 | <a name="output_cognito_client_secret"></a> [cognito\_client\_secret](#output\_cognito\_client\_secret) | Copy once into the cluster Secret; never commit. |
 | <a name="output_cognito_domain"></a> [cognito\_domain](#output\_cognito\_domain) | n/a |
+| <a name="output_cognito_federation_enabled"></a> [cognito\_federation\_enabled](#output\_cognito\_federation\_enabled) | True when PreSignUp + at least one federated IdP (Google and/or GitHub) are attached. |
+| <a name="output_cognito_github_oidc_issuer"></a> [cognito\_github\_oidc\_issuer](#output\_cognito\_github\_oidc\_issuer) | Issuer URL of the GitHub OIDC shim (null when GitHub federation is off). |
+| <a name="output_cognito_hosted_ui_base_url"></a> [cognito\_hosted\_ui\_base\_url](#output\_cognito\_hosted\_ui\_base\_url) | Hosted UI base (password + federated IdPs). Safe to commit. |
+| <a name="output_cognito_invite_user_arn"></a> [cognito\_invite\_user\_arn](#output\_cognito\_invite\_user\_arn) | Platform invite principal. Create an access key out of band; never put on the Piggies Deployment role. |
 | <a name="output_cognito_issuer_url"></a> [cognito\_issuer\_url](#output\_cognito\_issuer\_url) | OIDC issuer for Envoy SecurityPolicy (safe to commit). |
 | <a name="output_cognito_user_pool_id"></a> [cognito\_user\_pool\_id](#output\_cognito\_user\_pool\_id) | n/a |
 | <a name="output_deferred_on_free_plan"></a> [deferred\_on\_free\_plan](#output\_deferred\_on\_free\_plan) | n/a |

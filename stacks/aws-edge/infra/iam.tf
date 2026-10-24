@@ -52,3 +52,44 @@ resource "aws_iam_user_policy" "certmanager" {
     ]
   })
 }
+
+# Platform invite principal (Piggies doc §9 Q4) — least-privilege Cognito admin APIs.
+# Access keys are created out of band; never attach these actions to the app Deployment role.
+resource "aws_iam_user" "cognito_invite" {
+  count = local.enabled ? 1 : 0
+
+  name = "papita-cognito-invite"
+  path = "/"
+
+  permissions_boundary = data.aws_iam_policy.boundary.arn
+
+  tags = {
+    "papita:purpose" = "cognito-platform-invite"
+  }
+}
+
+resource "aws_iam_user_policy" "cognito_invite" {
+  count = local.enabled ? 1 : 0
+
+  name = "papita-cognito-invite-pool"
+  user = aws_iam_user.cognito_invite[0].name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "InviteAndLifecycle"
+        Effect = "Allow"
+        Action = [
+          "cognito-idp:AdminCreateUser",
+          "cognito-idp:AdminDisableUser",
+          "cognito-idp:AdminEnableUser",
+          "cognito-idp:AdminResetUserPassword",
+          "cognito-idp:AdminGetUser",
+          "cognito-idp:ListUsers",
+        ]
+        Resource = [aws_cognito_user_pool.edge[0].arn]
+      }
+    ]
+  })
+}
