@@ -20,12 +20,14 @@ on:
       - ".github/workflows/integrator-smoke.yml"
   workflow_dispatch:
 
-# Must match reusable-iac (PR sticky comments need issues/PR write).
+# Must match reusable-iac (PR sticky comments need issues/PR write;
+# deployments write is required for reusable-iac `environment:` jobs).
 # Missing these caused workflow startup_failure on every PR that touched connectors/.
 permissions:
   contents: read
   pull-requests: write
   issues: write
+  deployments: write
 
 jobs:
   smoke:

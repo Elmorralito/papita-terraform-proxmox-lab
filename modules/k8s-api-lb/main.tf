@@ -46,15 +46,22 @@ locals {
 
 check "distinct_load_balancer_hosts" {
   assert {
-    condition     = length(toset([for lb in values(var.load_balancers) : lb.pve_node])) == 2
-    error_message = "Place the two load-balancer VMs on distinct Proxmox hosts."
+    # 0 = kube-vip / external VIP (no dedicated LB VMs); else exactly two on distinct hosts.
+    condition = (
+      length(var.load_balancers) == 0 ||
+      (length(var.load_balancers) == 2 && length(toset([for lb in values(var.load_balancers) : lb.pve_node])) == 2)
+    )
+    error_message = "load_balancers must be empty (kube-vip) or exactly two VMs on distinct Proxmox hosts."
   }
 }
 
 check "distinct_load_balancer_ips" {
   assert {
-    condition     = length(toset([for lb in values(var.load_balancers) : lb.ip])) == 2
-    error_message = "Each load-balancer VM must have a distinct fixed IP address."
+    condition = (
+      length(var.load_balancers) == 0 ||
+      (length(var.load_balancers) == 2 && length(toset([for lb in values(var.load_balancers) : lb.ip])) == 2)
+    )
+    error_message = "load_balancers must be empty or two VMs with distinct fixed IPs."
   }
 }
 

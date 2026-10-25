@@ -30,10 +30,55 @@ locals {
   template_node     = try(local.k8s.template_node, "pve-001")
   snippet_datastore = var.snippet_datastore != null ? var.snippet_datastore : try(local.k8s.snippet_datastore, null)
 
-  workers = var.workers_override != null ? var.workers_override : local.k8s.workers
+  # Dual profiles — see docs/K8S-ARCHITECTURE.md.
+  # full: thin CP + 5× medium workers (maximize cluster when 4 PVE up).
+  # energy-save: thinner CP + only keep-pair workers (01–02); 03–05 omitted.
+  sizing = {
+    full = {
+      control_planes = {
+        k8s-cp-01 = { cpu_cores = 4, memory_mb = 8192 }
+        k8s-cp-02 = { cpu_cores = 4, memory_mb = 8192 }
+        k8s-cp-03 = { cpu_cores = 4, memory_mb = 8192 }
+      }
+      worker_keys = ["k8s-worker-01", "k8s-worker-02", "k8s-worker-03", "k8s-worker-04", "k8s-worker-05"]
+      workers = {
+        k8s-worker-01 = { cpu_cores = 6, memory_mb = 12288 }
+        k8s-worker-02 = { cpu_cores = 6, memory_mb = 12288 }
+        k8s-worker-03 = { cpu_cores = 6, memory_mb = 12288 }
+        k8s-worker-04 = { cpu_cores = 6, memory_mb = 12288 }
+        k8s-worker-05 = { cpu_cores = 6, memory_mb = 12288 }
+      }
+    }
+    energy-save = {
+      control_planes = {
+        k8s-cp-01 = { cpu_cores = 2, memory_mb = 4096 }
+        k8s-cp-02 = { cpu_cores = 2, memory_mb = 4096 }
+        k8s-cp-03 = { cpu_cores = 2, memory_mb = 4096 }
+      }
+      worker_keys = ["k8s-worker-01", "k8s-worker-02"]
+      workers = {
+        k8s-worker-01 = { cpu_cores = 4, memory_mb = 8192 }
+        k8s-worker-02 = { cpu_cores = 4, memory_mb = 8192 }
+      }
+    }
+  }
+
+  workers_catalog = var.workers_override != null ? var.workers_override : local.k8s.workers
+  workers = {
+    for name in local.sizing[var.sizing_profile].worker_keys : name => merge(
+      local.workers_catalog[name],
+      try(local.sizing[var.sizing_profile].workers[name], {})
+    )
+  }
+  control_planes = {
+    for name, cp in local.k8s.control_planes : name => merge(
+      cp,
+      try(local.sizing[var.sizing_profile].control_planes[name], {})
+    )
+  }
 
   control_plane_backends = [
-    for name, cp in local.k8s.control_planes : {
+    for name, cp in local.control_planes : {
       name = name
       ip   = cp.ip
     }
@@ -84,7 +129,7 @@ module "control_plane" {
   kubernetes_version   = var.kubernetes_version
   kubernetes_apt_minor = var.kubernetes_apt_minor
   ha_nodes             = try(local.lab.ha_nodes, [for n, _ in local.lab.nodes : n])
-  control_planes       = local.k8s.control_planes
+  control_planes       = local.control_planes
 
   depends_on = [module.api_lb]
 }
@@ -151,6 +196,11 @@ output "worker_count" {
   value = module.workers.worker_count
 }
 
+output "sizing_profile" {
+  description = "Active CPU/RAM profile: full (4-node) or energy-save (2-node keep-pair)."
+  value       = var.sizing_profile
+}
+
 output "ingress_vip_reserved" {
   description = "Reserved for MetalLB/ingress — never reuse as API VIP."
   value       = try(local.k8s.ingress_vip, null)
@@ -170,7 +220,7 @@ locals {
       }
     },
     {
-      for name, cp in local.k8s.control_planes : name => {
+      for name, cp in local.control_planes : name => {
         ansible_host      = cp.ip
         ansible_user      = local.ansible_user
         role              = "control-plane"
@@ -221,7 +271,7 @@ locals {
         }
         k8s_control_plane = {
           hosts = {
-            for name, cp in local.k8s.control_planes : name => {
+            for name, cp in local.control_planes : name => {
               ansible_host      = cp.ip
               vmid              = cp.vm_id
               pve_node          = cp.pve_node

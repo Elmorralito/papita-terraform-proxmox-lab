@@ -6,8 +6,9 @@ Out-of-band steps after Terraform has created LB / control-plane / worker VMs
 Prerequisites and topology: [K8S-HA.md](./K8S-HA.md). Inventory:
 `./stacks/k8s-ha/scripts/render-inventory.sh`.
 
-SSH user on guests: **`k8sadmin`** (cloud-init). API VIP (lab): **`172.16.30.10`**.
+SSH user on guests: **`k8sadmin`** (cloud-init). API VIP (lab): **`172.16.30.10`** via **kube-vip** (not HAProxy LB VMs).
 DNS name: **`api.k8s.oldtimers.lab`** → must resolve to the VIP before `kubeadm init`.
+Topology / capacity: **[K8S-ARCHITECTURE.md](./K8S-ARCHITECTURE.md)**. After first CP is up: `kubectl apply -f stacks/k8s-ha/addons/kube-vip/`.
 
 ---
 
@@ -30,6 +31,16 @@ ansible -i stacks/k8s-ha/inventory/generated/hosts.yml k8s_control_plane -m ping
 ## 1. Terraform live apply (operator)
 
 ```bash
+# Gate: every placement PVE node must be online (fails on offline peers).
+./stacks/k8s-ha/scripts/preflight-pve-nodes.sh
+# Temp omit a peer (does not relocate guests — fixture still pins some to that node):
+#   ./stacks/k8s-ha/scripts/preflight-pve-nodes.sh --skip-nodes pve-003
+# If FAIL: from papita-proxmox-lab →
+#   ./deploy/proxmox.sh start-cluster -ip pve-cluster-endpoint.tailnet.example.ts.net
+# then: ./stacks/k8s-ha/scripts/preflight-pve-nodes.sh --wait 600
+# Peers without wakeonlan MAC (e.g. pve-002 historically) need a physical power button,
+# then on that node: pvenode config set --wakeonlan "$(cat /sys/class/net/<iface>/address)"
+
 cd stacks/k8s-ha/infra
 # supply secrets via env / tfvars — never commit keys
 export TF_VAR_manage=true

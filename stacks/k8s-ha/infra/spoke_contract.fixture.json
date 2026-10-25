@@ -1,50 +1,19 @@
 {
   "contract_version": "1",
   "cluster_name": "pvecm-oldtimers",
-  "entry_node": "pve-001",
   "nodes": {
-    "pve-001": { "ring0_addr": "172.16.0.101", "role": "entry" },
+    "pve-001": { "ring0_addr": "172.16.0.101", "role": "member" },
     "pve-002": { "ring0_addr": "172.16.0.102", "role": "member" },
     "pve-003": { "ring0_addr": "172.16.0.103", "role": "member" },
     "pve-004": { "ring0_addr": "172.16.0.104", "role": "member" }
   },
   "network": {
     "lan_cidr": "172.16.0.0/16",
-    "lan_gateway": "172.16.0.1",
-    "wan_cidr": "192.168.78.0/24",
-    "tailscale_cidr": "100.64.0.0/10",
-    "bridges": {
-      "lan": { "name": "vmbr0", "role": "cluster_lan_management_corosync" },
-      "wan": { "name": "vmbr1", "role": "upstream_toward_isp" }
-    }
+    "lan_gateway": "172.16.0.1"
   },
-  "storage_ids": {
-    "main": "truenas-nfs-main",
-    "media": "truenas-nfs-media",
-    "logs": "truenas-nfs-logs"
-  },
-  "storage_local": {
-    "local-lvm": {
-      "type": "lvmthin",
-      "content": "images,rootdir",
-      "shared": false
-    },
-    "local": {
-      "type": "dir",
-      "path": "/var/lib/vz",
-      "content": "iso,vztmpl,import,backup",
-      "shared": false
-    }
-  },
-  "qdevice": {
-    "host": "172.16.0.99",
-    "service": "corosync-qnetd",
-    "note": "Not TrueNAS; external quorum only."
-  },
-  "ha_group": "papita-ha",
-  "ha_nodes": ["pve-001", "pve-003", "pve-002", "pve-004"],
-  "ha_disk_storage": "truenas-nfs-main",
   "default_bridge": "vmbr0",
+  "ha_disk_storage": "truenas-nfs-main",
+  "ha_nodes": ["pve-001", "pve-003", "pve-002", "pve-004"],
   "vmid_bands": {
     "infra": { "min": 100, "max": 199 },
     "apps": { "min": 200, "max": 899 },
@@ -56,34 +25,23 @@
     "api_port": 6443,
     "dns_domain": "k8s.oldtimers.lab",
     "ingress_vip": "172.16.30.50",
+    "api_lb_mode": "kube-vip",
     "vm_datastore": "truenas-nfs-main",
     "snippet_datastore": "truenas-nfs-media",
     "template_vm_id": 9000,
     "template_node": "pve-001",
-    "load_balancers": {
-      "k8s-lb-01": {
-        "pve_node": "pve-001",
-        "vm_id": 240,
-        "ip": "172.16.30.11",
-        "priority": 150
-      },
-      "k8s-lb-02": {
-        "pve_node": "pve-004",
-        "vm_id": 241,
-        "ip": "172.16.30.12",
-        "priority": 100
-      }
-    },
+    "template_name": "debian-13-genericcloud",
+    "load_balancers": {},
     "control_planes": {
       "k8s-cp-01": {
-        "pve_node": "pve-002",
+        "pve_node": "pve-003",
         "vm_id": 242,
         "ip": "172.16.30.21",
         "cpu_cores": 4,
         "memory_mb": 8192
       },
       "k8s-cp-02": {
-        "pve_node": "pve-003",
+        "pve_node": "pve-001",
         "vm_id": 243,
         "ip": "172.16.30.22",
         "cpu_cores": 4,
@@ -102,15 +60,36 @@
         "pve_node": "pve-003",
         "vm_id": 245,
         "ip": "172.16.30.31",
-        "cpu_cores": 4,
-        "memory_mb": 8192
+        "cpu_cores": 6,
+        "memory_mb": 12288
       },
       "k8s-worker-02": {
         "pve_node": "pve-001",
         "vm_id": 246,
         "ip": "172.16.30.32",
-        "cpu_cores": 4,
-        "memory_mb": 8192
+        "cpu_cores": 6,
+        "memory_mb": 12288
+      },
+      "k8s-worker-03": {
+        "pve_node": "pve-002",
+        "vm_id": 247,
+        "ip": "172.16.30.33",
+        "cpu_cores": 6,
+        "memory_mb": 12288
+      },
+      "k8s-worker-04": {
+        "pve_node": "pve-004",
+        "vm_id": 248,
+        "ip": "172.16.30.34",
+        "cpu_cores": 6,
+        "memory_mb": 12288
+      },
+      "k8s-worker-05": {
+        "pve_node": "pve-003",
+        "vm_id": 249,
+        "ip": "172.16.30.35",
+        "cpu_cores": 6,
+        "memory_mb": 12288
       }
     },
     "ops_blockers": []
