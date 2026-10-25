@@ -18,6 +18,9 @@ repos:
       - id: detect-private-key
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
+        # Cloud-init / Terraform templates often keep a shebang but are not
+        # meant to be executed from the repo tree.
+        exclude: '\.tftpl$'
 
   # Markdown / YAML / JSON formatting
   - repo: https://github.com/rbubley/mirrors-prettier
