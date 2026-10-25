@@ -42,6 +42,10 @@ write_files:
       version = 2
       [plugins."io.containerd.grpc.v1.cri"]
         sandbox_image = "registry.k8s.io/pause:3.10"
+      # Debian containerd defaults to /usr/lib/cni; flannel installs under /opt/cni/bin.
+      [plugins."io.containerd.grpc.v1.cri".cni]
+        bin_dir = "/opt/cni/bin"
+        conf_dir = "/etc/cni/net.d"
       [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc]
         runtime_type = "io.containerd.runc.v2"
         [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc.options]
@@ -71,6 +75,8 @@ runcmd:
   - [ apt-get, update ]
   - [ apt-get, install, -y, "kubelet=${kubernetes_version_deb}-*", "kubeadm=${kubernetes_version_deb}-*", "kubectl=${kubernetes_version_deb}-*" ]
   - [ apt-mark, hold, kubelet, kubeadm, kubectl ]
+  # Belt-and-suspenders for hosts whose containerd still probes /usr/lib/cni.
+  - [ bash, -c, "mkdir -p /usr/lib && ln -sfn /opt/cni/bin /usr/lib/cni" ]
   - [ systemctl, enable, --now, qemu-guest-agent ]
   - [ systemctl, enable, --now, containerd ]
   - [ systemctl, enable, kubelet ]

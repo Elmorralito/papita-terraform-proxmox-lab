@@ -66,9 +66,13 @@ spec:
           image: ghcr.io/kube-vip/kube-vip:v0.8.9
           args: ["manager"]
           env:
-            # Prefer local apiserver — ClusterIP breaks when CNI is recovering.
+            # Prefer this node's apiserver (hostNetwork). Do NOT use 127.0.0.1:
+            # kubeadm certSANs omit loopback, so LE fails with x509 name errors.
+            # ClusterIP (10.96.0.1) also breaks when kube-proxy/CNI is recovering.
             - name: KUBERNETES_SERVICE_HOST
-              value: "127.0.0.1"
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
             - name: KUBERNETES_SERVICE_PORT
               value: "6443"
             - name: KUBERNETES_SERVICE_PORT_HTTPS
