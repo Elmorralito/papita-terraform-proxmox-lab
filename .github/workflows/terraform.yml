@@ -77,6 +77,10 @@ permissions:
   contents: read
   pull-requests: write
   issues: write
+  # Required so reusable jobs that set `environment:` (tf-plan / reusable-iac /
+  # atlantis-plan) can start. Missing this causes workflow startup_failure with
+  # zero jobs after environments were added in the edge/S3-state cutover.
+  deployments: write
 
 env:
   TF_VERSION: "1.11.4"

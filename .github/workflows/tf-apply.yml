@@ -30,6 +30,7 @@ permissions:
   contents: read
   pull-requests: write
   issues: write
+  deployments: write
 
 # Serialize production applies on the shared Proxmox lab runner.
 concurrency:
