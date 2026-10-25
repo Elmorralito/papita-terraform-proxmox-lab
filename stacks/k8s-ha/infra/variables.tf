@@ -87,9 +87,10 @@ variable "sizing_profile" {
     CPU/RAM overlay for energy-save vs full-cluster.
     energy-save — fit keep-pair (2/4 PVE online); smaller CP/workers.
     full — maximize all four hypervisors when intentionally online.
-    Driven by stacks/k8s-ha/scripts/scale-capacity.sh out|in.
+    Default is energy-save so unattended Atlantis apply matches day-to-day
+    keep-pair ops; use scale-capacity.sh out for full.
   EOT
-  default     = "full"
+  default     = "energy-save"
 
   validation {
     condition     = contains(["full", "energy-save"], var.sizing_profile)
