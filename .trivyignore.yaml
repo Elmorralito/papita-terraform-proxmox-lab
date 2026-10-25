@@ -8,3 +8,13 @@ misconfigurations:
     paths:
       - "stacks/k8s-ha/addons/helm-deploy/rbac-piggies.yaml"
     statement: Same exception as KSV-0056 (AVD alias).
+  - id: KSV-0119
+    paths:
+      - "stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml"
+    statement: >-
+      kube-vip ARP VIP advertisement requires NET_RAW (and NET_ADMIN) on the
+      control-plane DaemonSet; dropping NET_RAW breaks API VIP leadership.
+  - id: AVD-KSV-0119
+    paths:
+      - "stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml"
+    statement: Same exception as KSV-0119 (AVD alias).

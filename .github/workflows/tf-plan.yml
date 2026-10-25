@@ -51,13 +51,18 @@ jobs:
         working-directory: ${{ matrix.working_directory }}
         run: |
           set -euo pipefail
-          terraform init -input=false -backend=false -reconfigure
+          # Local backend override: empty committed `backend "s3" {}` + init
+          # -backend=false breaks plan on modern Terraform (see atlantis_ci_plan.sh).
+          printf '%s\n' 'terraform {' '  backend "local" {' '    path = "terraform.tfstate.ci"' '  }' '}' \
+            > ci_backend_override.tf
+          terraform init -input=false -reconfigure
           set +e
           terraform plan -input=false -no-color -detailed-exitcode \
             -var='use_fixture=true' -var='use_remote_state=false' \
             -out=tfplan
           code=$?
           set -e
+          rm -f ci_backend_override.tf terraform.tfstate.ci terraform.tfstate.ci.backup
           # 0=no-diff, 2=diff — both OK; 1=error
           if [[ "$code" -eq 1 ]]; then
             exit 1
