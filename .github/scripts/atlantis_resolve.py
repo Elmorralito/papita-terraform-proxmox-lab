@@ -57,16 +57,31 @@ def mode_for_workflow(workflow: str) -> str:
     return "fixture"
 
 
+def _strip_dot_slash(s: str) -> str:
+    """Remove leading ./ segments only (not every leading '.' via str.lstrip)."""
+    while s.startswith("./"):
+        s = s[2:]
+    return s
+
+
 def path_matches(pattern: str, rel_from_project: str) -> bool:
     """Minimal .dockerignore-style match for Atlantis when_modified."""
     from fnmatch import fnmatch
 
-    p = pattern.lstrip("./")
-    cand = rel_from_project.lstrip("./")
+    p = _strip_dot_slash(pattern)
+    cand = _strip_dot_slash(rel_from_project)
+    # relpath() yields ../… for files outside the project dir. Project-local
+    # patterns like "*.tf" must not match those via basename (that would plan
+    # every Atlantis project on any .tf change elsewhere in the repo).
+    # NOTE: never use str.lstrip("./") — that strips all leading '.'/'/' chars
+    # and turns "../../../modules/x.tf" into "modules/x.tf".
+    outside = cand.startswith("../")
+    if outside and not p.startswith("../"):
+        return False
     if p.endswith("/**") or "/**/" in p or p.endswith("/**/*.tf"):
         # fnmatch does not treat ** specially; approximate with recursive globs
         return fnmatch(cand, p.replace("**/", "*")) or fnmatch(cand, p)
-    return fnmatch(cand, p) or fnmatch(Path(cand).name, p)
+    return fnmatch(cand, p) or (not outside and fnmatch(Path(cand).name, p))
 
 
 def project_modified(project: dict, changed: list[str], select_all: bool) -> bool:
