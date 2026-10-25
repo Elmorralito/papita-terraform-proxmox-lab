@@ -38,6 +38,48 @@ Render Ansible inventory (fixture or state):
 
 Bootstrap after live apply: [docs/K8S-BOOTSTRAP.md](../../docs/K8S-BOOTSTRAP.md).
 
+## PVE node preflight (scale / apply gate)
+
+Before `manage=true` apply or adding workers, require placement nodes online:
+
+```bash
+./stacks/k8s-ha/scripts/preflight-pve-nodes.sh              # all pve_node values in fixture k8s maps
+./stacks/k8s-ha/scripts/preflight-pve-nodes.sh --skip-nodes pve-003   # temp: omit a peer
+./stacks/k8s-ha/scripts/preflight-pve-nodes.sh --require-all
+./stacks/k8s-ha/scripts/preflight-pve-nodes.sh --wait 600   # poll after WoL
+```
+
+Uses `PROXMOX_VE_*`, `PVE_*`, or Cursor `mcp.json` `proxmox-ve-mcp` / `proxmox-ve` env (never prints the token).
+Wake offline peers from **papita-proxmox-lab**:
+
+```bash
+./deploy/proxmox.sh start-cluster -ip pve-cluster-endpoint.tailf1ad0d.ts.net
+```
+
+Each peer needs `/etc/pve/nodes/<name>/config` → `wakeonlan: <MAC>` (set by `setup-pve-node` / `pvenode config set --wakeonlan`). Missing MAC = API cannot wake that node (manual power-on, then set MAC). WoL can still fail if BIOS/NIC WoL is off or the host is hard-powered-off.
+
+Worker “autoscaling” remains Terraform `workers` map + join — this script is the online-node trigger so apply does not target offline hypervisors.
+
+### Architecture / sizing
+
+Canonical design: **[docs/K8S-ARCHITECTURE.md](../../docs/K8S-ARCHITECTURE.md)** — kube-vip API VIP (no LB VMs), thin CPs, **5 workers @ 6c/12 GiB** when all PVE nodes are up; energy-save keeps 2 workers + thinner CPs on the keep-pair.
+
+```bash
+./stacks/k8s-ha/scripts/scale-capacity.sh out --apply
+./stacks/k8s-ha/scripts/scale-capacity.sh in --apply --power-off-peers
+```
+
+Template **9000** = Debian 13 genericcloud on `truenas-nfs-main`. Rebuild:
+
+```bash
+# If PVE lacks outbound DNS, download on workstation then:
+#   scp debian-13-genericcloud-amd64.qcow2 root@pve-…:/var/tmp/papita-cloud-template/
+ssh root@pve-cluster-endpoint.tailf1ad0d.ts.net 'bash -s' \
+  < stacks/k8s-ha/scripts/build-debian-cloud-template.sh
+```
+
+Prefer energy-save HA affinity for day-to-day; expand node-affinity only while the full cluster is intentionally up.
+
 ## First-time S3 state (existing local guests)
 
 If VMs were created with local state, migrate **once** before the first Atlantis apply (avoids recreate of VMIDs 240–246):
