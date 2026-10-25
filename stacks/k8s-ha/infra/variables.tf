@@ -80,3 +80,19 @@ variable "workers_override" {
   default     = null
   nullable    = true
 }
+
+variable "sizing_profile" {
+  type        = string
+  description = <<-EOT
+    CPU/RAM overlay for energy-save vs full-cluster.
+    energy-save — fit keep-pair (2/4 PVE online); smaller CP/workers.
+    full — maximize all four hypervisors when intentionally online.
+    Driven by stacks/k8s-ha/scripts/scale-capacity.sh out|in.
+  EOT
+  default     = "full"
+
+  validation {
+    condition     = contains(["full", "energy-save"], var.sizing_profile)
+    error_message = "sizing_profile must be \"full\" or \"energy-save\"."
+  }
+}

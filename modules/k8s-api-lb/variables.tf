@@ -101,7 +101,7 @@ variable "load_balancers" {
   }))
 
   validation {
-    condition     = length(var.load_balancers) == 2
-    error_message = "Exactly two HAProxy/Keepalived load-balancer VMs are required."
+    condition     = contains([0, 2], length(var.load_balancers))
+    error_message = "load_balancers must be empty (kube-vip) or exactly two HAProxy/Keepalived VMs."
   }
 }

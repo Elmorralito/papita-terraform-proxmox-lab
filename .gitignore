@@ -74,3 +74,6 @@ __pycache__/
 .pytest_cache/
 .coverage
 # Keep uv.lock committed for reproducible CI / supply-chain checks
+
+# Local build/cache artifacts
+**/.build/
