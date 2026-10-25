@@ -16,6 +16,11 @@ repos:
       - id: check-added-large-files
       - id: check-merge-conflict
       - id: detect-private-key
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+        # Cloud-init / Terraform templates often keep a shebang but are not
+        # meant to be executed from the repo tree.
+        exclude: '\.tftpl$'
 
   # Markdown / YAML / JSON formatting
   - repo: https://github.com/rbubley/mirrors-prettier
@@ -29,6 +34,14 @@ repos:
     rev: v8.30.1
     hooks:
       - id: gitleaks
+
+  # Shell scripts (stacks/**/scripts, .github/scripts, deploy helpers)
+  # Binary wrapper — no Docker required (unlike koalaman/shellcheck-precommit).
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+        args: ["--severity=warning", "--external-sources"]
 
   # Terraform: tflint, validate, README (terraform-docs)
   - repo: https://github.com/antonbabenko/pre-commit-terraform

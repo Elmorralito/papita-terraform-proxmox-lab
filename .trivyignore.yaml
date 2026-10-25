@@ -1,10 +1,96 @@
-# Path-scoped exceptions only. Do not blanket-ignore KSV IDs repo-wide.
+# Path-scoped exceptions only. Do not blanket-ignore KSV/AWS IDs repo-wide.
 misconfigurations:
   - id: KSV-0056
     paths:
       - "stacks/k8s-ha/addons/helm-deploy/rbac-piggies.yaml"
-    statement: Namespace Helm deployer must mutate Services and Ingresses for chart releases; Role no longer grants endpoints, EndpointSlices, or NetworkPolicies.
+      - "stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml"
+    statement: >-
+      Helm deployer mutates Services/Ingresses for chart releases; kube-vip
+      ClusterRole must update Services/Endpoints for control-plane VIP leadership.
   - id: AVD-KSV-0056
     paths:
       - "stacks/k8s-ha/addons/helm-deploy/rbac-piggies.yaml"
+      - "stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml"
     statement: Same exception as KSV-0056 (AVD alias).
+
+  - id: KSV-0009
+    paths:
+      - "stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml"
+    statement: >-
+      kube-vip ARP VIP advertisement requires hostNetwork on control-plane nodes.
+  - id: AVD-KSV-0009
+    paths:
+      - "stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml"
+    statement: Same exception as KSV-0009 (AVD alias).
+
+  - id: KSV-0118
+    paths:
+      - "stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml"
+      - "stacks/k8s-ha/addons/edge/tailscale-public-gw.yaml"
+    statement: >-
+      kube-vip hostNetwork ARP and Tailscale TUN userspace need root; non-root
+      breaks VIP leadership and tailscaled device setup.
+  - id: AVD-KSV-0118
+    paths:
+      - "stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml"
+      - "stacks/k8s-ha/addons/edge/tailscale-public-gw.yaml"
+    statement: Same exception as KSV-0118 (AVD alias).
+
+  - id: KSV-0119
+    paths:
+      - "stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml"
+      - "stacks/k8s-ha/addons/edge/tailscale-public-gw.yaml"
+    statement: >-
+      kube-vip ARP and Tailscale userspace networking require NET_RAW (with
+      NET_ADMIN); dropping NET_RAW breaks VIP leadership / tailnet dataplane.
+  - id: AVD-KSV-0119
+    paths:
+      - "stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml"
+      - "stacks/k8s-ha/addons/edge/tailscale-public-gw.yaml"
+    statement: Same exception as KSV-0119 (AVD alias).
+
+  - id: KSV-0017
+    paths:
+      - "stacks/k8s-ha/addons/edge/tailscale-public-gw.yaml"
+    statement: >-
+      Tailscale container needs privileged + /dev/net/tun for userspace TUN in
+      the public-gw Deployment (lab service-channel proxy).
+  - id: AVD-KSV-0017
+    paths:
+      - "stacks/k8s-ha/addons/edge/tailscale-public-gw.yaml"
+    statement: Same exception as KSV-0017 (AVD alias).
+
+  - id: KSV-0014
+    paths:
+      - "stacks/k8s-ha/addons/edge/tailscale-public-gw.yaml"
+    statement: >-
+      tcp-proxy installs socat at start (writable root); Tailscale state dir is
+      already volume-mounted but image still needs a writable root for its runtime.
+  - id: AVD-KSV-0014
+    paths:
+      - "stacks/k8s-ha/addons/edge/tailscale-public-gw.yaml"
+    statement: Same exception as KSV-0014 (AVD alias).
+
+  # Lab TF state bucket: SSE-S3 (AES256) is intentional; CMK adds cost/ops for little gain.
+  - id: AWS-0132
+    paths:
+      - "stacks/aws-bootstrap/infra/main.tf"
+    statement: >-
+      State bucket uses SSE-S3 (AES256) by design; customer-managed KMS is out of
+      scope for this lab bootstrap.
+  - id: AVD-AWS-0132
+    paths:
+      - "stacks/aws-bootstrap/infra/main.tf"
+    statement: Same exception as AWS-0132 (AVD alias).
+
+  # Permission boundary documents allowlisted service wildcards (scoped by boundary attachment).
+  - id: AWS-0345
+    paths:
+      - "stacks/aws-bootstrap/infra/main.tf"
+    statement: >-
+      IAM permission boundary intentionally allows s3:* within the lab account
+      boundary; callers are still constrained by attached identity policies.
+  - id: AVD-AWS-0345
+    paths:
+      - "stacks/aws-bootstrap/infra/main.tf"
+    statement: Same exception as AWS-0345 (AVD alias).

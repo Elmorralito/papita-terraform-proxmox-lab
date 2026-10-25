@@ -147,23 +147,23 @@ locals {
     ingress_vip       = "172.16.30.50" # application ingress only — never the API VIP
     vm_datastore      = "truenas-nfs-main"
     snippet_datastore = "truenas-nfs-media"
-    template_vm_id    = 9000 # ubuntu-2404-cloud (cloud-init + guest-agent enabled)
+    template_vm_id    = 9000 # debian-13-genericcloud (cloud-init + guest-agent; not Ubuntu)
     template_node     = "pve-001"
-    # Placement spreads K8s guests across all four PVE nodes; keep stacked-etcd CPs
-    # off the busy entry node (pve-001 already hosts pfSense/Fedora/misc-core).
-    load_balancers = {
-      # Keep LBs off CP-colocated hosts where possible: lb-01 with worker on entry node.
-      k8s-lb-01 = { pve_node = "pve-001", vm_id = 240, ip = "172.16.30.11", priority = 150 }
-      k8s-lb-02 = { pve_node = "pve-004", vm_id = 241, ip = "172.16.30.12", priority = 100 }
-    }
+    # Capacity model: docs/K8S-ARCHITECTURE.md — kube-vip API VIP; no LB VMs 240/241.
+    # Keep-pair energy-save: pve-001 + pve-003. Full: 5× medium workers across all nodes.
+    api_lb_mode    = "kube-vip"
+    load_balancers = {}
     control_planes = {
-      k8s-cp-01 = { pve_node = "pve-002", vm_id = 242, ip = "172.16.30.21", cpu_cores = 4, memory_mb = 8192 }
-      k8s-cp-02 = { pve_node = "pve-003", vm_id = 243, ip = "172.16.30.22", cpu_cores = 4, memory_mb = 8192 }
+      k8s-cp-01 = { pve_node = "pve-003", vm_id = 242, ip = "172.16.30.21", cpu_cores = 4, memory_mb = 8192 }
+      k8s-cp-02 = { pve_node = "pve-001", vm_id = 243, ip = "172.16.30.22", cpu_cores = 4, memory_mb = 8192 }
       k8s-cp-03 = { pve_node = "pve-004", vm_id = 244, ip = "172.16.30.23", cpu_cores = 4, memory_mb = 8192 }
     }
     workers = {
-      k8s-worker-01 = { pve_node = "pve-003", vm_id = 245, ip = "172.16.30.31", cpu_cores = 4, memory_mb = 8192 }
-      k8s-worker-02 = { pve_node = "pve-001", vm_id = 246, ip = "172.16.30.32", cpu_cores = 4, memory_mb = 8192 }
+      k8s-worker-01 = { pve_node = "pve-003", vm_id = 245, ip = "172.16.30.31", cpu_cores = 6, memory_mb = 12288 }
+      k8s-worker-02 = { pve_node = "pve-001", vm_id = 246, ip = "172.16.30.32", cpu_cores = 6, memory_mb = 12288 }
+      k8s-worker-03 = { pve_node = "pve-002", vm_id = 247, ip = "172.16.30.33", cpu_cores = 6, memory_mb = 12288 }
+      k8s-worker-04 = { pve_node = "pve-004", vm_id = 248, ip = "172.16.30.34", cpu_cores = 6, memory_mb = 12288 }
+      k8s-worker-05 = { pve_node = "pve-003", vm_id = 249, ip = "172.16.30.35", cpu_cores = 6, memory_mb = 12288 }
     }
     ops_blockers = []
   }

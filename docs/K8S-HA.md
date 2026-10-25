@@ -4,17 +4,14 @@ Hub IaC for a multi-node Kubernetes cluster on the existing Proxmox VE 9 cluster
 
 ## Ops status (verified 2026-09-23)
 
-| Item                     | Status                                                                                                      |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| Snippets on shared store | **Done** — `truenas-nfs-media` content includes `snippets`                                                  |
-| Cloud-init template      | **Done** — VMID **9000** `ubuntu-2404-cloud` on `truenas-nfs-main`                                          |
-| NFS on `pve-003`         | **Done** — write test on `truenas-nfs-main` succeeded                                                       |
-| kubeadm HA cluster       | **Done** — 3 CP + 2 workers Ready; API VIP `172.16.30.10:6443`                                              |
-| MetalLB + ingress        | **Done** — pool `.50–.59`; ingress VIP `.50`; **2 replicas** + PDB                                          |
-| metrics-server           | **Done** — `kubectl top nodes` works                                                                        |
-| NFS CSI                  | **Done** — SC `nfs-csi` → TrueNAS `/mnt/main_data_storage/k8s-csi`                                          |
-| Lab DNS                  | **Mitigated** — CoreDNS hosts for `api`/`ingress`; guest `/etc/hosts`; pfSense override still recommended   |
-| Placement                | **pve-001:** lb-01+worker-02 · **pve-002:** cp-01 · **pve-003:** cp-02+worker-01 · **pve-004:** lb-02+cp-03 |
+| Item                     | Status                                                                                                    |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Snippets on shared store | **Done** — `truenas-nfs-media` content includes `snippets`                                                |
+| Cloud-init template      | **Done** — VMID **9000** `debian-13-genericcloud` (rebuild script under `stacks/k8s-ha/scripts/`)         |
+| Target topology          | **[K8S-ARCHITECTURE.md](./K8S-ARCHITECTURE.md)** — kube-vip API VIP; 3× thin CP; 5× medium workers (full) |
+| API LB VMs 240/241       | **Retired** — replaced by kube-vip addon                                                                  |
+| MetalLB + ingress        | Ingress VIP `.50` unchanged                                                                               |
+| Scale in/out             | `stacks/k8s-ha/scripts/scale-capacity.sh` (`sizing_profile` full \| energy-save)                          |
 
 ## Monitoring (external LXC)
 
@@ -27,16 +24,15 @@ Deploy via PR comment **`atlantis apply`** ([docs/ATLANTIS.md](./ATLANTIS.md)); 
 
 ## Topology (planned)
 
-| Role           | Count | VMIDs    | LAN IPs        | Placement                         |
+| Role           | Count | VMIDs    | LAN IPs        | Placement (full)                  |
 | -------------- | ----- | -------- | -------------- | --------------------------------- |
-| API VIP        | 1     | —        | `172.16.30.10` | Keepalived floating IP            |
-| API LB         | 2     | 240–241  | `.11`/`.12`    | `pve-001` / `pve-004`             |
-| Control plane  | 3     | 242–244  | `.21`–`.23`    | `pve-002` / `pve-003` / `pve-004` |
-| Workers        | 2     | 245–246  | `.31`/`.32`    | `pve-003` / `pve-001`             |
-| Clone template | 1     | **9000** | —              | `pve-001` (source only)           |
+| API VIP        | 1     | —        | `172.16.30.10` | kube-vip on control planes        |
+| Control plane  | 3     | 242–244  | `.21`–`.23`    | `pve-003` / `pve-001` / `pve-004` |
+| Workers        | 5     | 245–249  | `.31`–`.35`    | 003, 001, 002, 004, 003           |
+| Clone template | 1     | **9000** | —              | `pve-001`                         |
 | Snippets       | —     | —        | —              | `truenas-nfs-media`               |
 
-K8s guests per node: **pve-001×1**, **pve-002×2**, **pve-003×2**, **pve-004×2** (keeps stacked-etcd off the busy entry node).
+Energy-save drops workers 03–05 and shrinks CP/worker sizes — see architecture doc.
 
 PVE 9 `harule` node-affinity is **per guest**: the declared `pve_node` gets the highest priority; remaining `ha_nodes` are failover only. A shared ranking that puts `pve-001` first for every resource will pack the whole cluster onto the entry node.
 

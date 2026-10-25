@@ -40,7 +40,17 @@ tf_parallelism_args() {
 
 case "$MODE" in
   fixture)
-    terraform init -input=false -backend=false -reconfigure
+    # Terraform ≥1.11: `init -backend=false` against a committed empty
+    # `backend "s3" {}` leaves no usable backend metadata, so the next plan
+    # fails with "Backend initialization required". Force a disposable local
+    # backend for fixture plans (ignored via *.tfstate.ci / ci_backend_override.tf).
+    printf '%s\n' \
+      'terraform {' \
+      '  backend "local" {' \
+      '    path = "terraform.tfstate.ci"' \
+      '  }' \
+      '}' > ci_backend_override.tf
+    terraform init -input=false -reconfigure
     set +e
     # shellcheck disable=SC2046
     terraform plan -input=false -no-color -detailed-exitcode \
@@ -49,6 +59,7 @@ case "$MODE" in
       -out=tfplan.atlantis 2>&1 | tee "$OUT"
     code=${PIPESTATUS[0]}
     set -e
+    rm -f ci_backend_override.tf terraform.tfstate.ci terraform.tfstate.ci.backup
     ;;
   hub)
     cp -f backend.hcl.example backend.hcl
