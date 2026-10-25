@@ -154,6 +154,12 @@ resource "aws_security_group" "relay" {
   tags = {
     Name = "papita-relay"
   }
+
+  # Fixed name + replace (e.g. description) deadlocks while the ENI holds the SG.
+  # Ignore description drift; change rules in place instead of forcing a replace.
+  lifecycle {
+    ignore_changes = [description]
+  }
 }
 
 resource "aws_iam_role" "relay" {

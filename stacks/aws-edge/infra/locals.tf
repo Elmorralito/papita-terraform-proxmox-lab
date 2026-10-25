@@ -18,4 +18,27 @@ locals {
 
   relay_enabled      = local.enabled && var.enable_relay
   cloudfront_enabled = local.relay_enabled
+
+  # Federation when opted in, allowlist non-empty, and ≥1 IdP secrets present.
+  # PreSignUp attaches in the same apply — see FEDERATION.md / PR #132.
+  google_idp_ready = (
+    var.cognito_google_client_id != "" &&
+    var.cognito_google_client_secret != ""
+  )
+  github_idp_ready = (
+    var.cognito_github_client_id != "" &&
+    var.cognito_github_client_secret != ""
+  )
+  federation_enabled = (
+    local.enabled &&
+    var.enable_cognito_federation &&
+    length(var.cognito_presignup_allowlist_emails) > 0 &&
+    (local.google_idp_ready || local.github_idp_ready)
+  )
+  google_federation_enabled = local.federation_enabled && local.google_idp_ready
+  github_federation_enabled = local.federation_enabled && local.github_idp_ready
+  federation_idp_names = concat(
+    local.google_federation_enabled ? ["Google"] : [],
+    local.github_federation_enabled ? ["GitHub"] : [],
+  )
 }

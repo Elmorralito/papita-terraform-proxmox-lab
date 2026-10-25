@@ -81,3 +81,43 @@ variable "ts_advertise_tags" {
   description = "Comma-separated Tailscale tags for the relay (must exist in ACL tagOwners). Empty skips --advertise-tags."
   default     = "tag:aws-edge"
 }
+
+variable "enable_cognito_federation" {
+  type        = bool
+  description = "When true (and PreSignUp allowlist + at least one of Google/GitHub secrets are set), attach PreSignUp and enable those IdPs on the Envoy app client in the same apply. Default false — keep COGNITO-only until Lambda is confirmed on the Free plan."
+  default     = false
+}
+
+variable "cognito_google_client_id" {
+  type        = string
+  description = "Google OAuth client ID for Cognito identity provider. Empty skips Google IdP."
+  default     = ""
+  sensitive   = true
+}
+
+variable "cognito_google_client_secret" {
+  type        = string
+  description = "Google OAuth client secret for Cognito identity provider. Never commit; pass via TF_VAR_ or gitignored tfvars."
+  default     = ""
+  sensitive   = true
+}
+
+variable "cognito_github_client_id" {
+  type        = string
+  description = "GitHub OAuth App client ID. Empty skips GitHub IdP (requires OIDC shim in cognito_github_oidc.tf)."
+  default     = ""
+  sensitive   = true
+}
+
+variable "cognito_github_client_secret" {
+  type        = string
+  description = "GitHub OAuth App client secret. Never commit; pass via TF_VAR_ or gitignored tfvars."
+  default     = ""
+  sensitive   = true
+}
+
+variable "cognito_presignup_allowlist_emails" {
+  type        = list(string)
+  description = "Emails allowed to federate via Hosted UI (PreSignUp). Required non-empty when enable_cognito_federation is true. Sync from invited app_user emails until the invite outbox owns this list."
+  default     = []
+}

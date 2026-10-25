@@ -10,7 +10,7 @@ Amendment A + §19.3).
 | DNS | Route 53 public hosted zone, CAA, `origin.` AAAA, aliases to CloudFront |
 | TLS | ACM wildcard + apex in **us-east-1** (CloudFront requirement) |
 | CDN | CloudFront pay-as-you-go (no WAF, no flat-rate plan): geo restriction, `X-Origin-Verify`, managed cache/origin/response policies |
-| Identity | Cognito user pool (admin-create-only, TOTP MFA), prefix domain, confidential app client. Federation: [FEDERATION.md](./FEDERATION.md) (not enabled) |
+| Identity | Cognito user pool (admin-create-only, TOTP MFA), prefix domain, confidential app client. Google / GitHub (OIDC shim) + PreSignUp opt-in: [FEDERATION.md](./FEDERATION.md) |
 | Relay | IPv6-only VPC + Free-plan–eligible instance (default `t3.micro`), SG limited to CloudFront origin-facing IPv6 prefix list, `papita-relay` instance role |
 | IAM | `papita-certmanager` user (Route 53 record-scoped; **no** access key in Terraform) |
 
