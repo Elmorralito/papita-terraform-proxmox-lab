@@ -96,6 +96,9 @@ spec:
             - name: address
               value: "172.16.30.10"
           securityContext:
+            # ARP VIP + hostNetwork require root + NET_*; rootfs stays read-only.
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               add: ["NET_ADMIN", "NET_RAW", "SYS_TIME"]
           resources:
