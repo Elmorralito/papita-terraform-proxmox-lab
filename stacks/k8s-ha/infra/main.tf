@@ -18,9 +18,34 @@ locals {
     : jsonencode(data.terraform_remote_state.papita_lab[0].outputs.spoke_contract)
   )
 
-  # Hub S3 state may lag until envs/lab is re-applied with cluster-facts.k8s.
-  # Fall back to the fixture topology so live plan/apply still works.
-  k8s = try(local.lab.k8s, local.fixture.k8s)
+  # Hub S3 spoke_contract often lags cutovers (hub-lab is Atlantis plan-only).
+  # Start from the fixture topology, overlay hub, then re-assert cutover invariants:
+  # kube-vip ⇒ empty load_balancers; worker catalog always includes 01–05 definitions.
+  k8s_hub = try(local.lab.k8s, {})
+  api_lb_mode = coalesce(
+    try(local.k8s_hub.api_lb_mode, null),
+    local.fixture.k8s.api_lb_mode
+  )
+  k8s = merge(
+    local.fixture.k8s,
+    local.k8s_hub,
+    {
+      api_lb_mode = local.api_lb_mode
+      load_balancers = (
+        local.api_lb_mode == "kube-vip"
+        ? {}
+        : try(local.k8s_hub.load_balancers, local.fixture.k8s.load_balancers)
+      )
+      workers = merge(
+        local.fixture.k8s.workers,
+        try(local.k8s_hub.workers, {})
+      )
+      control_planes = merge(
+        local.fixture.k8s.control_planes,
+        try(local.k8s_hub.control_planes, {})
+      )
+    }
+  )
 
   ssh_public_key = trimspace(
     var.ssh_public_key != "" ? var.ssh_public_key : try(file(var.ssh_public_key_file), "")
@@ -69,6 +94,7 @@ locals {
       local.workers_catalog[name],
       try(local.sizing[var.sizing_profile].workers[name], {})
     )
+    if contains(keys(local.workers_catalog), name)
   }
   control_planes = {
     for name, cp in local.k8s.control_planes : name => merge(
