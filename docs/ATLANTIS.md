@@ -24,6 +24,13 @@ Atlantis server required. Config lives in root [`atlantis.yaml`](../atlantis.yam
 or raw Terraform/IaC paths (`*.tf`, `modules/`, `envs/`, `stacks/*/infra`, `.papita/iac.yaml`, …).
 Use `atlantis apply` for those PRs instead.
 
+`*.tftpl` files (cloud-init and other `templatefile` inputs) are in that raw set when they
+live under `modules/` or `stacks/*/infra`. They also trigger `terraform.yml`, but they do
+**not** set `tf=true` and they do **not** match Atlantis `when_modified` (`*.tf` only).
+`terraform-gate` goes green with no plan, and `atlantis apply` merges without selecting
+`k8s-ha`, `k8s-monitor`, `misc-core`, or `aws-edge`. Running guests, piggies, and Cognito
+are left in place. A later PR that changes `.tf` is what plans and applies those stacks.
+
 Configure branch protection / rulesets so humans cannot merge to `main` (see below).
 
 ## Deploy a stack (operators)
