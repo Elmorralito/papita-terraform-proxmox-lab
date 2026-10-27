@@ -105,8 +105,6 @@ No modules.
 | <a name="input_relay_instance_type"></a> [relay\_instance\_type](#input\_relay\_instance\_type) | Relay instance type. On the Free account plan must be Free Tier–eligible (t4g.nano is denied). Default t3.micro (x86). | `string` | `"t3.micro"` | no |
 | <a name="input_ts_advertise_tags"></a> [ts\_advertise\_tags](#input\_ts\_advertise\_tags) | Comma-separated Tailscale tags for the relay (must exist in ACL tagOwners). Empty skips --advertise-tags. | `string` | `"tag:aws-edge"` | no |
 | <a name="input_ts_auth_key"></a> [ts\_auth\_key](#input\_ts\_auth\_key) | One-off Tailscale auth key. Free-plan SCP blocks SSM; pass via gitignored tfvars or TF\_VAR\_ts\_auth\_key. Clear after join; lifecycle ignores user\_data drift. | `string` | `""` | no |
-| <a name="input_use_fixture"></a> [use\_fixture](#input\_use\_fixture) | CI fixture-plan flag (no effect in aws-edge; required so -var=use\_fixture is declared). | `bool` | `true` | no |
-| <a name="input_use_remote_state"></a> [use\_remote\_state](#input\_use\_remote\_state) | CI fixture-plan flag (no effect in aws-edge; required so -var=use\_remote\_state is declared). | `bool` | `false` | no |
 
 ## Outputs
 

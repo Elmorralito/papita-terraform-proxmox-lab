@@ -6,9 +6,9 @@ Reads atlantis.yaml and prints GitHub Actions outputs:
   count   — number of projects to plan
 
 mode is derived from workflow name:
-  papita-hub        → hub (AWS S3 state, self-hosted)
-  papita-spoke-live → live (AWS S3 state + Proxmox, self-hosted)
-  anything else     → fixture (ubuntu)
+  papita-hub / papita-aws-* → hub (AWS S3 state; needs AWS creds, no use_fixture vars)
+  papita-spoke-live         → live (AWS S3 state + Proxmox, self-hosted)
+  anything else             → fixture (ubuntu; Proxmox spoke fixture vars)
 
 Usage:
   atlantis_resolve.py --base SHA --head SHA
@@ -50,7 +50,7 @@ def git_changed(base: str, head: str) -> list[str]:
 
 
 def mode_for_workflow(workflow: str) -> str:
-    if workflow == "papita-hub":
+    if workflow == "papita-hub" or workflow.startswith("papita-aws-"):
         return "hub"
     if workflow == "papita-spoke-live":
         return "live"
