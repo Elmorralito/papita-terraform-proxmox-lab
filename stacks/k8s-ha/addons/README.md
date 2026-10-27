@@ -7,9 +7,11 @@ Out-of-band manifests for `stacks/k8s-ha` after kubeadm bootstrap
 |-----------|----------------|--------|
 | MetalLB pool | `172.16.30.50–.59` | Application LBs only — **never** API VIP `.10` |
 | Ingress VIP | `172.16.30.50` | nginx Ingress `LoadBalancer` via MetalLB (LAN only) |
+| API VIP | `172.16.30.10` | kube-vip ARP (`addons/kube-vip/`) — LE via `status.hostIP` |
 | Public edge | `addons/edge/` | Envoy Gateway + Cognito/OIDC + origin-verify; internet via Tailscale `tag:k8s-public-gw` (Option H). Optional LAN `.51` |
 | NFS CSI | TrueNAS `172.16.0.100` | Separate export under `/mnt/main_data_storage/k8s-csi` |
 | Helm deploy RBAC | `addons/helm-deploy/` | Push integrator namespaces / CoreDNS host docs |
+| Slow-disk CP patch | `../scripts/patch-cp-slow-storage.sh` | Live etcd/apiserver timeouts + CNI symlink for NFS guests |
 
 ## Apply (live cluster)
 

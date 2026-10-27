@@ -204,12 +204,22 @@ Worker autoscaling remains deferred until the fixed pool is boringly reliable.
 
 ## Failure notes
 
-| Symptom                          | Likely cause                                                              |
-| -------------------------------- | ------------------------------------------------------------------------- |
-| VIP never appears                | Keepalived/unicast peer/firewall; check both LBs                          |
-| `kubeadm init` cert SAN errors   | DNS/VIP mismatch vs cloud-init `kubeadm-cluster.yaml`                     |
-| Nodes NotReady forever           | CNI missing or wrong pod CIDR                                             |
-| Join token expired               | `kubeadm token create --print-join-command` (+ new cert key for CP joins) |
-| HAProxy backends DOWN after init | apiserver not listening; check `kubectl` / `ss -lntp \| grep 6443` on CPs |
+| Symptom                                    | Likely cause                                                                                                                    |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| VIP never appears                          | kube-vip LE / interface; see `addons/kube-vip/README.md`                                                                        |
+| kube-vip `x509` on `127.0.0.1`             | Manifest still points LE at loopback — re-apply hostIP kube-vip DS                                                              |
+| `kubeadm init` cert SAN errors             | DNS/VIP mismatch vs cloud-init `kubeadm-cluster.yaml`                                                                           |
+| etcd `slow fdatasync` / elections          | NFS guest disks — etcd timeouts 2000/20000 + `--etcd-healthcheck-timeout=15s` (cloud-init + `scripts/patch-cp-slow-storage.sh`) |
+| Pods `ContainerCreating` / flannel missing | Debian containerd `bin_dir` — must be `/opt/cni/bin` (or `/usr/lib/cni` → `/opt/cni/bin`)                                       |
+| Nodes NotReady forever                     | CNI missing or wrong pod CIDR                                                                                                   |
+| Join token expired                         | `kubeadm token create --print-join-command` (+ new cert key for CP joins)                                                       |
+| HAProxy backends DOWN after init           | Legacy path only; lab uses kube-vip for API VIP                                                                                 |
 
-Rollback of VMs is Terraform destroy of the stack; etcd recovery is **not** automated here.
+Live cluster retune (existing guests; cloud-init already applied):
+
+```bash
+./stacks/k8s-ha/scripts/patch-cp-slow-storage.sh
+kubectl apply -f stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml
+```
+
+Rollback of VMs is Terraform destroy of the stack; full etcd disaster recovery is **not** automated here.

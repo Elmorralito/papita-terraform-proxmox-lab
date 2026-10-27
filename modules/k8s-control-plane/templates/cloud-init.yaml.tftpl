@@ -42,6 +42,9 @@ write_files:
       version = 2
       [plugins."io.containerd.grpc.v1.cri"]
         sandbox_image = "registry.k8s.io/pause:3.10"
+      [plugins."io.containerd.grpc.v1.cri".cni]
+        bin_dir = "/opt/cni/bin"
+        conf_dir = "/etc/cni/net.d"
       [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc]
         runtime_type = "io.containerd.runc.v2"
         [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc.options]
@@ -80,12 +83,25 @@ write_files:
       networking:
         podSubnet: "${pod_subnet}"
         serviceSubnet: "${service_subnet}"
+      etcd:
+        local:
+          # NFS-backed guest disks: fdatasync often 1–8s. Default 100ms/1000ms
+          # heartbeats cause perpetual elections under load.
+          extraArgs:
+            - name: heartbeat-interval
+              value: "2000"
+            - name: election-timeout
+              value: "20000"
       apiServer:
+        extraArgs:
+          - name: etcd-healthcheck-timeout
+            value: "15s"
         certSANs:
           - "${api_dns_name}"
           - "${api_vip}"
           - "${ip}"
           - "${hostname}"
+          - "127.0.0.1"
       ---
       apiVersion: kubelet.config.k8s.io/v1beta1
       kind: KubeletConfiguration
@@ -109,6 +125,7 @@ runcmd:
   - [ apt-get, update ]
   - [ apt-get, install, -y, "kubelet=${kubernetes_version_deb}-*", "kubeadm=${kubernetes_version_deb}-*", "kubectl=${kubernetes_version_deb}-*" ]
   - [ apt-mark, hold, kubelet, kubeadm, kubectl ]
+  - [ bash, -c, "mkdir -p /usr/lib && ln -sfn /opt/cni/bin /usr/lib/cni" ]
   - [ systemctl, enable, --now, qemu-guest-agent ]
   - [ systemctl, enable, --now, containerd ]
   - [ systemctl, enable, kubelet ]

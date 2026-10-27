@@ -66,7 +66,27 @@ def stack_matches(stack: dict, changed: list[str]) -> bool:
 
 
 def any_tf(changed: list[str]) -> bool:
+    """True only for stack HCL that should validate and plan.
+
+    *.tftpl is a templatefile input, but selecting on it would live-plan
+    k8s-ha (modules/k8s-control-plane and modules/k8s-worker-pool are stack
+    path prefixes) and aws-edge (Cognito). Those templates stay out of tf=true.
+    """
     return any(f.endswith(".tf") or f.endswith(".terraform.lock.hcl") for f in changed)
+
+
+def raw_iac_touched(changed: list[str]) -> bool:
+    """True when merge-no-apply would refuse, without selecting any stack.
+
+    Shares raw_terraform_paths with atlantis_resolve so the gate comment and
+    the apply workflow agree. A true result must not set tf=true.
+    """
+    script_dir = str(Path(__file__).resolve().parent)
+    if script_dir not in sys.path:
+        sys.path.insert(0, script_dir)
+    from atlantis_resolve import raw_terraform_paths
+
+    return bool(raw_terraform_paths(changed))
 
 
 def enrich_from_clients(stack_id: str, stack: dict, clients: dict) -> dict:
@@ -151,6 +171,8 @@ def main() -> int:
             changed = git_changed(args.base, args.head)
 
     tf_changed = select_all or any_tf(changed)
+    # Template/module paths block `merge no apply` but must not select stacks.
+    raw_iac = (not select_all) and raw_iac_touched(changed)
 
     selected: list[dict] = []
     for sid, stack in raw_stacks.items():
@@ -176,6 +198,7 @@ def main() -> int:
 
     result = {
         "tf": "true" if tf_changed else "false",
+        "raw_iac": "true" if raw_iac else "false",
         "stack_ids": ",".join(s["id"] for s in selected) or "",
         "validate_matrix": validate,
         "fixture_matrix": fixture,
@@ -199,6 +222,7 @@ def main() -> int:
     gh = os.environ.get("GITHUB_OUTPUT")
     lines = [
         f"tf={result['tf']}",
+        f"raw_iac={result['raw_iac']}",
         f"stack_ids={result['stack_ids']}",
         f"validate_count={result['validate_count']}",
         f"fixture_count={result['fixture_count']}",
@@ -218,7 +242,8 @@ def main() -> int:
         Path(gh).open("a").write(text)
     print(text, end="")
     print(
-        f"Resolved stacks={result['stack_ids'] or '-'} "
+        f"Resolved tf={result['tf']} raw_iac={result['raw_iac']} "
+        f"stacks={result['stack_ids'] or '-'} "
         f"validate={result['validate_count']} fixture={result['fixture_count']} "
         f"hub={result['hub_count']} live={result['live_count']} apply={result['apply_count']} "
         f"sandbox={result['sandbox_count']}",

@@ -15,6 +15,10 @@ on:
     branches: [main, master]
     paths:
       - "**/*.tf"
+      # templatefile inputs. Presence runs terraform-gate only. resolve_stacks
+      # keeps tf=false unless a .tf or lockfile changed, so k8s-ha (and the
+      # piggies workloads on it) and aws-edge (Cognito) are not planned or applied.
+      - "**/*.tftpl"
       - "**/.terraform.lock.hcl"
       - "connectors/stacks.registry.yaml"
       - "connectors/clients.registry.yaml"
@@ -43,6 +47,10 @@ on:
     branches: [main, master]
     paths:
       - "**/*.tf"
+      # templatefile inputs. Presence runs terraform-gate only. resolve_stacks
+      # keeps tf=false unless a .tf or lockfile changed, so k8s-ha (and the
+      # piggies workloads on it) and aws-edge (Cognito) are not planned or applied.
+      - "**/*.tftpl"
       - "**/.terraform.lock.hcl"
       - "connectors/stacks.registry.yaml"
       - "connectors/clients.registry.yaml"
@@ -92,6 +100,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       tf: ${{ steps.resolve.outputs.tf }}
+      raw_iac: ${{ steps.resolve.outputs.raw_iac }}
       stack_ids: ${{ steps.resolve.outputs.stack_ids }}
       validate_matrix: ${{ steps.resolve.outputs.validate_matrix }}
       fixture_matrix: ${{ steps.resolve.outputs.fixture_matrix }}
@@ -248,7 +257,11 @@ jobs:
             exit 1
           fi
           if [[ "${{ needs.detect-stacks.outputs.tf }}" != "true" ]]; then
-            echo "No Terraform stack changes — validate/plan skipped by design."
+            if [[ "${{ needs.detect-stacks.outputs.raw_iac }}" == "true" ]]; then
+              echo "No stack .tf changes — validate/plan skipped. Raw IaC paths are present; live projects stay unselected."
+            else
+              echo "No Terraform stack changes — validate/plan skipped by design."
+            fi
             exit 0
           fi
 
@@ -294,6 +307,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           TF: ${{ needs.detect-stacks.outputs.tf }}
+          RAW_IAC: ${{ needs.detect-stacks.outputs.raw_iac }}
           AGG_OUTCOME: ${{ steps.aggregate.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           STACKS: ${{ needs.detect-stacks.outputs.stack_ids }}
@@ -323,6 +337,24 @@ jobs:
               echo "→ deploy live stacks (if any) → **merge** → delete branch."
               echo
               echo "Do **not** use the GitHub Merge button. Do **not** use \`merge no apply\` while this PR has Terraform/IaC."
+            elif [[ "$RAW_IAC" == "true" ]]; then
+              echo "## ✅ Next: \`atlantis apply\` (merge only)"
+              echo
+              echo "\`terraform-gate\` is green. This diff touches Terraform templates or other raw IaC paths, and no \`.tf\` or lockfile changed, so **no stack was planned**."
+              echo
+              echo "Atlantis \`when_modified\` still matches \`*.tf\` only. \`atlantis apply\` merges this PR and applies no live project, so k8s guests, piggies, and Cognito stay as they are."
+              echo
+              echo "\`merge no apply\` refuses these paths (\`modules/\`, \`stacks/*/infra\`, and similar)."
+              echo
+              echo "Comment on this PR (exact, start of line):"
+              echo
+              echo '```text'
+              echo 'atlantis apply'
+              echo '```'
+              echo
+              echo "→ **merge** → delete branch. No Proxmox guest apply and no AWS edge apply."
+              echo
+              echo "Do **not** use the GitHub Merge button."
             else
               echo "## ✅ Next: \`merge no apply\`"
               echo
