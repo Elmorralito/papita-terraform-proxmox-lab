@@ -51,6 +51,8 @@ No modules.
 | <a name="input_github_repo"></a> [github\_repo](#input\_github\_repo) | GitHub repository (owner/name) allowed to use the CI IAM users. Documented in policies; keys are still required on Free (no OIDC). | `string` | `"Elmorralito/papita-terraform-proxmox-lab"` | no |
 | <a name="input_noncurrent_version_expiration_days"></a> [noncurrent\_version\_expiration\_days](#input\_noncurrent\_version\_expiration\_days) | Expire noncurrent state object versions after this many days. | `number` | `90` | no |
 | <a name="input_state_bucket_name"></a> [state\_bucket\_name](#input\_state\_bucket\_name) | Existing Terraform state bucket to import and manage. | `string` | `"papita-project-tfstate-946033678981-us-east-2-an"` | no |
+| <a name="input_use_fixture"></a> [use\_fixture](#input\_use\_fixture) | CI fixture-plan flag (no effect in aws-bootstrap; required so -var=use\_fixture is declared). | `bool` | `true` | no |
+| <a name="input_use_remote_state"></a> [use\_remote\_state](#input\_use\_remote\_state) | CI fixture-plan flag (no effect in aws-bootstrap; required so -var=use\_remote\_state is declared). | `bool` | `false` | no |
 
 ## Outputs
 
