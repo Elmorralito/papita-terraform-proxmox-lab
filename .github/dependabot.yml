@@ -48,6 +48,12 @@ updates:
     commit-message:
       prefix: deps
       include: scope
+    # One PR per provider across all dirs (avoids ~> 0.N vs ~> 0.N+1 constraint clashes).
+    groups:
+      terraform-providers:
+        patterns:
+          - "*"
+        group-by: dependency-name
 
   - package-ecosystem: pre-commit
     directory: /
