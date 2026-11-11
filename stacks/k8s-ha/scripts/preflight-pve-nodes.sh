@@ -145,12 +145,15 @@ elif mode == "explicit":
     nodes = sorted(set(explicit))
 else:
     k8s = lab.get("k8s") or {}
+    # Same ring as Terraform: sorted guest names across sorted cluster members.
+    # A stored pve_node is ignored so a stale fixture cannot pin a removed node.
+    ring = sorted(lab["nodes"])
     nodes = set()
     for group in ("load_balancers", "control_planes", "workers"):
-        for spec in (k8s.get(group) or {}).values():
-            n = spec.get("pve_node")
-            if n:
-                nodes.add(n)
+        guests = k8s.get(group) or {}
+        for idx, name in enumerate(sorted(guests)):
+            if ring:
+                nodes.add(ring[idx % len(ring)])
     nodes = sorted(nodes)
 
 if skip:
