@@ -34,10 +34,6 @@ provider "proxmox" {
       address = "172.16.0.101"
     }
     node {
-      name    = "pve-002"
-      address = "172.16.0.102"
-    }
-    node {
       name    = "pve-003"
       address = "172.16.0.103"
     }
