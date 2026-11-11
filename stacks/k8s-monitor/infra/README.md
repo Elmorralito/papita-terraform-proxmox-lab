@@ -18,6 +18,7 @@
 
 | Name | Source | Version |
 | ---- | ------ | ------- |
+| <a name="module_cluster_facts"></a> [cluster\_facts](#module\_cluster\_facts) | ../../../modules/cluster-facts | n/a |
 | <a name="module_monitor"></a> [monitor](#module\_monitor) | ../../../modules/k8s-monitor | n/a |
 
 ## Resources

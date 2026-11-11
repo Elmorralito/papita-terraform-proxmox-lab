@@ -10,13 +10,24 @@ data "terraform_remote_state" "papita_lab" {
   }
 }
 
+module "cluster_facts" {
+  source = "../../../modules/cluster-facts"
+}
+
 locals {
   fixture = jsondecode(file("${path.module}/spoke_contract.fixture.json"))
-  lab = jsondecode(
+  # Hub state is plan-only, so its nodes map can still name a removed hypervisor.
+  # Membership and entry node always come from modules/cluster-facts.
+  contract = jsondecode(
     var.use_fixture || !var.use_remote_state
     ? jsonencode(local.fixture)
     : jsonencode(data.terraform_remote_state.papita_lab[0].outputs.spoke_contract)
   )
+  lab = merge(local.contract, {
+    nodes      = module.cluster_facts.nodes
+    ha_nodes   = module.cluster_facts.ha.nodes
+    entry_node = module.cluster_facts.entry_node
+  })
 
   sandbox    = var.sandbox_pr != null
   guest_vmid = local.sandbox ? coalesce(var.sandbox_vmid, 850 + (var.sandbox_pr % 50)) : 231
