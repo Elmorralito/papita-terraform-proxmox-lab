@@ -26,18 +26,22 @@ Hardware-aware redesign for the four-node Proxmox cluster. Guest disks stay on T
 
 **Energy-save pack:** 3×4 GiB CP + 2×8 GiB workers = **28 GiB** — fits keep-pair with headroom.
 
-### Placement (declared `pve_node`)
+### Placement (round-robin)
 
-| Guest         | VMID | IP    | Preferred node | Why                                    |
-| ------------- | ---: | ----- | -------------- | -------------------------------------- |
-| k8s-cp-01     |  242 | `.21` | **pve-003**    | Strongest CPU (16t); primary bootstrap |
-| k8s-cp-02     |  243 | `.22` | **pve-001**    | Keep-pair; 12t                         |
-| k8s-cp-03     |  244 | `.23` | **pve-004**    | Burst node (8t)                        |
-| k8s-worker-01 |  245 | `.31` | **pve-003**    | Colocate compute with strongest host   |
-| k8s-worker-02 |  246 | `.32` | **pve-001**    | Keep-pair worker                       |
-| k8s-worker-03 |  247 | `.33` | **pve-002**    | Full-profile only                      |
-| k8s-worker-04 |  248 | `.34` | **pve-004**    | Full-profile only                      |
-| k8s-worker-05 |  249 | `.35` | **pve-003**    | Full-profile only                      |
+Guest names are sorted and walked across `sort(keys(nodes))`. With `pve-001`, `pve-003`, `pve-004` the ring is:
+
+| Guest         | VMID | IP    | Node        | Ring index |
+| ------------- | ---: | ----- | ----------- | ---------: |
+| k8s-cp-01     |  242 | `.21` | **pve-001** |          0 |
+| k8s-cp-02     |  243 | `.22` | **pve-003** |          1 |
+| k8s-cp-03     |  244 | `.23` | **pve-004** |          2 |
+| k8s-worker-01 |  245 | `.31` | **pve-001** |          0 |
+| k8s-worker-02 |  246 | `.32` | **pve-003** |          1 |
+| k8s-worker-03 |  247 | `.33` | **pve-004** |          2 |
+| k8s-worker-04 |  248 | `.34` | **pve-001** |          3 |
+| k8s-worker-05 |  249 | `.35` | **pve-003** |          4 |
+
+Adding or removing a cluster member changes later indexes, so existing guests can move. Control planes and workers each have their own ring.
 
 Retired: **VM 240/241** (HAProxy/Keepalived API LBs).
 

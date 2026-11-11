@@ -27,14 +27,14 @@ Deploy via PR comment **`atlantis apply`** ([docs/ATLANTIS.md](./ATLANTIS.md)); 
 | Role           | Count | VMIDs    | LAN IPs        | Placement (full)                  |
 | -------------- | ----- | -------- | -------------- | --------------------------------- |
 | API VIP        | 1     | —        | `172.16.30.10` | kube-vip on control planes        |
-| Control plane  | 3     | 242–244  | `.21`–`.23`    | `pve-003` / `pve-001` / `pve-004` |
-| Workers        | 5     | 245–249  | `.31`–`.35`    | 003, 001, 002, 004, 003           |
+| Control plane  | 3     | 242–244  | `.21`–`.23`    | round-robin `pve-001` / `pve-003` / `pve-004` |
+| Workers        | 5     | 245–249  | `.31`–`.35`    | round-robin 001, 003, 004, 001, 003           |
 | Clone template | 1     | **9000** | —              | `pve-001`                         |
 | Snippets       | —     | —        | —              | `truenas-nfs-media`               |
 
 Energy-save drops workers 03–05 and shrinks CP/worker sizes — see architecture doc.
 
-PVE 9 `harule` node-affinity is **per guest**: the declared `pve_node` gets the highest priority; remaining `ha_nodes` are failover only. A shared ranking that puts `pve-001` first for every resource will pack the whole cluster onto the entry node.
+PVE 9 `harule` node-affinity is **per guest**: the round-robin `pve_node` gets the highest priority; remaining `ha_nodes` (sorted cluster members) are failover only. A shared ranking that puts `pve-001` first for every resource will pack the whole cluster onto the entry node.
 
 ## Modules / stack
 
