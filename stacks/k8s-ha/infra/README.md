@@ -19,6 +19,7 @@
 | Name | Source | Version |
 | ---- | ------ | ------- |
 | <a name="module_api_lb"></a> [api\_lb](#module\_api\_lb) | ../../../modules/k8s-api-lb | n/a |
+| <a name="module_cluster_facts"></a> [cluster\_facts](#module\_cluster\_facts) | ../../../modules/cluster-facts | n/a |
 | <a name="module_control_plane"></a> [control\_plane](#module\_control\_plane) | ../../../modules/k8s-control-plane | n/a |
 | <a name="module_workers"></a> [workers](#module\_workers) | ../../../modules/k8s-worker-pool | n/a |
 

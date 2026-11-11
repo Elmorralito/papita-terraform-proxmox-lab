@@ -21,6 +21,7 @@ Thin Terraform root for the misc-core spoke → `modules/misc-core` (PostgreSQL 
 
 | Name | Source | Version |
 | ---- | ------ | ------- |
+| <a name="module_cluster_facts"></a> [cluster\_facts](#module\_cluster\_facts) | ../../../modules/cluster-facts | n/a |
 | <a name="module_postgres"></a> [postgres](#module\_postgres) | ../../../modules/misc-core | n/a |
 
 ## Resources
