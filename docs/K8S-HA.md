@@ -24,13 +24,13 @@ Deploy via PR comment **`atlantis apply`** ([docs/ATLANTIS.md](./ATLANTIS.md)); 
 
 ## Topology (planned)
 
-| Role           | Count | VMIDs    | LAN IPs        | Placement (full)                  |
-| -------------- | ----- | -------- | -------------- | --------------------------------- |
-| API VIP        | 1     | —        | `172.16.30.10` | kube-vip on control planes        |
+| Role           | Count | VMIDs    | LAN IPs        | Placement (full)                              |
+| -------------- | ----- | -------- | -------------- | --------------------------------------------- |
+| API VIP        | 1     | —        | `172.16.30.10` | kube-vip on control planes                    |
 | Control plane  | 3     | 242–244  | `.21`–`.23`    | round-robin `pve-001` / `pve-003` / `pve-004` |
 | Workers        | 5     | 245–249  | `.31`–`.35`    | round-robin 001, 003, 004, 001, 003           |
-| Clone template | 1     | **9000** | —              | `pve-001`                         |
-| Snippets       | —     | —        | —              | `truenas-nfs-media`               |
+| Clone template | 1     | **9000** | —              | `pve-001`                                     |
+| Snippets       | —     | —        | —              | `truenas-nfs-media`                           |
 
 Energy-save drops workers 03–05 and shrinks CP/worker sizes — see architecture doc.
 
