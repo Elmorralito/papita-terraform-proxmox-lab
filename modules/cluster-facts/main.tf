@@ -30,10 +30,6 @@ locals {
       ring0_addr = "172.16.0.101"
       role       = "entry"
     }
-    "pve-002" = {
-      ring0_addr = "172.16.0.102"
-      role       = "member"
-    }
     "pve-003" = {
       ring0_addr = "172.16.0.103"
       role       = "member"
@@ -78,10 +74,9 @@ locals {
         ha_capable_disks = false
       }
     }
-    # ARCHITECTURE §6.2 / §8.3: all four PVE LAN IPs write-verified on NFS (2026-09-23).
+    # Remaining cluster members after pve-002 left the cluster.
     nfs_client_hosts_documented = [
       "172.16.0.101",
-      "172.16.0.102",
       "172.16.0.103",
       "172.16.0.104",
     ]
@@ -104,7 +99,7 @@ locals {
 
   ha = {
     group_name             = "papita-ha"
-    nodes                  = ["pve-001", "pve-003", "pve-002", "pve-004"]
+    nodes                  = ["pve-001", "pve-003", "pve-004"]
     auto_enroll_nfs_guests = false
     shared_disk_storage_id = "truenas-nfs-main"
   }
@@ -150,7 +145,8 @@ locals {
     template_vm_id    = 9000 # debian-13-genericcloud (cloud-init + guest-agent; not Ubuntu)
     template_node     = "pve-001"
     # Capacity model: docs/K8S-ARCHITECTURE.md — kube-vip API VIP; no LB VMs 240/241.
-    # Keep-pair energy-save: pve-001 + pve-003. Full: 5× medium workers across all nodes.
+    # Keep-pair energy-save: pve-001 + pve-003. Full: 5× medium workers on remaining nodes.
+    # k8s-worker-03 moved off pve-002 after that node left the cluster.
     api_lb_mode    = "kube-vip"
     load_balancers = {}
     control_planes = {
@@ -161,7 +157,7 @@ locals {
     workers = {
       k8s-worker-01 = { pve_node = "pve-003", vm_id = 245, ip = "172.16.30.31", cpu_cores = 6, memory_mb = 12288 }
       k8s-worker-02 = { pve_node = "pve-001", vm_id = 246, ip = "172.16.30.32", cpu_cores = 6, memory_mb = 12288 }
-      k8s-worker-03 = { pve_node = "pve-002", vm_id = 247, ip = "172.16.30.33", cpu_cores = 6, memory_mb = 12288 }
+      k8s-worker-03 = { pve_node = "pve-004", vm_id = 247, ip = "172.16.30.33", cpu_cores = 6, memory_mb = 12288 }
       k8s-worker-04 = { pve_node = "pve-004", vm_id = 248, ip = "172.16.30.34", cpu_cores = 6, memory_mb = 12288 }
       k8s-worker-05 = { pve_node = "pve-003", vm_id = 249, ip = "172.16.30.35", cpu_cores = 6, memory_mb = 12288 }
     }
