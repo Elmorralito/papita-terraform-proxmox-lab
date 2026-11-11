@@ -24,25 +24,25 @@ Provider is pinned (`bpg/proxmox` in `versions.tf`) for later guest work — not
 
 Primary: **`spoke_contract`** (`contract_version = "1"`)
 
-| Field               | Meaning                                                           |
-| ------------------- | ----------------------------------------------------------------- |
-| `contract_version`  | Bump when breaking spoke fields                                   |
-| `cluster_name`      | `pvecm-oldtimers`                                                 |
-| `entry_node`        | `pve-001`                                                         |
-| `nodes`             | ring0 map                                                         |
-| `network`           | CIDRs + `vmbr0`/`vmbr1`                                           |
-| `storage_ids.main`  | `truenas-nfs-main` (HA disks)                                     |
-| `storage_ids.media` | `truenas-nfs-media`                                               |
-| `storage_ids.logs`  | `truenas-nfs-logs`                                                |
-| `storage_local`     | `local-lvm` / `local`                                             |
-| `qdevice`           | `172.16.0.99` (not TrueNAS)                                       |
-| `ha_group`          | `papita-ha` (legacy label; unused on PVE 9+)                      |
+| Field               | Meaning                                                            |
+| ------------------- | ------------------------------------------------------------------ |
+| `contract_version`  | Bump when breaking spoke fields                                    |
+| `cluster_name`      | `pvecm-oldtimers`                                                  |
+| `entry_node`        | `pve-001`                                                          |
+| `nodes`             | ring0 map                                                          |
+| `network`           | CIDRs + `vmbr0`/`vmbr1`                                            |
+| `storage_ids.main`  | `truenas-nfs-main` (HA disks)                                      |
+| `storage_ids.media` | `truenas-nfs-media`                                                |
+| `storage_ids.logs`  | `truenas-nfs-logs`                                                 |
+| `storage_local`     | `local-lvm` / `local`                                              |
+| `qdevice`           | `172.16.0.99` (not TrueNAS)                                        |
+| `ha_group`          | `papita-ha` (legacy label; unused on PVE 9+)                       |
 | `ha_nodes`          | sorted keys of `nodes` (currently `pve-001`, `pve-003`, `pve-004`) |
-| `ha_disk_storage`   | `truenas-nfs-main`                                                |
-| `default_bridge`    | `vmbr0`                                                           |
-| `vmid_bands`        | infra 100–199 (100/101 reserved), apps 200–899                    |
-| `k8s`               | Planned HA K8s topology + ops blockers ([K8S-HA.md](./K8S-HA.md)) |
-| `live_reconciled`   | `false` until MCP confirm                                         |
+| `ha_disk_storage`   | `truenas-nfs-main`                                                 |
+| `default_bridge`    | `vmbr0`                                                            |
+| `vmid_bands`        | infra 100–199 (100/101 reserved), apps 200–899                     |
+| `k8s`               | Planned HA K8s topology + ops blockers ([K8S-HA.md](./K8S-HA.md))  |
+| `live_reconciled`   | `false` until MCP confirm                                          |
 
 Also exported at root: `unmanaged_guests`, `truenas`, `ha`, `qdevice`, `storage_local`, `meta`.
 
