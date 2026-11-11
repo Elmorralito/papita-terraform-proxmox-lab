@@ -57,6 +57,37 @@ export TF_VAR_use_fixture=false
 export TF_VAR_use_remote_state=true
 export TF_VAR_manage="${TF_VAR_manage:-true}"
 
+# Comment apply does not go through dispatch-apply, which is what normally
+# exports the registry vztmpl. Without it, manage=true plans a null template.
+if [[ -z "${TF_VAR_ostemplate:-}" && -f "${ROOT}/connectors/clients.registry.yaml" ]]; then
+  TF_VAR_ostemplate="$(
+    python3 - "$PROJECT_NAME" "${ROOT}/connectors/clients.registry.yaml" <<'PY'
+import sys
+from pathlib import Path
+
+name, path = sys.argv[1], Path(sys.argv[2])
+in_client = False
+found = ""
+for raw in path.read_text().splitlines():
+    if raw.startswith("  ") and not raw.startswith("   ") and raw.rstrip().endswith(":"):
+        in_client = raw.strip()[:-1] == name
+        continue
+    if not in_client:
+        continue
+    if raw.startswith("    ostemplate:"):
+        found = raw.split(":", 1)[1].strip().strip("\"'")
+        break
+print(found)
+PY
+  )"
+  if [[ -n "${TF_VAR_ostemplate}" ]]; then
+    export TF_VAR_ostemplate
+    echo "Using registry ostemplate for ${PROJECT_NAME}"
+  else
+    unset TF_VAR_ostemplate
+  fi
+fi
+
 terraform init -input=false -reconfigure -backend-config=backend.hcl
 
 echo "::group::Atlantis plan (pre-apply)"
