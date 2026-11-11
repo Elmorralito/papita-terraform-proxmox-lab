@@ -31,6 +31,7 @@ projects:
         - "*.tf"
         - ".terraform.lock.hcl"
         - "../../../modules/misc-core/**/*.tf"
+        - "../../../modules/cluster-facts/**/*.tf"
         - "../.papita/iac.yaml"
     workflow: papita-spoke-live
     apply_requirements: [mergeable]
@@ -60,6 +61,7 @@ projects:
         - "*.tf"
         - ".terraform.lock.hcl"
         - "../../../modules/k8s-monitor/**/*.tf"
+        - "../../../modules/cluster-facts/**/*.tf"
         - "../../../modules/lxc-guest/**/*.tf"
         - "../.papita/iac.yaml"
     workflow: papita-spoke-live
