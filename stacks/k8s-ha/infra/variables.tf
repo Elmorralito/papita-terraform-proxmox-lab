@@ -70,13 +70,13 @@ variable "kubernetes_apt_minor" {
 
 variable "workers_override" {
   type = map(object({
-    pve_node  = string
+    pve_node  = optional(string)
     vm_id     = number
     ip        = string
     cpu_cores = optional(number, 4)
     memory_mb = optional(number, 8192)
   }))
-  description = "Optional worker map override for scale-out experiments. Null uses contract defaults."
+  description = "Optional worker map override for scale-out experiments. Null uses contract defaults. pve_node is ignored; placement is round-robin over cluster nodes."
   default     = null
   nullable    = true
 }

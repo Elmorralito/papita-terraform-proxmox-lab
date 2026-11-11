@@ -88,18 +88,40 @@ locals {
     }
   }
 
+  # Membership is the only placement input. Sorted names keep the ring stable
+  # until a node is added or removed.
+  cluster_nodes = sort(keys(local.lab.nodes))
+
   workers_catalog = var.workers_override != null ? var.workers_override : local.k8s.workers
-  workers = {
+  workers_selected = {
     for name in local.sizing[var.sizing_profile].worker_keys : name => merge(
       local.workers_catalog[name],
       try(local.sizing[var.sizing_profile].workers[name], {})
     )
     if contains(keys(local.workers_catalog), name)
   }
-  control_planes = {
+  workers = {
+    for idx, name in sort(keys(local.workers_selected)) : name => merge(
+      local.workers_selected[name],
+      { pve_node = local.cluster_nodes[idx % length(local.cluster_nodes)] }
+    )
+  }
+  control_planes_selected = {
     for name, cp in local.k8s.control_planes : name => merge(
       cp,
       try(local.sizing[var.sizing_profile].control_planes[name], {})
+    )
+  }
+  control_planes = {
+    for idx, name in sort(keys(local.control_planes_selected)) : name => merge(
+      local.control_planes_selected[name],
+      { pve_node = local.cluster_nodes[idx % length(local.cluster_nodes)] }
+    )
+  }
+  load_balancers = {
+    for idx, name in sort(keys(local.k8s.load_balancers)) : name => merge(
+      local.k8s.load_balancers[name],
+      { pve_node = local.cluster_nodes[idx % length(local.cluster_nodes)] }
     )
   }
 
@@ -129,9 +151,9 @@ module "api_lb" {
   dns_domain          = local.k8s.dns_domain
   ssh_public_key      = local.ssh_public_key
   api_vip             = local.k8s.api_vip
-  ha_nodes            = try(local.lab.ha_nodes, [for n, _ in local.lab.nodes : n])
+  ha_nodes            = local.cluster_nodes
   control_plane_nodes = local.control_plane_backends
-  load_balancers      = local.k8s.load_balancers
+  load_balancers      = local.load_balancers
 }
 
 module "control_plane" {
@@ -154,7 +176,7 @@ module "control_plane" {
   api_port             = local.k8s.api_port
   kubernetes_version   = var.kubernetes_version
   kubernetes_apt_minor = var.kubernetes_apt_minor
-  ha_nodes             = try(local.lab.ha_nodes, [for n, _ in local.lab.nodes : n])
+  ha_nodes             = local.cluster_nodes
   control_planes       = local.control_planes
 
   depends_on = [module.api_lb]
@@ -179,7 +201,7 @@ module "workers" {
   ssh_public_key       = local.ssh_public_key
   kubernetes_version   = var.kubernetes_version
   kubernetes_apt_minor = var.kubernetes_apt_minor
-  ha_nodes             = try(local.lab.ha_nodes, [for n, _ in local.lab.nodes : n])
+  ha_nodes             = local.cluster_nodes
   workers              = local.workers
 
   depends_on = [module.control_plane]
@@ -237,7 +259,7 @@ locals {
 
   inventory_hosts = merge(
     {
-      for name, lb in local.k8s.load_balancers : name => {
+      for name, lb in local.load_balancers : name => {
         ansible_host = lb.ip
         ansible_user = local.ansible_user
         role         = "api-lb"
@@ -288,7 +310,7 @@ locals {
       children = {
         k8s_api_lb = {
           hosts = {
-            for name, lb in local.k8s.load_balancers : name => {
+            for name, lb in local.load_balancers : name => {
               ansible_host = lb.ip
               vmid         = lb.vm_id
               pve_node     = lb.pve_node
