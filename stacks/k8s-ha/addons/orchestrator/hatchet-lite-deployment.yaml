@@ -100,15 +100,20 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 6
           resources:
+            # Lite runs API+engine+dispatcher+OLAP in-process; 128Mi was too tight
+            # under sub-minute crons (lease timeouts → REQUEUED_NO_WORKER).
             requests:
-              cpu: 100m
-              memory: 128Mi
+              cpu: 200m
+              memory: 256Mi
             limits:
-              cpu: 500m
-              memory: 512Mi
+              cpu: "1"
+              memory: 1Gi
           volumeMounts:
             - name: config
               mountPath: /config
       volumes:
+        # Must survive restarts: Lite writes encryption/JWT keysets + cookie
+        # secrets here. emptyDir rotates keys and invalidates all API tokens.
         - name: config
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: hatchet-lite-config
