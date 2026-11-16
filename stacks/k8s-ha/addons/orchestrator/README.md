@@ -1,20 +1,12 @@
 # Orchestrator addon (`hatchet-lite`) — issue #88
 
-Shared control plane for lab apps on `k8s-ha`. **Initial consumer:** `Piggies-VetPharma-Track` (#171–#175). Engine DEC: `Elmorralito/Piggies-VetPharma-Track#171` (Hatchet Lite primary).
+Shared control plane for lab apps on `k8s-ha`. **Architecture (canonical):** [`docs/ORCHESTRATOR.md`](../../../../docs/ORCHESTRATOR.md).
 
-Design detail: [`docs/research/orchestrator-implementation-strategy-issue-88.md`](../../../../docs/research/orchestrator-implementation-strategy-issue-88.md).
+**Initial consumer:** `Piggies-VetPharma-Track` (#171–#175). Engine DEC: that repo’s `#171` (Hatchet Lite primary). Task/DAG definitions stay in the consumer repo; this addon is hub-only.
 
-## Topology
+Research (historical): [`docs/research/orchestrator-implementation-strategy-issue-88.md`](../../../../docs/research/orchestrator-implementation-strategy-issue-88.md).
 
-| Piece | Where |
-|-------|--------|
-| Control plane | `orchestrator` namespace — this addon |
-| Workers | App namespaces (`piggies-vetpharma`, `piggies-vetpharma-preprod`) — outbound gRPC |
-| Metadata DB | `misc-core` `172.16.20.10` database `hatchet` (`TZ=UTC`) |
-| UI | `https://orchestrator.lab.papita` via ingress-nginx only (not public Envoy) |
-| Metrics | `:9090/metrics` via `k8s-monitor` API-proxy |
-
-See [CUTOVER.md](./CUTOVER.md) for live progress.
+Live progress: [CUTOVER.md](./CUTOVER.md).
 
 ## Prerequisites (do not skip)
 
@@ -47,7 +39,8 @@ Reload Prometheus on `k8s-monitor` after `stacks/k8s-monitor/addons/prometheus/p
   `HATCHET_CLIENT_HOST_PORT=hatchet-lite-grpc.orchestrator.svc.cluster.local:7070`
 - No extra `batch/jobs` RBAC required for Hatchet workers (`rbac-piggies.yaml` unchanged)
 - Retire legacy `worker-receipt-extract` / `worker-scans` / `outbox` / `projector` only after preprod flows are green
+- Full topology, sizing, and multi-app onboarding: [`docs/ORCHESTRATOR.md`](../../../../docs/ORCHESTRATOR.md)
 
 ## Rollback
 
-Scale `hatchet-lite` to 0 and re-enable legacy app worker Deployments. Hatchet metadata DB does not own Piggies domain tables.
+Scale `hatchet-lite` to 0 and re-enable legacy app worker Deployments. Hatchet metadata DB does not own app domain tables.

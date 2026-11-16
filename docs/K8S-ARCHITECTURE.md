@@ -62,4 +62,4 @@ Retired: **VM 240/241** (HAProxy/Keepalived API LBs).
 4. Join workers 03–05; MetalLB/ingress unchanged.
 5. Day-to-day: `scale-capacity.sh in|out`.
 
-See also: [K8S-HA.md](./K8S-HA.md), [K8S-BOOTSTRAP.md](./K8S-BOOTSTRAP.md), `stacks/k8s-ha/addons/kube-vip/`.
+See also: [K8S-HA.md](./K8S-HA.md), [K8S-BOOTSTRAP.md](./K8S-BOOTSTRAP.md), [ORCHESTRATOR.md](./ORCHESTRATOR.md) (shared Hatchet Lite on `energy-save`), `stacks/k8s-ha/addons/kube-vip/`.
