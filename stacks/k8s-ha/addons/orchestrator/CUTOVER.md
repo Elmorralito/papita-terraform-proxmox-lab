@@ -1,0 +1,26 @@
+# Orchestrator cutover checklist (#88)
+
+## Completed
+
+- [x] Engine DEC on `Elmorralito/Piggies-VetPharma-Track#171` (Hatchet Lite primary)
+- [x] Research merged (`#96` → `main`)
+- [x] Addon manifests in-tree (`stacks/k8s-ha/addons/orchestrator/`)
+- [x] **PG18 smoke** — `./scripts/pg18-smoke.sh` succeeded locally (2026-11-16):
+      `hatchet-lite:v0.114.2` ready against `postgres:18` (UTC)
+- [x] Namespace / Services / Ingress applied on `k8s-ha` (control-plane objects only)
+
+## Blocked / operator-owned
+
+- [x] Create dedicated `hatchet` role + DB on `misc-core` (`172.16.20.10`) via `sql/01-create-hatchet-db.sql`
+- [x] `max_connections = 200` effective after misc-core CT reboot (2026-11-16)
+- [x] Create Secret `orchestrator/hatchet-lite` (rotated after provision; not committed)
+- [x] `kubectl apply -f hatchet-lite-deployment.yaml` — Running `1/1`
+- [x] Merge CoreDNS hosts stanza into live Corefile and restart `coredns` (`orchestrator.lab.papita` → `172.16.30.50`)
+- [x] Reload Prometheus on `k8s-monitor` with the `hatchet-lite` scrape job (target **up**; `SERVER_PROMETHEUS_ENABLED`)
+- [x] Mint Hatchet API tokens (default tenant) → Secrets `piggies-hatchet` in preprod/prod namespaces (rotated)
+- [x] Enable Piggies Helm `orchestrator.heavy` + `receiptExtractEnabled` on **preprod** (image `preprod-6cf65b8b3631`, dual-run with legacy receiptExtract)
+
+## Rollback
+
+Delete Ingress/Services/Namespace when unused, or scale Deployment to 0 after it exists.
+Domain data stays in the `piggies` DB; Hatchet metadata is isolated in `hatchet`.

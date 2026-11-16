@@ -1,0 +1,25 @@
+# LAN / Tailscale only via ingress-nginx (172.16.30.50).
+# Do NOT publish on public Envoy Gateway (*.agroinversionesrbsas.com).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hatchet-lite
+  namespace: orchestrator
+  labels:
+    app.kubernetes.io/name: hatchet-lite
+    papita.izkolabs/addon: orchestrator
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "8m"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: orchestrator.lab.papita
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hatchet-lite
+                port:
+                  name: http
