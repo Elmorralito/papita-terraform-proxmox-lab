@@ -21,9 +21,23 @@ Live progress: [CUTOVER.md](./CUTOVER.md).
 kubectl apply -f namespace.yaml
 # create Secret hatchet-lite in orchestrator (see secret.example.yaml)
 kubectl apply -f services.yaml
+kubectl apply -f hatchet-lite-pvc.yaml   # persist /config (JWT keys); never emptyDir
 kubectl apply -f hatchet-lite-deployment.yaml
 kubectl apply -f ingress.yaml
 ```
+
+**Critical:** `/config` must be a PVC (`hatchet-lite-config`). An `emptyDir` regenerates
+encryption/JWT keys on every pod restart and turns every `HATCHET_CLIENT_TOKEN` into
+`invalid auth token` (workers CrashLoop). After first boot, mint tokens with:
+
+```bash
+kubectl -n orchestrator exec deploy/hatchet-lite -- \
+  /hatchet-admin token create --config /config \
+  --tenant-id <tenant-uuid> --name piggies-preprod
+```
+
+Then patch the consumer Secret (`piggies-hatchet` / equivalent). Remint after any
+intentional key rotation.
 
 Merge CoreDNS hosts from `../helm-deploy/coredns-piggies-hosts.yaml` (`orchestrator.lab.papita` → `172.16.30.50`), then:
 

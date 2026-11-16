@@ -1,0 +1,19 @@
+# Persist /config so JWT + cookie secrets survive pod restarts.
+# emptyDir regenerates keys → existing HATCHET_CLIENT_TOKEN values become
+# "invalid auth token" and workers CrashLoop.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hatchet-lite-config
+  namespace: orchestrator
+  labels:
+    app.kubernetes.io/name: hatchet-lite
+    app.kubernetes.io/part-of: papita-lab
+    papita.izkolabs/addon: orchestrator
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: nfs-csi
+  resources:
+    requests:
+      storage: 1Gi
