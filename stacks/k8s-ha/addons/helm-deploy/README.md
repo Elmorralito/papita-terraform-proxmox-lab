@@ -17,6 +17,7 @@ Add to the cluster CoreDNS `hosts` plugin (same pattern as api/ingress lab hosts
 
 ```
 172.16.30.50 piggies.lab.papita
+172.16.30.50 piggies-preprod.lab.papita
 ```
 
 Then restart CoreDNS. Prefer in-cluster CoreDNS over pfSense for lab MVP.

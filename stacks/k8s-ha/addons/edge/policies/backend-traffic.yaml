@@ -11,8 +11,11 @@ spec:
   rateLimit:
     type: Local
     local:
-      # Per Envoy replica — two replicas ⇒ ~2× effective. Keep low without WAF.
+      # Per Envoy replica — two replicas ⇒ ~2× effective.
+      # SPA workbenches (Catalog mount alone ≈ 4–5 proxy GETs, × Strict Mode /
+      # navigations) need headroom above a hard 30/min or Envoy returns
+      # plain-text `local_rate_limited` (429) before the Next BFF runs.
       rules:
         - limit:
-            requests: 30
+            requests: 180
             unit: Minute

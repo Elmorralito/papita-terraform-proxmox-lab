@@ -47,8 +47,9 @@ resource "aws_cognito_user_pool" "edge" {
 resource "aws_cognito_user_pool_domain" "edge" {
   count = local.enabled ? 1 : 0
 
-  domain       = local.cognito_pref
-  user_pool_id = aws_cognito_user_pool.edge[0].id
+  domain                = local.cognito_pref
+  user_pool_id          = aws_cognito_user_pool.edge[0].id
+  managed_login_version = 2
 }
 
 resource "aws_cognito_user_pool_client" "edge" {
@@ -64,11 +65,25 @@ resource "aws_cognito_user_pool_client" "edge" {
   # COGNITO always; Google/GitHub only when PreSignUp + secrets land together — see ../FEDERATION.md
   supported_identity_providers = concat(["COGNITO"], local.federation_idp_names)
 
-  callback_urls = [for fqdn in local.app_fqdns : "https://${fqdn}/oauth2/callback"]
-  logout_urls   = [for fqdn in local.app_fqdns : "https://${fqdn}/"]
+  callback_urls = flatten([
+    for fqdn in local.app_fqdns : [
+      "https://${fqdn}/oauth2/callback",
+      "https://${fqdn}/api/auth/cognito/callback",
+    ]
+  ])
+  # `/` kept for legacy; `/logged-out` is the post-Cognito landing (OIDC-free route).
+  logout_urls = flatten([
+    for fqdn in local.app_fqdns : [
+      "https://${fqdn}/",
+      "https://${fqdn}/logged-out",
+    ]
+  ])
 
   prevent_user_existence_errors = "ENABLED"
-  explicit_auth_flows           = ["ALLOW_REFRESH_TOKEN_AUTH"]
+  explicit_auth_flows = [
+    "ALLOW_REFRESH_TOKEN_AUTH",
+    "ALLOW_USER_PASSWORD_AUTH",
+  ]
 
   access_token_validity  = 1
   id_token_validity      = 1
