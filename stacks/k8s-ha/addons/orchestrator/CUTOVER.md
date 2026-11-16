@@ -6,7 +6,7 @@
 - [x] Research merged (`#96` → `main`)
 - [x] Addon manifests in-tree (`stacks/k8s-ha/addons/orchestrator/`)
 - [x] **PG18 smoke** — `./scripts/pg18-smoke.sh` succeeded locally (2026-11-16):
-  `hatchet-lite:v0.114.2` ready against `postgres:18` (UTC)
+      `hatchet-lite:v0.114.2` ready against `postgres:18` (UTC)
 - [x] Namespace / Services / Ingress applied on `k8s-ha` (control-plane objects only)
 
 ## Blocked / operator-owned
