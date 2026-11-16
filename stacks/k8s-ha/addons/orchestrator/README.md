@@ -14,6 +14,8 @@ Design detail: [`docs/research/orchestrator-implementation-strategy-issue-88.md`
 | UI | `https://orchestrator.lab.papita` via ingress-nginx only (not public Envoy) |
 | Metrics | `:9090/metrics` via `k8s-monitor` API-proxy |
 
+See [CUTOVER.md](./CUTOVER.md) for live progress.
+
 ## Prerequisites (do not skip)
 
 1. Run disposable PG18 smoke: `./scripts/pg18-smoke.sh`
