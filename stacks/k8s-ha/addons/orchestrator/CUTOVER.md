@@ -15,11 +15,14 @@
 - [x] `max_connections = 200` effective after misc-core CT reboot (2026-11-16)
 - [x] Create Secret `orchestrator/hatchet-lite` (rotated after provision; not committed)
 - [x] `kubectl apply -f hatchet-lite-deployment.yaml` — Running `1/1`
+- [x] Persist `/config` via PVC `hatchet-lite-config` (nfs-csi) — **required**; emptyDir
+      rotates JWT keys and invalidates `HATCHET_CLIENT_TOKEN` on every restart
 - [x] Merge CoreDNS hosts stanza into live Corefile and restart `coredns` (`orchestrator.lab.papita` → `172.16.30.50`)
 - [x] Reload Prometheus on `k8s-monitor` with the `hatchet-lite` scrape job (target **up**; `SERVER_PROMETHEUS_ENABLED`)
 - [x] Mint Hatchet API tokens (default tenant) → Secrets `piggies-hatchet` in preprod/prod namespaces (rotated)
 - [x] Enable Piggies Helm `orchestrator.heavy` + `receiptExtractEnabled` on **preprod** (dual-run with legacy receiptExtract; `#171`/`#182` merged)
-- [ ] Enable Piggies Helm `orchestrator.realtime` on **preprod** for `#173`/`#174` (scans + outbox/projector), dual-run with legacy workers
+- [x] Enable Piggies Helm `orchestrator.realtime` on **preprod** for `#173`/`#174` (dual-run; `#184`/`#187`)
+- [ ] Remint tokens after PVC cutover; confirm workers assign (no `SCHEDULING_TIMED_OUT` flood)
 - [ ] Retire legacy `worker-scans` / `worker-outbox` / `worker-projector` / `worker-receipt-extract` after soak
 - [ ] Prod tokens + worker cutover
 
