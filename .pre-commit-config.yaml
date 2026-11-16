@@ -24,7 +24,7 @@ repos:
 
   # Markdown / YAML / JSON formatting
   - repo: https://github.com/rbubley/mirrors-prettier
-    rev: v3.9.10
+    rev: v3.10.1
     hooks:
       - id: prettier
         types_or: [markdown, yaml, json]
@@ -45,7 +45,7 @@ repos:
 
   # Terraform: tflint, validate, README (terraform-docs)
   - repo: https://github.com/antonbabenko/pre-commit-terraform
-    rev: v1.109.4
+    rev: v1.109.5
     hooks:
       - id: terraform_fmt
       - id: terraform_tflint
