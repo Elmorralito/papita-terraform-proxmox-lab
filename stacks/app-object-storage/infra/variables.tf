@@ -1,0 +1,35 @@
+variable "aws_region" {
+  type        = string
+  description = "Project Region (selected Region). Must be us-east-2 on the Free plan."
+  default     = "us-east-2"
+}
+
+variable "document_bucket_name" {
+  type        = string
+  description = "Private S3 bucket for Piggies document payloads. Must not be the Terraform state bucket."
+  default     = "papita-piggies-docs-946033678981-us-east-2"
+}
+
+variable "object_key_prefix" {
+  type        = string
+  description = "App object key prefix (server-generated keys are ri/{tenant_id}/{bundle_id})."
+  default     = "ri/"
+}
+
+variable "app_iam_user_name" {
+  type        = string
+  description = "Least-privilege IAM user for the Piggies DocumentStore adapter. Keys created out-of-band."
+  default     = "papita-piggies-docs"
+}
+
+variable "noncurrent_version_expiration_days" {
+  type        = number
+  description = "Expire noncurrent object versions after this many days (migration rollback window)."
+  default     = 90
+}
+
+variable "boundary_policy_name" {
+  type        = string
+  description = "Existing permissions boundary from stacks/aws-bootstrap (papita-boundary)."
+  default     = "papita-boundary"
+}
