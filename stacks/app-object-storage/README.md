@@ -21,7 +21,8 @@ requires an on-prem endpoint.
 - Lifecycle: abort incomplete multipart uploads; expire noncurrent versions
   (migration rollback window). **No** age-based deletion of current objects —
   retention purge is app-driven (REQ-RI-14 / DEC-RI-7)
-- Least-privilege IAM user `papita-piggies-docs` (prefix `ri/*` only)
+- Least-privilege IAM user `papita-piggies-docs` (prefix `ri/*` only), including
+  `DeleteObjectVersion` / `ListBucketVersions` for retention purge on a versioned bucket
 - Terraform outputs for bucket name/ARN/region/endpoint and IAM user ARN
 
 Does **not** create access keys (same pattern as `papita-tf-*`): create out of
