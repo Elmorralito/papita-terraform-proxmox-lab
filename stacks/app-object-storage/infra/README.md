@@ -53,7 +53,7 @@ No modules.
 | <a name="input_document_bucket_name"></a> [document\_bucket\_name](#input\_document\_bucket\_name) | Private S3 bucket for Piggies document payloads. Empty derives papita-piggies-docs-<account>-<region>. Must not be the Terraform state bucket. | `string` | `""` | no |
 | <a name="input_enable_access_logging"></a> [enable\_access\_logging](#input\_enable\_access\_logging) | Create a sibling access-logs bucket and enable S3 server access logging on the document bucket. | `bool` | `true` | no |
 | <a name="input_noncurrent_version_expiration_days"></a> [noncurrent\_version\_expiration\_days](#input\_noncurrent\_version\_expiration\_days) | Expire noncurrent object versions after this many days (migration rollback window). | `number` | `90` | no |
-| <a name="input_object_key_prefix"></a> [object\_key\_prefix](#input\_object\_key\_prefix) | App object key prefix (server-generated keys are ri/{tenant\_id}/{bundle\_id}). | `string` | `"ri/"` | no |
+| <a name="input_object_key_prefixes"></a> [object\_key\_prefixes](#input\_object\_key\_prefixes) | Allowed app object key prefixes (receipt ri/{tenant\_id}/{bundle\_id}, PO attachment po/{tenant\_id}/{attachment\_id}). | `list(string)` | <pre>[<br/>  "ri/",<br/>  "po/"<br/>]</pre> | no |
 | <a name="input_state_bucket_name"></a> [state\_bucket\_name](#input\_state\_bucket\_name) | Terraform state bucket name — used only to refuse accidental reuse as the document bucket. | `string` | `"papita-project-tfstate-946033678981-us-east-2-an"` | no |
 
 ## Outputs
@@ -68,5 +68,5 @@ No modules.
 | <a name="output_document_bucket_region"></a> [document\_bucket\_region](#output\_document\_bucket\_region) | Region of the document bucket (selected Region). |
 | <a name="output_document_s3_endpoint"></a> [document\_s3\_endpoint](#output\_document\_s3\_endpoint) | Regional HTTPS endpoint for the DocumentStore adapter (no trailing slash). |
 | <a name="output_helm_secret_hints"></a> [helm\_secret\_hints](#output\_helm\_secret\_hints) | Env keys to inject into piggies-vetpharma-app (never commit values). |
-| <a name="output_object_key_prefix"></a> [object\_key\_prefix](#output\_object\_key\_prefix) | Allowed object key prefix (ri/). |
+| <a name="output_object_key_prefixes"></a> [object\_key\_prefixes](#output\_object\_key\_prefixes) | Allowed object key prefixes (ri/, po/). |
 <!-- END_TF_DOCS -->

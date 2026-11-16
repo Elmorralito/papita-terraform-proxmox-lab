@@ -10,7 +10,10 @@ locals {
   logs_bucket_name     = "${local.document_bucket_name}-access-logs"
   bucket_arn           = aws_s3_bucket.documents.arn
   bucket_objs          = "${aws_s3_bucket.documents.arn}/*"
-  object_prefix        = endswith(var.object_key_prefix, "/") ? var.object_key_prefix : "${var.object_key_prefix}/"
+  object_prefixes = [
+    for p in var.object_key_prefixes :
+    endswith(p, "/") ? p : "${p}/"
+  ]
 }
 
 # -----------------------------------------------------------------------------
@@ -265,10 +268,10 @@ data "aws_iam_policy_document" "app_docs" {
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
-      values = [
-        local.object_prefix,
-        "${local.object_prefix}*",
-      ]
+      values = concat(
+        local.object_prefixes,
+        [for p in local.object_prefixes : "${p}*"],
+      )
     }
   }
 
@@ -282,7 +285,7 @@ data "aws_iam_policy_document" "app_docs" {
       "s3:AbortMultipartUpload",
       "s3:ListMultipartUploadParts",
     ]
-    resources = ["${local.bucket_arn}/${local.object_prefix}*"]
+    resources = [for p in local.object_prefixes : "${local.bucket_arn}/${p}*"]
   }
 
   statement {
@@ -291,7 +294,7 @@ data "aws_iam_policy_document" "app_docs" {
     actions = [
       "s3:PutObject",
     ]
-    resources = ["${local.bucket_arn}/${local.object_prefix}*"]
+    resources = [for p in local.object_prefixes : "${local.bucket_arn}/${p}*"]
     condition {
       test     = "StringEquals"
       variable = "s3:x-amz-server-side-encryption"
@@ -309,10 +312,10 @@ data "aws_iam_policy_document" "app_docs" {
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
-      values = [
-        local.object_prefix,
-        "${local.object_prefix}*",
-      ]
+      values = concat(
+        local.object_prefixes,
+        [for p in local.object_prefixes : "${p}*"],
+      )
     }
   }
 }

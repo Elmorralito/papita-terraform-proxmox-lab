@@ -27,10 +27,10 @@ variable "document_bucket_name" {
   }
 }
 
-variable "object_key_prefix" {
-  type        = string
-  description = "App object key prefix (server-generated keys are ri/{tenant_id}/{bundle_id})."
-  default     = "ri/"
+variable "object_key_prefixes" {
+  type        = list(string)
+  description = "Allowed app object key prefixes (receipt ri/{tenant_id}/{bundle_id}, PO attachment po/{tenant_id}/{attachment_id})."
+  default     = ["ri/", "po/"]
 }
 
 variable "app_iam_user_name" {

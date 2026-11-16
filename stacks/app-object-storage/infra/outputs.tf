@@ -23,9 +23,9 @@ output "document_s3_endpoint" {
   value       = "https://s3.${var.aws_region}.amazonaws.com"
 }
 
-output "object_key_prefix" {
-  description = "Allowed object key prefix (ri/)."
-  value       = local.object_prefix
+output "object_key_prefixes" {
+  description = "Allowed object key prefixes (ri/, po/)."
+  value       = local.object_prefixes
 }
 
 output "app_iam_user_arn" {
