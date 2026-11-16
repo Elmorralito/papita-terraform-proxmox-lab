@@ -147,9 +147,21 @@ jobs:
           deadline=$((SECONDS + 1800)) # 30m
           announced_wait=0
           while true; do
+            # Collapse duplicate check names (concurrency cancel-in-progress leaves
+            # CANCELLED siblings beside a later SUCCESS). Prefer pending → hard fail →
+            # success/skipped → leftover cancelled-only.
             ROLLUP=$(
               gh pr view "$ISSUE_NUMBER" --json statusCheckRollup -q .statusCheckRollup \
               | jq --arg wf "$THIS_WORKFLOW" '
+                  def is_pending:
+                    (.status | IN("QUEUED","IN_PROGRESS","WAITING","PENDING","REQUESTED","WAITING_TO_START"))
+                    or (.conclusion | IN("PENDING","QUEUED","IN_PROGRESS","WAITING","REQUESTED","EXPECTED"))
+                    or (.conclusion == "" and (.status | IN("COMPLETED") | not));
+                  def is_hard_fail:
+                    .conclusion | IN("FAILURE","ERROR","TIMED_OUT","ACTION_REQUIRED","STARTUP_FAILURE","STALE");
+                  def is_ok:
+                    .conclusion | IN("SUCCESS","SKIPPED","NEUTRAL","NONE");
+
                   [.[]?
                    | select((.workflowName // "") != $wf)
                    | {
@@ -158,7 +170,20 @@ jobs:
                        status: ((.status // "") | ascii_upcase),
                        conclusion: ((.conclusion // .state // "") | ascii_upcase)
                      }
-                  ]'
+                  ]
+                  | group_by(.name)
+                  | map(
+                      if any(is_pending) then
+                        .[0] | .status = "IN_PROGRESS" | .conclusion = "PENDING"
+                      elif any(is_hard_fail) then
+                        map(select(is_hard_fail))[0]
+                      elif any(is_ok) then
+                        map(select(is_ok))[0]
+                      else
+                        .[0]
+                      end
+                    )
+                '
             )
 
             count=$(echo "$ROLLUP" | jq 'length')

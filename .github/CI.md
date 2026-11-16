@@ -35,7 +35,7 @@ Gitleaks, CodeQL, and Trivy are temporarily disabled because Code Scanning / req
 
 **Not skippable via label:** Bash Security, Supply Chain, Branch sync, Terraform.
 
-**Skippable:** `skip-quality` on a PR skips Code Quality Control.
+**Skippable:** `skip-quality` on a PR skips Code Quality Control (takes effect on the next `opened`/`synchronize`/`reopened` event; label changes alone no longer re-trigger QC).
 
 ## Local
 
