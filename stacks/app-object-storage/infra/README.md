@@ -31,6 +31,7 @@ No modules.
 | [aws_s3_bucket_public_access_block.documents](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_public_access_block) | resource |
 | [aws_s3_bucket_server_side_encryption_configuration.documents](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_server_side_encryption_configuration) | resource |
 | [aws_s3_bucket_versioning.documents](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_versioning) | resource |
+| [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_iam_policy.boundary](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy) | data source |
 | [aws_iam_policy_document.app_docs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.documents_bucket](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
@@ -45,6 +46,7 @@ No modules.
 | <a name="input_document_bucket_name"></a> [document\_bucket\_name](#input\_document\_bucket\_name) | Private S3 bucket for Piggies document payloads. Must not be the Terraform state bucket. | `string` | `"papita-piggies-docs-946033678981-us-east-2"` | no |
 | <a name="input_noncurrent_version_expiration_days"></a> [noncurrent\_version\_expiration\_days](#input\_noncurrent\_version\_expiration\_days) | Expire noncurrent object versions after this many days (migration rollback window). | `number` | `90` | no |
 | <a name="input_object_key_prefix"></a> [object\_key\_prefix](#input\_object\_key\_prefix) | App object key prefix (server-generated keys are ri/{tenant\_id}/{bundle\_id}). | `string` | `"ri/"` | no |
+| <a name="input_state_bucket_name"></a> [state\_bucket\_name](#input\_state\_bucket\_name) | Terraform state bucket name — used only to refuse accidental reuse as the document bucket. | `string` | `"papita-project-tfstate-946033678981-us-east-2-an"` | no |
 
 ## Outputs
 

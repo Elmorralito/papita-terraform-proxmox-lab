@@ -1,8 +1,11 @@
+data "aws_caller_identity" "current" {}
+
 data "aws_iam_policy" "boundary" {
   name = var.boundary_policy_name
 }
 
 locals {
+  account_id    = data.aws_caller_identity.current.account_id
   bucket_arn    = aws_s3_bucket.documents.arn
   bucket_objs   = "${aws_s3_bucket.documents.arn}/*"
   object_prefix = endswith(var.object_key_prefix, "/") ? var.object_key_prefix : "${var.object_key_prefix}/"
@@ -95,6 +98,32 @@ data "aws_iam_policy_document" "documents_bucket" {
       test     = "Bool"
       variable = "aws:SecureTransport"
       values   = ["false"]
+    }
+  }
+
+  statement {
+    sid    = "DenyBucketDestructiveExceptBreakGlass"
+    effect = "Deny"
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    # DeleteObjectVersion is not denied: lifecycle noncurrent expiration + app purge need it.
+    actions = [
+      "s3:DeleteBucket",
+      "s3:PutBucketVersioning",
+      "s3:PutBucketPublicAccessBlock",
+    ]
+    resources = [
+      local.bucket_arn,
+    ]
+    condition {
+      test     = "ArnNotLike"
+      variable = "aws:PrincipalArn"
+      values = [
+        "arn:aws:iam::${local.account_id}:role/managed/AccountFullAccessRole",
+        "arn:aws:sts::${local.account_id}:assumed-role/AccountFullAccessRole/*",
+      ]
     }
   }
 }
