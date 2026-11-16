@@ -28,6 +28,8 @@ repos:
     hooks:
       - id: prettier
         types_or: [markdown, yaml, json]
+        # Pin LTS: nodeenv "default"/latest can resolve to 27.x alpha and fail install.
+        language_version: "22.14.0"
 
   # Secrets / tokens
   - repo: https://github.com/gitleaks/gitleaks

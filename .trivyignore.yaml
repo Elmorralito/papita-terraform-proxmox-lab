@@ -71,16 +71,18 @@ misconfigurations:
       - "stacks/k8s-ha/addons/edge/tailscale-public-gw.yaml"
     statement: Same exception as KSV-0014 (AVD alias).
 
-  # Lab TF state bucket: SSE-S3 (AES256) is intentional; CMK adds cost/ops for little gain.
+  # Lab S3: SSE-S3 (AES256) is intentional; CMK adds cost/ops for little gain on Free/lab.
   - id: AWS-0132
     paths:
       - "stacks/aws-bootstrap/infra/main.tf"
+      - "stacks/app-object-storage/infra/main.tf"
     statement: >-
-      State bucket uses SSE-S3 (AES256) by design; customer-managed KMS is out of
-      scope for this lab bootstrap.
+      State + Piggies document/access-log buckets use SSE-S3 (AES256) by design;
+      customer-managed KMS is out of scope for this lab (cost and Free-plan ops).
   - id: AVD-AWS-0132
     paths:
       - "stacks/aws-bootstrap/infra/main.tf"
+      - "stacks/app-object-storage/infra/main.tf"
     statement: Same exception as AWS-0132 (AVD alias).
 
   # Permission boundary documents allowlisted service wildcards (scoped by boundary attachment).
