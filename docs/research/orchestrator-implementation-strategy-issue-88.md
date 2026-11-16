@@ -1,6 +1,6 @@
 # Proposed Orchestrator Implementation Strategy for `k8s-ha` (Issue #88)
 
-**Status:** Research & Design Proposal — **not implemented** (no cluster, DB, Helm, or Terraform changes applied; formal engine DEC is owned by `Elmorralito/Piggies-VetPharma-Track#171`).
+**Status:** Research accepted + **addon scaffolding in-tree** (`stacks/k8s-ha/addons/orchestrator/`). Live cluster/DB apply still gated on PG18 smoke + Secret creation. Formal engine DEC recorded on `Elmorralito/Piggies-VetPharma-Track#171`.
 **Related issues:** `Elmorralito/papita-terraform-proxmox-lab#88` · `Elmorralito/Piggies-VetPharma-Track#171–#175`
 **Companion benchmark:** [orchestrator-benchmark-issue-88.md](./orchestrator-benchmark-issue-88.md)
 **Proposed Primary Engine:** **Hatchet (`hatchet-lite:v0.114.2`, Postgres-only v1 mode)** (with Prefect 3.9.3 documented in §9 as the `#171` DEC fallback)
