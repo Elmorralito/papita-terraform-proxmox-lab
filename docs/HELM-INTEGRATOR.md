@@ -51,3 +51,5 @@ Secrets/Environments: `PAPITA_K8S_KUBECONFIG`, Environment `papita-lab-helm` wit
 ## Postgres
 
 Use **misc-core** (`stacks/misc-core`, VMID 230, `172.16.20.10`). Chart values reference a Secret / `DATABASE_URL`; do not install Postgres via Helm for lab MVP.
+
+Receipt/PO PDF **payloads** leave Postgres once `stacks/app-object-storage` is applied and the app Secret sets `DOCUMENT_STORE_BACKEND=s3` (see that stack README and `Piggies-VetPharma-Track#178`). Metadata + `storage_key` + `sha256` stay in misc-core.

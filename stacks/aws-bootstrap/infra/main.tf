@@ -358,8 +358,11 @@ data "aws_iam_policy_document" "tf_plan" {
       "cognito-idp:List*",
       "iam:GetRole",
       "iam:GetRolePolicy",
+      "iam:GetPolicy",
+      "iam:GetPolicyVersion",
       "iam:ListAttachedRolePolicies",
       "iam:ListRolePolicies",
+      "iam:ListPolicies",
       "sts:GetCallerIdentity",
     ]
     resources = ["*"]
