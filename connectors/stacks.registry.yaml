@@ -94,3 +94,16 @@ stacks:
     sandbox_apply_on_pr: false
     paths:
       - stacks/aws-edge/
+
+  # Piggies document object store (S3). Owner applies; keys out-of-band.
+  # State key: aws/app-object-storage/lab/terraform.tfstate (isolated from TF state bucket ACLs).
+  app-object-storage:
+    working_directory: stacks/app-object-storage/infra
+    kind: hub
+    fixture: false
+    live: false
+    hub_plan: true
+    apply_on_main: false
+    sandbox_apply_on_pr: false
+    paths:
+      - stacks/app-object-storage/

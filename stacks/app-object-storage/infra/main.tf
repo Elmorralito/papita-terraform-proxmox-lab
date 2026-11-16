@@ -1,0 +1,159 @@
+data "aws_iam_policy" "boundary" {
+  name = var.boundary_policy_name
+}
+
+locals {
+  bucket_arn    = aws_s3_bucket.documents.arn
+  bucket_objs   = "${aws_s3_bucket.documents.arn}/*"
+  object_prefix = endswith(var.object_key_prefix, "/") ? var.object_key_prefix : "${var.object_key_prefix}/"
+}
+
+# -----------------------------------------------------------------------------
+# App document bucket (never the TF state bucket)
+# -----------------------------------------------------------------------------
+
+resource "aws_s3_bucket" "documents" {
+  bucket = var.document_bucket_name
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_s3_bucket_versioning" "documents" {
+  bucket = aws_s3_bucket.documents.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "documents" {
+  bucket = aws_s3_bucket.documents.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+    bucket_key_enabled = true
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "documents" {
+  bucket = aws_s3_bucket.documents.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_ownership_controls" "documents" {
+  bucket = aws_s3_bucket.documents.id
+
+  rule {
+    object_ownership = "BucketOwnerEnforced"
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "documents" {
+  bucket = aws_s3_bucket.documents.id
+
+  rule {
+    id     = "app-docs-multipart-and-noncurrent"
+    status = "Enabled"
+
+    filter {}
+
+    # Current objects are deleted only by the app retention/purge job (REQ-RI-14).
+    noncurrent_version_expiration {
+      noncurrent_days = var.noncurrent_version_expiration_days
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.documents]
+}
+
+data "aws_iam_policy_document" "documents_bucket" {
+  statement {
+    sid    = "DenyInsecureTransport"
+    effect = "Deny"
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    actions = ["s3:*"]
+    resources = [
+      local.bucket_arn,
+      local.bucket_objs,
+    ]
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "documents" {
+  bucket = aws_s3_bucket.documents.id
+  policy = data.aws_iam_policy_document.documents_bucket.json
+}
+
+# -----------------------------------------------------------------------------
+# Least-privilege app principal (keys out-of-band)
+# -----------------------------------------------------------------------------
+
+resource "aws_iam_user" "app_docs" {
+  name = var.app_iam_user_name
+  path = "/"
+
+  permissions_boundary = data.aws_iam_policy.boundary.arn
+
+  tags = {
+    "papita:purpose" = "piggies-document-store"
+  }
+}
+
+data "aws_iam_policy_document" "app_docs" {
+  statement {
+    sid    = "ListBucketUnderPrefix"
+    effect = "Allow"
+    actions = [
+      "s3:ListBucket",
+      "s3:GetBucketLocation",
+    ]
+    resources = [local.bucket_arn]
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values = [
+        local.object_prefix,
+        "${local.object_prefix}*",
+      ]
+    }
+  }
+
+  statement {
+    sid    = "ObjectRwUnderPrefix"
+    effect = "Allow"
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject",
+      "s3:DeleteObject",
+      "s3:AbortMultipartUpload",
+      "s3:ListMultipartUploadParts",
+    ]
+    resources = ["${local.bucket_arn}/${local.object_prefix}*"]
+  }
+}
+
+resource "aws_iam_user_policy" "app_docs" {
+  name   = "papita-piggies-docs-objects"
+  user   = aws_iam_user.app_docs.name
+  policy = data.aws_iam_policy_document.app_docs.json
+}

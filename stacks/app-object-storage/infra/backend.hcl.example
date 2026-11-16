@@ -1,0 +1,12 @@
+# Copy to backend.hcl (gitignored). Never put access keys in this file.
+#
+#   export AWS_PROFILE=Proxmox-AWS-Agent
+#   eval "$(aws configure export-credentials --profile Proxmox-AWS-Agent --format env)"
+#   cp backend.hcl.example backend.hcl
+#   terraform init -reconfigure -backend-config=backend.hcl
+
+bucket       = "papita-project-tfstate-946033678981-us-east-2-an"
+key          = "aws/app-object-storage/lab/terraform.tfstate"
+region       = "us-east-2"
+encrypt      = true
+use_lockfile = true
