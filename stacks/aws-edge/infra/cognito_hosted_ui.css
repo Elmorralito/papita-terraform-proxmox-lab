@@ -1,0 +1,73 @@
+/* Piggies / AgroRB — Cognito classic Hosted UI (limited CSS surface).
+   Tokens mirror modules/frontend/src/app/globals.css (--ink, --teal, surfaces). */
+.logo-customizable {
+  max-width: 160px;
+}
+.banner-customizable {
+  background: linear-gradient(165deg, #124640 0%, #1a5f58 42%, #24352f 100%);
+  padding: 1.5rem 1rem;
+}
+.label-customizable {
+  color: #3a4a43;
+  font-weight: 600;
+}
+.textDescription-customizable {
+  color: #3a4a43;
+}
+.idpDescription-customizable {
+  color: #3a4a43;
+}
+.legalText-customizable {
+  color: #3a4a43;
+}
+.submitButton-customizable {
+  background: linear-gradient(180deg, #1f6b63 0%, #124640 100%);
+  border-color: #0e3631;
+  color: #f4f7f3;
+  border-radius: 2px;
+  font-weight: 600;
+}
+.submitButton-customizable:hover {
+  background: #124640;
+  color: #f4f7f3;
+}
+.errorMessage-customizable {
+  color: #8b2e2e;
+}
+.inputField-customizable {
+  border-color: #c5d0ca;
+  border-radius: 2px;
+  color: #121c18;
+  background-color: #f4f7f3;
+}
+.inputField-customizable:focus {
+  border-color: #1a5f58;
+  outline: 3px solid rgba(26, 95, 88, 0.18);
+}
+.idpButton-customizable {
+  border-radius: 2px;
+  border-color: #c5d0ca;
+  background: #f4f7f3;
+  color: #121c18;
+}
+.idpButton-customizable:hover {
+  background: #cfe3df;
+  border-color: #1a5f58;
+}
+.socialButton-customizable {
+  border-radius: 2px;
+  border-color: #c5d0ca;
+  background: #ffffff;
+}
+.redirect-customizable {
+  color: #1a5f58;
+}
+.passwordCheck-valid-customizable {
+  color: #1a5f58;
+}
+.passwordCheck-notValid-customizable {
+  color: #8b2e2e;
+}
+.background-customizable {
+  background: #e8efe9;
+}
