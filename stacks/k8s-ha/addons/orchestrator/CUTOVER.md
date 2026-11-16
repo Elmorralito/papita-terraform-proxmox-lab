@@ -15,10 +15,10 @@
 - [x] `max_connections = 200` effective after misc-core CT reboot (2026-11-16)
 - [x] Create Secret `orchestrator/hatchet-lite` (rotated after provision; not committed)
 - [x] `kubectl apply -f hatchet-lite-deployment.yaml` — Running `1/1`
-- [ ] Merge CoreDNS hosts stanza into live Corefile (or rewrite) and restart `coredns`
-- [ ] Reload Prometheus on `k8s-monitor` with the `hatchet-lite` scrape job
-- [ ] Mint Hatchet tenant tokens for `piggies-vetpharma-preprod` / `piggies-vetpharma`
-- [ ] Enable Piggies Helm `orchestrator.heavy` + `receiptExtractEnabled` (PR `#182` / issue `#171`)
+- [x] Merge CoreDNS hosts stanza into live Corefile and restart `coredns` (`orchestrator.lab.papita` → `172.16.30.50`)
+- [x] Reload Prometheus on `k8s-monitor` with the `hatchet-lite` scrape job (target **up**; `SERVER_PROMETHEUS_ENABLED`)
+- [x] Mint Hatchet API tokens (default tenant) → Secrets `piggies-hatchet` in preprod/prod namespaces (rotated)
+- [ ] Enable Piggies Helm `orchestrator.heavy` + `receiptExtractEnabled` (PR `#182` values ready; needs image build/deploy)
 
 ## Rollback
 
