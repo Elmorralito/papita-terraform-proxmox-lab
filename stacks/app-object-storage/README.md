@@ -61,6 +61,15 @@ Confirm spend limit / Free credits in AWS Settings > Billing before apply.
 Estimate: well under $1/mo at lab PDF volume; main win is smaller misc-core
 Postgres backups/WAL.
 
+`document_bucket_name` is validated so it cannot equal / look like the Terraform
+state bucket. Bucket policy denies `DeleteBucket` / public-access / versioning
+changes except the break-glass AccountFullAccessRole (same pattern as
+`aws-bootstrap` state).
+
+Hub CI plan needs `iam:GetPolicy` / `GetPolicyVersion` on `papita-tf-plan` to
+refresh `data.aws_iam_policy.boundary` — applied via `stacks/aws-bootstrap`
+(re-apply bootstrap if Atlantis hub plan fails on GetPolicy).
+
 ## Network path (`k8s-ha`)
 
 Pods already allow HTTPS egress to the public internet (except RFC1918 /

@@ -4,10 +4,24 @@ variable "aws_region" {
   default     = "us-east-2"
 }
 
+variable "state_bucket_name" {
+  type        = string
+  description = "Terraform state bucket name — used only to refuse accidental reuse as the document bucket."
+  default     = "papita-project-tfstate-946033678981-us-east-2-an"
+}
+
 variable "document_bucket_name" {
   type        = string
   description = "Private S3 bucket for Piggies document payloads. Must not be the Terraform state bucket."
   default     = "papita-piggies-docs-946033678981-us-east-2"
+
+  validation {
+    condition = (
+      var.document_bucket_name != var.state_bucket_name
+      && !startswith(var.document_bucket_name, "papita-project-tfstate-")
+    )
+    error_message = "document_bucket_name must not be (or look like) the Terraform state bucket."
+  }
 }
 
 variable "object_key_prefix" {
