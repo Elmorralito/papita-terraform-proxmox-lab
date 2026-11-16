@@ -89,6 +89,17 @@ projects:
     workflow: papita-aws-edge
     apply_requirements: [mergeable]
 
+  - name: app-object-storage
+    dir: stacks/app-object-storage/infra
+    terraform_version: v1.11.4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+    workflow: papita-aws-app-object-storage
+    apply_requirements: [mergeable]
+
 workflows:
   papita-hub:
     plan:
@@ -124,6 +135,18 @@ workflows:
     apply:
       steps:
         - run: 'echo "aws-edge apply is owner-gated until CI keys exist; use local apply."'
+        - run: exit 1
+
+  papita-aws-app-object-storage:
+    plan:
+      steps:
+        - run: cp -f backend.hcl.example backend.hcl
+        - init
+        - plan:
+            extra_args: ["-input=false", "-no-color"]
+    apply:
+      steps:
+        - run: 'echo "app-object-storage is owner-applied only (Free plan; no OIDC apply)."'
         - run: exit 1
 
   papita-spoke-live:
