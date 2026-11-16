@@ -18,7 +18,7 @@
 - [x] Merge CoreDNS hosts stanza into live Corefile and restart `coredns` (`orchestrator.lab.papita` → `172.16.30.50`)
 - [x] Reload Prometheus on `k8s-monitor` with the `hatchet-lite` scrape job (target **up**; `SERVER_PROMETHEUS_ENABLED`)
 - [x] Mint Hatchet API tokens (default tenant) → Secrets `piggies-hatchet` in preprod/prod namespaces (rotated)
-- [ ] Enable Piggies Helm `orchestrator.heavy` + `receiptExtractEnabled` (PR `#182` values ready; needs image build/deploy)
+- [x] Enable Piggies Helm `orchestrator.heavy` + `receiptExtractEnabled` on **preprod** (image `preprod-6cf65b8b3631`, dual-run with legacy receiptExtract)
 
 ## Rollback
 
