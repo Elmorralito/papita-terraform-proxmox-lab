@@ -2,15 +2,15 @@
 
 Remote Helm deploy for client app repos onto `k8s-ha`, without putting charts in Terraform state.
 
-Related: [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md) (IaC Hybrid D), app design note in Piggies `docs/multi-repo-helm-deploy.md`.
+Related: [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md) (IaC Hybrid D), [ORCHESTRATOR.md](./ORCHESTRATOR.md) (shared Hatchet Lite), app design note in Piggies `docs/multi-repo-helm-deploy.md`.
 
 ## Boundary
 
-| Repo                  | Owns                                                                                     |
-| --------------------- | ---------------------------------------------------------------------------------------- |
-| This hub              | Cluster TF, deploy SA, `reusable-helm.yml`, `dispatch-helm-deploy.yml`, registries       |
-| Client (e.g. Piggies) | Chart under `deploy/helm/`, `.papita/helm.yaml`, GHCR images, **manual** deploy dispatch |
-| `misc-core` stack     | Postgres LXC (`172.16.20.10`) — not part of the Helm release                             |
+| Repo                  | Owns                                                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| This hub              | Cluster TF, deploy SA, `reusable-helm.yml`, `dispatch-helm-deploy.yml`, registries, **shared orchestrator addon** |
+| Client (e.g. Piggies) | Chart under `deploy/helm/` (incl. app Hatchet workers), task/DAG code, GHCR images, **manual** deploy dispatch    |
+| `misc-core` stack     | Postgres LXC (`172.16.20.10`) — app OLTP + isolated `hatchet` metadata DB                                         |
 
 ## Flow
 
@@ -50,6 +50,6 @@ Secrets/Environments: `PAPITA_K8S_KUBECONFIG`, Environment `papita-lab-helm` wit
 
 ## Postgres
 
-Use **misc-core** (`stacks/misc-core`, VMID 230, `172.16.20.10`). Chart values reference a Secret / `DATABASE_URL`; do not install Postgres via Helm for lab MVP.
+Use **misc-core** (`stacks/misc-core`, VMID 230, `172.16.20.10`). Chart values reference a Secret / `DATABASE_URL`; do not install Postgres via Helm for lab MVP. The shared orchestrator uses a **separate** `hatchet` database on the same host ([ORCHESTRATOR.md](./ORCHESTRATOR.md)).
 
 Receipt/PO PDF **payloads** leave Postgres once `stacks/app-object-storage` is applied and the app Secret sets `DOCUMENT_STORE_BACKEND=s3` (see that stack README and `Piggies-VetPharma-Track#178`). Metadata + `storage_key` + `sha256` stay in misc-core.
