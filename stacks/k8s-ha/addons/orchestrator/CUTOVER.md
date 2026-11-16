@@ -12,7 +12,7 @@
 ## Blocked / operator-owned
 
 - [x] Create dedicated `hatchet` role + DB on `misc-core` (`172.16.20.10`) via `sql/01-create-hatchet-db.sql`
-- [~] `ALTER SYSTEM SET max_connections = 200` applied; **Postgres restart still required** for it to take effect (currently effective value remains 100)
+- [x] `max_connections = 200` effective after misc-core CT reboot (2026-11-16)
 - [x] Create Secret `orchestrator/hatchet-lite` (rotated after provision; not committed)
 - [x] `kubectl apply -f hatchet-lite-deployment.yaml` — Running `1/1`
 - [ ] Merge CoreDNS hosts stanza into live Corefile (or rewrite) and restart `coredns`
