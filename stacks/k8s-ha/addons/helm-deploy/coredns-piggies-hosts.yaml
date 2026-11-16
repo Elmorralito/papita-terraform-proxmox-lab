@@ -17,3 +17,4 @@ data:
   hosts: |
     172.16.30.50 piggies.lab.papita
     172.16.30.50 piggies-preprod.lab.papita
+    172.16.30.50 orchestrator.lab.papita

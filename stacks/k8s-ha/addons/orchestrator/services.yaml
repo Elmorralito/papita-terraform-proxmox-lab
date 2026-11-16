@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hatchet-lite
+  namespace: orchestrator
+  labels:
+    app.kubernetes.io/name: hatchet-lite
+    papita.izkolabs/addon: orchestrator
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: hatchet-lite
+  ports:
+    - name: http
+      port: 8888
+      targetPort: http
+---
+# gRPC for app-scoped workers (outbound from piggies-* namespaces).
+apiVersion: v1
+kind: Service
+metadata:
+  name: hatchet-lite-grpc
+  namespace: orchestrator
+  labels:
+    app.kubernetes.io/name: hatchet-lite
+    papita.izkolabs/addon: orchestrator
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: hatchet-lite
+  ports:
+    - name: grpc
+      port: 7070
+      targetPort: grpc
+---
+# Metrics for k8s-monitor API-proxy scrape (port name must match prometheus path).
+apiVersion: v1
+kind: Service
+metadata:
+  name: hatchet-lite-metrics
+  namespace: orchestrator
+  labels:
+    app.kubernetes.io/name: hatchet-lite
+    papita.izkolabs/addon: orchestrator
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: hatchet-lite
+  ports:
+    - name: metrics
+      port: 9090
+      targetPort: metrics
