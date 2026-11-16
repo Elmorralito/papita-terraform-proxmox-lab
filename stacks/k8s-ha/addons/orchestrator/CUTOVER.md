@@ -11,10 +11,10 @@
 
 ## Blocked / operator-owned
 
-- [ ] Create dedicated `hatchet` role + DB on `misc-core` (`172.16.20.10`) via `sql/01-create-hatchet-db.sql`
-- [ ] Confirm `max_connections >= 200` on misc-core (restart if raised)
-- [ ] Create Secret `orchestrator/hatchet-lite` from `secret.example.yaml` (do **not** commit credentials)
-- [ ] `kubectl apply -f hatchet-lite-deployment.yaml`
+- [x] Create dedicated `hatchet` role + DB on `misc-core` (`172.16.20.10`) via `sql/01-create-hatchet-db.sql`
+- [~] `ALTER SYSTEM SET max_connections = 200` applied; **Postgres restart still required** for it to take effect (currently effective value remains 100)
+- [x] Create Secret `orchestrator/hatchet-lite` (rotated after provision; not committed)
+- [x] `kubectl apply -f hatchet-lite-deployment.yaml` — Running `1/1`
 - [ ] Merge CoreDNS hosts stanza into live Corefile (or rewrite) and restart `coredns`
 - [ ] Reload Prometheus on `k8s-monitor` with the `hatchet-lite` scrape job
 - [ ] Mint Hatchet tenant tokens for `piggies-vetpharma-preprod` / `piggies-vetpharma`
