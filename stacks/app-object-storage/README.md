@@ -22,13 +22,13 @@ requires an on-prem endpoint.
 - Lifecycle: abort incomplete multipart uploads; expire noncurrent versions
   (migration rollback window). **No** age-based deletion of current objects —
   retention purge is app-driven (REQ-RI-14 / DEC-RI-7)
-- Least-privilege IAM user `papita-piggies-docs` (prefix `ri/*` only), including
+- Least-privilege IAM user `papita-piggies-docs` (prefixes `ri/*` and `po/*`), including
   `DeleteObjectVersion` / `ListBucketVersions` for retention purge on a versioned bucket
 - Bucket name defaults to `papita-piggies-docs-<account_id>-<region>` when
   `document_bucket_name` is left empty
 - Terraform outputs for bucket name/ARN/region/endpoint and IAM user ARN
 
-Tenant isolation under `ri/*` is **application-enforced** (one workload IAM identity).
+Tenant isolation under `ri/*` / `po/*` is **application-enforced** (one workload IAM identity).
 Rotate `papita-piggies-docs` keys ≤ 90 d; treat Secret compromise as full-prefix exposure.
 
 Does **not** create access keys (same pattern as `papita-tf-*`): create out of
