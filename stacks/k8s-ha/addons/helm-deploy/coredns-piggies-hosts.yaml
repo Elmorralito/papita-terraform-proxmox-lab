@@ -16,3 +16,4 @@ data:
   # or use a rewrite. This ConfigMap is documentation + source of truth for CI.
   hosts: |
     172.16.30.50 piggies.lab.papita
+    172.16.30.50 piggies-preprod.lab.papita

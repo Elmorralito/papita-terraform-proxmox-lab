@@ -3,7 +3,11 @@ name: Code Quality Control
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    # Omit labeled/unlabeled: Dependabot (and similar) apply multiple labels on open,
+    # which spawned parallel runs that concurrency cancelled — leaving CANCELLED
+    # checks that blocked merge gates. skip-quality is honored on the next
+    # opened/synchronize/reopened event via the job if below.
+    types: [opened, synchronize, reopened]
     paths-ignore:
       - "docs/**"
   push:
