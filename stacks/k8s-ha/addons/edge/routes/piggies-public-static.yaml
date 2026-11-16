@@ -1,0 +1,76 @@
+# Static / probe / portal-auth paths without OIDC. Gateway-level (or any) OIDC
+# on PathPrefix / also matches /favicon.ico and /_next/*; those parallel
+# requests overwrite OauthNonce cookies and break Cognito callback.
+# More specific than piggies-public; no SecurityPolicy — keeps /login and the
+# portal BFF (/api/auth) free if Envoy OIDC is ever reattached to /.
+#
+# Apply:
+#   stacks/k8s-ha/addons/edge/scripts/apply-piggies-static-route.sh
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: piggies-public-static
+  namespace: piggies-vetpharma
+  labels:
+    papita.io/app: piggies-vetpharma
+spec:
+  parentRefs:
+    - name: public
+      namespace: envoy-gateway-system
+  hostnames:
+    - piggies.agroinversionesrbsas.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /_next/
+          headers:
+            - name: X-Origin-Verify
+              value: "REPLACE_ME_ORIGIN_VERIFY"
+        - path:
+            type: Exact
+            value: /favicon.ico
+          headers:
+            - name: X-Origin-Verify
+              value: "REPLACE_ME_ORIGIN_VERIFY"
+        - path:
+            type: Exact
+            value: /robots.txt
+          headers:
+            - name: X-Origin-Verify
+              value: "REPLACE_ME_ORIGIN_VERIFY"
+        # Portal UI + Cognito logout bridge (no Envoy OIDC).
+        - path:
+            type: Exact
+            value: /login
+          headers:
+            - name: X-Origin-Verify
+              value: "REPLACE_ME_ORIGIN_VERIFY"
+        - path:
+            type: PathPrefix
+            value: /login/
+          headers:
+            - name: X-Origin-Verify
+              value: "REPLACE_ME_ORIGIN_VERIFY"
+        # Portal BFF: password, Cognito start/callback/exchange, providers.
+        - path:
+            type: PathPrefix
+            value: /api/auth
+          headers:
+            - name: X-Origin-Verify
+              value: "REPLACE_ME_ORIGIN_VERIFY"
+        - path:
+            type: Exact
+            value: /oidc/cognito-logout
+          headers:
+            - name: X-Origin-Verify
+              value: "REPLACE_ME_ORIGIN_VERIFY"
+        - path:
+            type: Exact
+            value: /logged-out
+          headers:
+            - name: X-Origin-Verify
+              value: "REPLACE_ME_ORIGIN_VERIFY"
+      backendRefs:
+        - name: piggies-vetpharma-frontend
+          port: 3000
