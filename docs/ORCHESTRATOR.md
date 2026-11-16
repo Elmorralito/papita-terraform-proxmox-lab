@@ -103,6 +103,11 @@ Each app onboards without changing this addon’s Terraform/Helm state:
 5. Register **workflows/tasks in the app image** (names, crons, concurrency, handlers). Hub docs do not own domain DAG logic.
 6. Dual-run with legacy pollers until SKIP LOCKED / alert-dedupe / lag SLOs are verified, then scale legacy Deployments to 0.
 
+**Hub invariant:** `hatchet-lite` mounts a **PVC at `/config`** (not `emptyDir`). Lite
+writes JWT/cookie keysets there; wiping them invalidates every consumer token
+(`UNAUTHENTICATED: invalid auth token`). Remint tokens only after intentional key
+rotation.
+
 **RBAC:** `stacks/k8s-ha/addons/helm-deploy/rbac-piggies.yaml` already covers Deployments/Secrets/etc. No cluster-wide Job privileges required for Hatchet workers.
 
 ---
