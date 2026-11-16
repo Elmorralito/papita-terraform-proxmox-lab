@@ -62,9 +62,9 @@ spec:
             - name: SERVER_AUTH_COOKIE_DOMAIN
               value: orchestrator.lab.papita
             - name: SERVER_AUTH_COOKIE_INSECURE
-              value: "f"
+              value: "t"
             - name: SERVER_URL
-              value: https://orchestrator.lab.papita
+              value: http://orchestrator.lab.papita
             - name: SERVER_GRPC_BIND_ADDRESS
               value: "0.0.0.0"
             - name: SERVER_GRPC_PORT
@@ -79,6 +79,10 @@ spec:
               value: "t"
             - name: SERVER_DEFAULT_ENGINE_VERSION
               value: V1
+            - name: SERVER_PROMETHEUS_ENABLED
+              value: "t"
+            - name: SERVER_PROMETHEUS_ADDRESS
+              value: ":9090"
           readinessProbe:
             httpGet:
               path: /
