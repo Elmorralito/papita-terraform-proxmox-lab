@@ -104,8 +104,9 @@ resource "aws_cognito_identity_provider" "google" {
   }
 
   attribute_mapping = {
-    email    = "email"
-    username = "sub"
+    email          = "email"
+    email_verified = "email_verified"
+    username       = "sub"
   }
 
   depends_on = [aws_lambda_permission.cognito_presignup]
