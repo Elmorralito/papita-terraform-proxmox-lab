@@ -12,13 +12,16 @@ variable "state_bucket_name" {
 
 variable "document_bucket_name" {
   type        = string
-  description = "Private S3 bucket for Piggies document payloads. Must not be the Terraform state bucket."
-  default     = "papita-piggies-docs-946033678981-us-east-2"
+  description = "Private S3 bucket for Piggies document payloads. Empty derives papita-piggies-docs-<account>-<region>. Must not be the Terraform state bucket."
+  default     = ""
 
   validation {
     condition = (
-      var.document_bucket_name != var.state_bucket_name
-      && !startswith(var.document_bucket_name, "papita-project-tfstate-")
+      var.document_bucket_name == ""
+      || (
+        var.document_bucket_name != var.state_bucket_name
+        && !startswith(var.document_bucket_name, "papita-project-tfstate-")
+      )
     )
     error_message = "document_bucket_name must not be (or look like) the Terraform state bucket."
   }
@@ -46,4 +49,10 @@ variable "boundary_policy_name" {
   type        = string
   description = "Existing permissions boundary from stacks/aws-bootstrap (papita-boundary)."
   default     = "papita-boundary"
+}
+
+variable "enable_access_logging" {
+  type        = bool
+  description = "Create a sibling access-logs bucket and enable S3 server access logging on the document bucket."
+  default     = true
 }

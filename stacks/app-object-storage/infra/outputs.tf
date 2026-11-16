@@ -3,6 +3,11 @@ output "document_bucket_name" {
   value       = aws_s3_bucket.documents.id
 }
 
+output "document_access_logs_bucket_name" {
+  description = "Sibling access-logs bucket when enable_access_logging is true; empty otherwise."
+  value       = var.enable_access_logging ? aws_s3_bucket.documents_logs[0].id : ""
+}
+
 output "document_bucket_arn" {
   description = "ARN of the Piggies document bucket."
   value       = aws_s3_bucket.documents.arn

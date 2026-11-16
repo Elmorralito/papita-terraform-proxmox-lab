@@ -5,10 +5,12 @@ data "aws_iam_policy" "boundary" {
 }
 
 locals {
-  account_id    = data.aws_caller_identity.current.account_id
-  bucket_arn    = aws_s3_bucket.documents.arn
-  bucket_objs   = "${aws_s3_bucket.documents.arn}/*"
-  object_prefix = endswith(var.object_key_prefix, "/") ? var.object_key_prefix : "${var.object_key_prefix}/"
+  account_id           = data.aws_caller_identity.current.account_id
+  document_bucket_name = var.document_bucket_name != "" ? var.document_bucket_name : "papita-piggies-docs-${local.account_id}-${var.aws_region}"
+  logs_bucket_name     = "${local.document_bucket_name}-access-logs"
+  bucket_arn           = aws_s3_bucket.documents.arn
+  bucket_objs          = "${aws_s3_bucket.documents.arn}/*"
+  object_prefix        = endswith(var.object_key_prefix, "/") ? var.object_key_prefix : "${var.object_key_prefix}/"
 }
 
 # -----------------------------------------------------------------------------
@@ -16,7 +18,7 @@ locals {
 # -----------------------------------------------------------------------------
 
 resource "aws_s3_bucket" "documents" {
-  bucket = var.document_bucket_name
+  bucket = local.document_bucket_name
 
   lifecycle {
     prevent_destroy = true
@@ -79,6 +81,109 @@ resource "aws_s3_bucket_lifecycle_configuration" "documents" {
   }
 
   depends_on = [aws_s3_bucket_versioning.documents]
+}
+
+# -----------------------------------------------------------------------------
+# Optional server access logging (sibling bucket)
+# -----------------------------------------------------------------------------
+
+resource "aws_s3_bucket" "documents_logs" {
+  count  = var.enable_access_logging ? 1 : 0
+  bucket = local.logs_bucket_name
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "documents_logs" {
+  count  = var.enable_access_logging ? 1 : 0
+  bucket = aws_s3_bucket.documents_logs[0].id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_ownership_controls" "documents_logs" {
+  count  = var.enable_access_logging ? 1 : 0
+  bucket = aws_s3_bucket.documents_logs[0].id
+
+  rule {
+    object_ownership = "BucketOwnerEnforced"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "documents_logs" {
+  count  = var.enable_access_logging ? 1 : 0
+  bucket = aws_s3_bucket.documents_logs[0].id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+data "aws_iam_policy_document" "documents_logs" {
+  count = var.enable_access_logging ? 1 : 0
+
+  statement {
+    sid    = "DenyInsecureTransport"
+    effect = "Deny"
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    actions = ["s3:*"]
+    resources = [
+      aws_s3_bucket.documents_logs[0].arn,
+      "${aws_s3_bucket.documents_logs[0].arn}/*",
+    ]
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+
+  statement {
+    sid    = "S3ServerAccessLogs"
+    effect = "Allow"
+    principals {
+      type        = "Service"
+      identifiers = ["logging.s3.amazonaws.com"]
+    }
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.documents_logs[0].arn}/s3-access/*"]
+    condition {
+      test     = "ArnLike"
+      variable = "aws:SourceArn"
+      values   = [aws_s3_bucket.documents.arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.account_id]
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "documents_logs" {
+  count  = var.enable_access_logging ? 1 : 0
+  bucket = aws_s3_bucket.documents_logs[0].id
+  policy = data.aws_iam_policy_document.documents_logs[0].json
+}
+
+resource "aws_s3_bucket_logging" "documents" {
+  count  = var.enable_access_logging ? 1 : 0
+  bucket = aws_s3_bucket.documents.id
+
+  target_bucket = aws_s3_bucket.documents_logs[0].id
+  target_prefix = "s3-access/"
+
+  depends_on = [aws_s3_bucket_policy.documents_logs]
 }
 
 data "aws_iam_policy_document" "documents_bucket" {
@@ -168,17 +273,30 @@ data "aws_iam_policy_document" "app_docs" {
   }
 
   statement {
-    sid    = "ObjectRwUnderPrefix"
+    sid    = "ObjectReadDeleteUnderPrefix"
     effect = "Allow"
     actions = [
       "s3:GetObject",
-      "s3:PutObject",
       "s3:DeleteObject",
       "s3:DeleteObjectVersion",
       "s3:AbortMultipartUpload",
       "s3:ListMultipartUploadParts",
     ]
     resources = ["${local.bucket_arn}/${local.object_prefix}*"]
+  }
+
+  statement {
+    sid    = "ObjectPutSseS3UnderPrefix"
+    effect = "Allow"
+    actions = [
+      "s3:PutObject",
+    ]
+    resources = ["${local.bucket_arn}/${local.object_prefix}*"]
+    condition {
+      test     = "StringEquals"
+      variable = "s3:x-amz-server-side-encryption"
+      values   = ["AES256"]
+    }
   }
 
   statement {
