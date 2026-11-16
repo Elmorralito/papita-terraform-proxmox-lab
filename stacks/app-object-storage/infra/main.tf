@@ -145,10 +145,28 @@ data "aws_iam_policy_document" "app_docs" {
       "s3:GetObject",
       "s3:PutObject",
       "s3:DeleteObject",
+      "s3:DeleteObjectVersion",
       "s3:AbortMultipartUpload",
       "s3:ListMultipartUploadParts",
     ]
     resources = ["${local.bucket_arn}/${local.object_prefix}*"]
+  }
+
+  statement {
+    sid    = "ListVersionsUnderPrefix"
+    effect = "Allow"
+    actions = [
+      "s3:ListBucketVersions",
+    ]
+    resources = [local.bucket_arn]
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values = [
+        local.object_prefix,
+        "${local.object_prefix}*",
+      ]
+    }
   }
 }
 
