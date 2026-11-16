@@ -126,6 +126,20 @@ scrape_configs:
       - targets:
           - 172.16.30.10:6443
 
+  # Shared Hatchet Lite control plane (issue #88). Requires orchestrator/hatchet-lite-metrics Service.
+  - job_name: hatchet-lite
+    scheme: https
+    tls_config:
+      insecure_skip_verify: true
+    bearer_token_file: /etc/prometheus/secrets/k8s-bearer.token
+    metrics_path: /api/v1/namespaces/orchestrator/services/hatchet-lite-metrics:metrics/proxy/metrics
+    static_configs:
+      - targets:
+          - 172.16.30.10:6443
+        labels:
+          addon: orchestrator
+          engine: hatchet-lite
+
   - job_name: pve-nodes
     static_configs:
       - targets:
