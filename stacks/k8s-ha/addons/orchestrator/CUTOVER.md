@@ -19,15 +19,24 @@
       rotates JWT keys and invalidates `HATCHET_CLIENT_TOKEN` on every restart
 - [x] Merge CoreDNS hosts stanza into live Corefile and restart `coredns` (`orchestrator.lab.papita` → `172.16.30.50`)
 - [x] Reload Prometheus on `k8s-monitor` with the `hatchet-lite` scrape job (target **up**; `SERVER_PROMETHEUS_ENABLED`)
-- [x] Mint Hatchet API tokens (default tenant) → Secrets `piggies-hatchet` in preprod/prod namespaces (rotated)
-- [x] Enable Piggies Helm `orchestrator.heavy` + `receiptExtractEnabled` on **preprod** (dual-run with legacy receiptExtract; `#171`/`#182` merged)
-- [x] Enable Piggies Helm `orchestrator.realtime` on **preprod** for `#173`/`#174` (dual-run; `#184`/`#187`)
+- [x] Mint Hatchet API tokens → Secrets `piggies-hatchet` in preprod/prod namespaces (rotated)
+- [x] **Per-env Hatchet tenants:** `piggies-preprod` + `piggies-prod` (scripts:
+      `scripts/create-tenant.sh`, `scripts/mint-tenant-token.sh`)
+- [x] Enable Piggies Helm `orchestrator.heavy` + `receiptExtractEnabled` on **preprod** (`#171`/`#182`)
+- [x] Enable Piggies Helm `orchestrator.realtime` on **preprod** for `#173`/`#174` (`#184`/`#187`)
 - [x] Remint tokens after PVC cutover; confirm workers assign (no `SCHEDULING_TIMED_OUT` flood)
       — 2026-11-17: clock skew (PG vs k8s) was the assign blocker; after NTP align + Lite
       sizing, `hatchet_assigned_tasks`/`succeeded` climb; Piggies #189 closed
-- [ ] Retire legacy `worker-scans` / `worker-outbox` / `worker-projector` / `worker-receipt-extract` after soak
-- [ ] Prod tokens + worker cutover
-- [ ] Piggies #175 Insights export/import → orchestrator-heavy (next app step)
+- [x] TLS on `orchestrator.lab.papita` (Ingress `hatchet-lite-tls` self-signed; `SERVER_URL=https://…`,
+      `SERVER_AUTH_COOKIE_INSECURE=f`)
+- [x] Retire legacy `worker-scans` / `worker-outbox` / `worker-projector` / `worker-receipt-extract`
+      on **preprod** (Helm rev 55; only `worker-heavy` + `worker-realtime` remain)
+- [ ] **Prod Helm cutover** — values ready in Piggies `values.public.yaml`; live release stuck/failed
+      during API VIP blips (`pending-upgrade` / failed rev 31–32). Recover with
+      `helm rollback piggies-vetpharma 30 -n piggies-vetpharma` then re-upgrade, or hub
+      `dispatch-helm-deploy` once API is stable. Token Secret already patched for `piggies-prod`.
+- [x] Hub flag for Insights (#175): `orchestrator.insightsJobsEnabled=true` in preprod/public values
+      (app workflow completeness still owned by Piggies #175)
 
 Canonical architecture: [`docs/ORCHESTRATOR.md`](../../../../docs/ORCHESTRATOR.md).
 
