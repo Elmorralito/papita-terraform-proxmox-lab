@@ -1,5 +1,6 @@
 # Hatchet Lite control plane (API + gRPC engine + UI + metrics).
-# Sized for k8s-ha energy-save: requests 100m / 128Mi (measured idle ~41 MiB RSS).
+# Requests 500m / 512Mi, limits 2 / 2Gi. Idle RSS is ~41 MiB; 200m / 1 CPU
+# still lease-timeouts under sub-minute crons and leaves tasks QUEUED.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -63,10 +64,11 @@ spec:
               value: "5"
             - name: SERVER_AUTH_COOKIE_DOMAIN
               value: orchestrator.lab.papita
+            # Ingress terminates TLS (self-signed lab cert). Cookie Secure requires HTTPS UI.
             - name: SERVER_AUTH_COOKIE_INSECURE
-              value: "t"
+              value: "f"
             - name: SERVER_URL
-              value: http://orchestrator.lab.papita
+              value: https://orchestrator.lab.papita
             - name: SERVER_GRPC_BIND_ADDRESS
               value: "0.0.0.0"
             - name: SERVER_GRPC_PORT
