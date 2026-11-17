@@ -39,6 +39,12 @@ kubectl -n orchestrator exec deploy/hatchet-lite -- \
 Then patch the consumer Secret (`piggies-hatchet` / equivalent). Remint after any
 intentional key rotation.
 
+**Critical (clocks):** Lite stamps `Worker.lastHeartbeatAt` with engine `time.Now()`,
+but assign eligibility uses Postgres `NOW()` with a **5s** window. If misc-core PG
+(or the PVE host clock the LXC follows) drifts **>5s ahead of k8s workers**, every
+task stays `QUEUED` forever (`hatchet_assigned_tasks=0`, `REQUEUED_NO_WORKER`). Keep
+PVE + CT 230 within ~1s of k8s NTP (`chronyc sources` / `date -u` skew check).
+
 Merge CoreDNS hosts from `../helm-deploy/coredns-piggies-hosts.yaml` (`orchestrator.lab.papita` → `172.16.30.50`), then:
 
 ```bash

@@ -22,9 +22,12 @@
 - [x] Mint Hatchet API tokens (default tenant) → Secrets `piggies-hatchet` in preprod/prod namespaces (rotated)
 - [x] Enable Piggies Helm `orchestrator.heavy` + `receiptExtractEnabled` on **preprod** (dual-run with legacy receiptExtract; `#171`/`#182` merged)
 - [x] Enable Piggies Helm `orchestrator.realtime` on **preprod** for `#173`/`#174` (dual-run; `#184`/`#187`)
-- [ ] Remint tokens after PVC cutover; confirm workers assign (no `SCHEDULING_TIMED_OUT` flood)
+- [x] Remint tokens after PVC cutover; confirm workers assign (no `SCHEDULING_TIMED_OUT` flood)
+      — 2026-11-17: clock skew (PG vs k8s) was the assign blocker; after NTP align + Lite
+      sizing, `hatchet_assigned_tasks`/`succeeded` climb; Piggies #189 closed
 - [ ] Retire legacy `worker-scans` / `worker-outbox` / `worker-projector` / `worker-receipt-extract` after soak
 - [ ] Prod tokens + worker cutover
+- [ ] Piggies #175 Insights export/import → orchestrator-heavy (next app step)
 
 Canonical architecture: [`docs/ORCHESTRATOR.md`](../../../../docs/ORCHESTRATOR.md).
 
