@@ -28,16 +28,19 @@ kubectl apply -f ingress.yaml
 
 **Critical:** `/config` must be a PVC (`hatchet-lite-config`). An `emptyDir` regenerates
 encryption/JWT keys on every pod restart and turns every `HATCHET_CLIENT_TOKEN` into
-`invalid auth token` (workers CrashLoop). After first boot, mint tokens with:
+`invalid auth token` (workers CrashLoop).
+
+**Tenants (one per consumer env):**
 
 ```bash
-kubectl -n orchestrator exec deploy/hatchet-lite -- \
-  /hatchet-admin token create --config /config \
-  --tenant-id <tenant-uuid> --name piggies-preprod
+./scripts/create-tenant.sh piggies-preprod piggies-preprod development
+./scripts/create-tenant.sh piggies-prod piggies-prod production
+./scripts/mint-tenant-token.sh piggies-preprod piggies-preprod piggies-vetpharma-preprod piggies-hatchet
+./scripts/mint-tenant-token.sh piggies-prod piggies-prod piggies-vetpharma piggies-hatchet
 ```
 
-Then patch the consumer Secret (`piggies-hatchet` / equivalent). Remint after any
-intentional key rotation.
+Remint after any intentional `/config` key rotation. UI is HTTPS:
+`https://orchestrator.lab.papita` (Secret `hatchet-lite-tls`).
 
 **Critical (clocks):** Lite stamps `Worker.lastHeartbeatAt` with engine `time.Now()`,
 but assign eligibility uses Postgres `NOW()` with a **5s** window. If misc-core PG
