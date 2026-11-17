@@ -55,10 +55,12 @@ spec:
                   key: ADMIN_PASSWORD
             - name: SERVER_MSGQUEUE_KIND
               value: postgres
+            # Heartbeats each take a pool conn; too-small pools → DEADLINE_EXCEEDED
+            # → lastHeartbeatAt goes stale past the 5s assign window (#189).
             - name: DATABASE_MAX_CONNS
-              value: "25"
+              value: "50"
             - name: DATABASE_MIN_CONNS
-              value: "2"
+              value: "5"
             - name: SERVER_AUTH_COOKIE_DOMAIN
               value: orchestrator.lab.papita
             - name: SERVER_AUTH_COOKIE_INSECURE
@@ -73,8 +75,9 @@ spec:
               value: "t"
             - name: SERVER_GRPC_BROADCAST_ADDRESS
               value: hatchet-lite-grpc.orchestrator.svc.cluster.local:7070
+            # Loopback: Lite is in-process; hairpin via ClusterIP can stall dispatcher↔scheduler.
             - name: SERVER_INTERNAL_CLIENT_INTERNAL_GRPC_BROADCAST_ADDRESS
-              value: hatchet-lite-grpc.orchestrator.svc.cluster.local:7070
+              value: 127.0.0.1:7070
             - name: SERVER_AUTH_SET_EMAIL_VERIFIED
               value: "t"
             - name: SERVER_DEFAULT_ENGINE_VERSION
@@ -100,14 +103,15 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 6
           resources:
-            # Lite runs API+engine+dispatcher+OLAP in-process; 128Mi was too tight
-            # under sub-minute crons (lease timeouts → REQUEUED_NO_WORKER).
+            # Lite runs API+engine+dispatcher+OLAP in-process. Under sub-minute
+            # crons, 200m/1CPU still lease-timeouts and breaks ListenForActions
+            # (heartbeat DEADLINE_EXCEEDED → REQUEUED_NO_WORKER / never STARTED).
             requests:
-              cpu: 200m
-              memory: 256Mi
+              cpu: 500m
+              memory: 512Mi
             limits:
-              cpu: "1"
-              memory: 1Gi
+              cpu: "2"
+              memory: 2Gi
           volumeMounts:
             - name: config
               mountPath: /config
