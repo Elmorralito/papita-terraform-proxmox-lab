@@ -88,9 +88,24 @@ Keep heavy and realtime as **separate** Deployments so an OCR OOM cannot stall o
 Scrapes go through the apiserver proxy (Prometheus on CT 231 cannot reach Pod CIDR).
 
 1. **Engine:** `orchestrator/hatchet-lite:metrics` → `/metrics` (job already in `stacks/k8s-monitor/addons/prometheus/prometheus.yml`)
-2. **App workers (optional):** expose worker health / `outbox_lag_seconds_max` on a ClusterIP and add a matching API-proxy job per environment
+2. **Alert rules:** `stacks/k8s-monitor/addons/prometheus/rules/orchestrator.yml` (`HatchetLiteDown`, failed-task rate, queue→assign p95, zero worker slots)
+3. **App workers (optional):** expose worker health / `outbox_lag_seconds_max` on a ClusterIP and add a matching API-proxy job per environment
 
 Useful signals: failed task rate, scheduling timeouts, queue→assign latency, app outbox lag.
+
+**Capacity guardrails (energy-save / keep-pair):**
+
+| Knob                        | Target                                  | Notes                                                        |
+| --------------------------- | --------------------------------------- | ------------------------------------------------------------ |
+| `DATABASE_MAX_CONNS` (Lite) | `80`                                    | Leave headroom vs misc-core `max_connections=200`            |
+| Outbox / projector cron     | `*/60 * * * * *`                        | Pair with `CANCEL_NEWEST`; `*/30` still multi-second flushes |
+| Receipt extract reconcile   | `*/5 * * * *`                           | Drains stranded `pending` if API enqueue fails               |
+| Heavy worker slots          | `1`                                     | OCR/PDF; raise only with free Lite pool                      |
+| Realtime slots              | `2`                                     | Scans + relay/projector                                      |
+| Hatchet tenants             | `piggies-preprod` / `piggies-prod` only | Never trigger app workflows on `default`                     |
+| Default tenant              | crons disabled + workflows paused       | `scripts/disable-default-tenant-crons.sh` after cutover      |
+
+Acceptance helper: `stacks/k8s-ha/addons/orchestrator/scripts/acceptance-check.sh`.
 
 ---
 

@@ -37,6 +37,17 @@
       `dispatch-helm-deploy` once API is stable. Token Secret already patched for `piggies-prod`.
 - [x] Hub flag for Insights (#175): `orchestrator.insightsJobsEnabled=true` in preprod/public values
       (app workflow completeness still owned by Piggies #175)
+- [x] Pool + cron calm (2026-11-17/18): `DATABASE_MAX_CONNS=80`; outbox/projector
+      `*/60` (was `*/15`→`*/30`; still multi-second flushes + statement timeouts under
+      dual-env load). Reconcile `*/5`.
+- [x] Default-tenant hygiene (2026-11-18): disable zombie `*/15` outbox/projector
+      (+ scans) on `default`, pause Default workflows with DROP queue behavior —
+      `./scripts/disable-default-tenant-crons.sh`. Do not re-register workers against Default.
+- [ ] Prometheus alert rules: `stacks/k8s-monitor/addons/prometheus/rules/orchestrator.yml`
+      — sync onto k8s-monitor Prometheus `rules/` + `/-/reload` + confirm rules active
+      (also mirrored for `papita-sync-k8s-monitor.sh`; needs pct on the CT host)
+- [x] Acceptance script: `./scripts/acceptance-check.sh` (stricter: requires COMPLETED
+      piggies extract, fails stale QUEUED/RUNNING >15m, both cron envs, both heavy HB)
 
 Canonical architecture: [`docs/ORCHESTRATOR.md`](../../../../docs/ORCHESTRATOR.md).
 
