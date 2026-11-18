@@ -39,8 +39,20 @@ encryption/JWT keys on every pod restart and turns every `HATCHET_CLIENT_TOKEN` 
 ./scripts/mint-tenant-token.sh piggies-prod piggies-prod piggies-vetpharma piggies-hatchet
 ```
 
+**Do not use the Hatchet `default` tenant for app workflows.** UI “Run” on
+`default` with an empty payload produced the historical `receipt-extract`
+`FAILED` rows (`REQUEUED_NO_WORKER` / Pydantic missing `tenant_id`). Always
+trigger under `piggies-preprod` / `piggies-prod` tokens (or the API enqueue path).
+After cutover, run `./scripts/disable-default-tenant-crons.sh` so leftover
+Default `*/15` outbox/projector (and scans) stop enqueueing against empty workers.
+
 Remint after any intentional `/config` key rotation. UI is HTTPS:
 `https://orchestrator.lab.papita` (Secret `hatchet-lite-tls`).
+
+**Pool sizing:** `DATABASE_MAX_CONNS=80` (Lite). Leave headroom on misc-core
+(`max_connections=200`). If `acquired_connections` pegs the pool or you see
+`SQLSTATE 57014` / worker heartbeat `DEADLINE_EXCEEDED`, calm sub-minute crons
+before raising the pool further.
 
 **Critical (clocks):** Lite stamps `Worker.lastHeartbeatAt` with engine `time.Now()`,
 but assign eligibility uses Postgres `NOW()` with a **5s** window. If misc-core PG
@@ -54,7 +66,13 @@ Merge CoreDNS hosts from `../helm-deploy/coredns-piggies-hosts.yaml` (`orchestra
 kubectl -n kube-system rollout restart deploy/coredns
 ```
 
-Reload Prometheus on `k8s-monitor` after `stacks/k8s-monitor/addons/prometheus/prometheus.yml` gains the `hatchet-lite` job.
+Reload Prometheus on `k8s-monitor` after `stacks/k8s-monitor/addons/prometheus/prometheus.yml` gains the `hatchet-lite` job, and sync `rules/orchestrator.yml` (failed-task / assign-latency / Lite-down alerts).
+
+**Acceptance:** `./scripts/acceptance-check.sh` (pool=80, crons `*/60`, workers Ready,
+requires a recent piggies `receipt-extract` COMPLETED, fails stale QUEUED/RUNNING >15m).
+
+**Consumer safety nets (Piggies):** outbox/projector use `CANCEL_NEWEST` at `*/60`;
+heavy worker registers `receipt-extract-reconcile` (`*/5`) to drain stranded `pending`.
 
 ## Consumer cutover notes
 

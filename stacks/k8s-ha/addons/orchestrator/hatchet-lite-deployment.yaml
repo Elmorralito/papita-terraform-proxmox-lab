@@ -58,8 +58,10 @@ spec:
               value: postgres
             # Heartbeats each take a pool conn; too-small pools → DEADLINE_EXCEEDED
             # → lastHeartbeatAt goes stale past the 5s assign window (#189).
+            # Cap below misc-core max_connections (200) so OLTP/other DBs keep headroom;
+            # 50 saturated under preprod+prod crons (statement timeout / cancel storms).
             - name: DATABASE_MAX_CONNS
-              value: "50"
+              value: "80"
             - name: DATABASE_MIN_CONNS
               value: "5"
             - name: SERVER_AUTH_COOKIE_DOMAIN
