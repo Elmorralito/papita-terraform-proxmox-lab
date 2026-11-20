@@ -45,6 +45,12 @@ on:
         type: string
         required: false
         default: "3.16.4"
+      helm_upgrade_timeout:
+        description: >-
+          helm --wait timeout (pre-upgrade migrate Job can exceed 10m on cold GHCR pulls).
+        type: string
+        required: false
+        default: "20m"
     secrets:
       PAPITA_CLIENT_READ_TOKEN:
         required: false
@@ -64,7 +70,7 @@ permissions:
 jobs:
   helm:
     runs-on: ${{ inputs.use_fixture && 'ubuntu-latest' || fromJSON('["self-hosted","papita-lab"]') }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Enforce hub-only live Helm
         shell: bash
@@ -215,6 +221,22 @@ jobs:
               print(f"::error::no Chart.yaml at {chart_abs}", file=sys.stderr)
               sys.exit(1)
 
+          gates = doc["spec"].get("gates") or {}
+          smoke_path = (gates.get("smoke_path") or "").strip()
+          ingress_host = ""
+          public_origin = ""
+          for vf in values:
+              vf_path = Path("consumer") / vf
+              if not vf_path.is_file():
+                  continue
+              overlay = yaml.safe_load(vf_path.read_text()) or {}
+              ing = overlay.get("ingress") or {}
+              if isinstance(ing, dict) and ing.get("host"):
+                  ingress_host = str(ing["host"]).strip()
+              fe = overlay.get("frontend") or {}
+              if isinstance(fe, dict) and fe.get("publicOrigin"):
+                  public_origin = str(fe["publicOrigin"]).strip()
+
           out = {
               "chart_path": str(chart_abs),
               "namespace": namespace,
@@ -222,6 +244,9 @@ jobs:
               "values_files": ",".join(str(Path("consumer") / v) for v in values),
               "set_args": "\n".join(f"{k}={v}" for k, v in set_map.items()),
               "environment": entry.get("environment") or "papita-lab-helm",
+              "smoke_path": smoke_path,
+              "ingress_host": ingress_host,
+              "public_origin": public_origin,
           }
           for k, v in out.items():
               # Multiline set_args
@@ -283,11 +308,13 @@ jobs:
         env:
           VALUES: ${{ steps.meta.outputs.values_files }}
           SET_ARGS: ${{ steps.meta.outputs.set_args }}
+          HELM_UPGRADE_TIMEOUT: ${{ inputs.helm_upgrade_timeout }}
         run: |
           set -euo pipefail
+          timeout="${HELM_UPGRADE_TIMEOUT:-20m}"
           args=(upgrade --install "${{ steps.meta.outputs.release }}" "${{ steps.meta.outputs.chart_path }}"
             --namespace "${{ steps.meta.outputs.namespace }}"
-            --wait --timeout 10m)
+            --wait --timeout "${timeout}")
           # Namespace must already exist (see stacks/k8s-ha/addons/helm-deploy/rbac-*.yaml).
           # Deploy SA is namespace-scoped and cannot --create-namespace.
           IFS=',' read -ra vfs <<< "${VALUES}"
@@ -308,3 +335,24 @@ jobs:
           ns="${{ steps.meta.outputs.namespace }}"
           kubectl -n "$ns" rollout status deploy/piggies-vetpharma-backend --timeout=5m || true
           kubectl -n "$ns" rollout status deploy/piggies-vetpharma-frontend --timeout=5m
+
+      - name: Post-upgrade smoke
+        if: inputs.command == 'upgrade'
+        env:
+          NS: ${{ steps.meta.outputs.namespace }}
+          RELEASE: ${{ steps.meta.outputs.release }}
+          SMOKE_PATH: ${{ steps.meta.outputs.smoke_path }}
+          INGRESS_HOST: ${{ steps.meta.outputs.ingress_host }}
+          PUBLIC_ORIGIN: ${{ steps.meta.outputs.public_origin }}
+        run: |
+          set -euo pipefail
+          script="consumer/deploy/scripts/post-helm-smoke.sh"
+          if [[ ! -f "$script" ]]; then
+            echo "No $script; skipping consumer smoke"
+            exit 0
+          fi
+          args=(--namespace "${NS}" --release "${RELEASE}")
+          [[ -n "${SMOKE_PATH}" ]] && args+=(--health-path "${SMOKE_PATH}")
+          [[ -n "${INGRESS_HOST}" ]] && args+=(--ingress-host "${INGRESS_HOST}")
+          [[ -n "${PUBLIC_ORIGIN}" ]] && args+=(--public-origin "${PUBLIC_ORIGIN}")
+          bash "$script" "${args[@]}"
