@@ -14,6 +14,10 @@ locals {
     "aws-edge/",
     "aws/",
   ]
+  aws_readonly_state_prefixes = [
+    "aws-edge/",
+    "aws/",
+  ]
 }
 
 # -----------------------------------------------------------------------------
@@ -279,7 +283,7 @@ data "aws_iam_policy_document" "tf_state" {
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
-      values   = [for p in local.lab_prefixes : "${p}*"]
+      values   = [for p in distinct(concat(local.lab_prefixes, local.aws_prefixes)) : "${p}*"]
     }
   }
 
@@ -292,6 +296,62 @@ data "aws_iam_policy_document" "tf_state" {
       "s3:DeleteObject",
     ]
     resources = [for p in local.lab_prefixes : "${local.bucket_arn}/${p}*"]
+  }
+
+  statement {
+    sid       = "StateReadAwsHubs"
+    effect    = "Allow"
+    actions   = ["s3:GetObject"]
+    resources = [for p in local.aws_readonly_state_prefixes : "${local.bucket_arn}/${p}*"]
+  }
+
+  statement {
+    sid       = "StateLocksAwsHubs"
+    effect    = "Allow"
+    actions   = ["s3:PutObject", "s3:DeleteObject"]
+    resources = [for p in local.aws_readonly_state_prefixes : "${local.bucket_arn}/${p}*.tflock"]
+  }
+
+  statement {
+    sid    = "PlanReadAppObjectStorageBuckets"
+    effect = "Allow"
+    actions = [
+      "s3:Get*",
+      "s3:List*",
+    ]
+    resources = [
+      "arn:aws:s3:::papita-piggies-docs-*",
+      "arn:aws:s3:::papita-piggies-docs-*/*",
+    ]
+  }
+
+  statement {
+    sid    = "PlanReadAwsHubServices"
+    effect = "Allow"
+    actions = [
+      "iam:Get*",
+      "iam:List*",
+      "ec2:Describe*",
+      "route53:Get*",
+      "route53:List*",
+      "cloudfront:Get*",
+      "cloudfront:List*",
+      "acm:Describe*",
+      "acm:Get*",
+      "acm:List*",
+      "cognito-idp:Describe*",
+      "cognito-idp:Get*",
+      "cognito-idp:List*",
+      "kms:Describe*",
+      "kms:Get*",
+      "kms:List*",
+      "lambda:Get*",
+      "lambda:List*",
+      "apigateway:GET",
+      "ssm:GetParameter",
+      "sts:GetCallerIdentity",
+    ]
+    resources = ["*"]
   }
 }
 
