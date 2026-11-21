@@ -27,13 +27,17 @@ misconfigurations:
     paths:
       - "stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml"
       - "stacks/k8s-ha/addons/edge/tailscale-public-gw.yaml"
+      - "stacks/k8s-ha/addons/orchestrator/hatchet-lite-deployment.yaml"
     statement: >-
       kube-vip hostNetwork ARP and Tailscale TUN userspace need root; non-root
-      breaks VIP leadership and tailscaled device setup.
+      breaks VIP leadership and tailscaled device setup. hatchet-lite:v0.114.2
+      ships without a non-root USER and existing /config/*.yaml on NFS PVC are
+      0600 root:root (hardened with readOnlyRootFilesystem + drop ALL + seccomp).
   - id: AVD-KSV-0118
     paths:
       - "stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml"
       - "stacks/k8s-ha/addons/edge/tailscale-public-gw.yaml"
+      - "stacks/k8s-ha/addons/orchestrator/hatchet-lite-deployment.yaml"
     statement: Same exception as KSV-0118 (AVD alias).
 
   - id: KSV-0119

@@ -1,0 +1,9 @@
+# Live AWS S3 state for piggies-reporting (us-east-2).
+# Fixture mode: terraform init -backend=false (ignores this).
+# Live: cp backend.hcl.example backend.hcl && terraform init -backend-config=backend.hcl
+
+bucket       = "papita-project-tfstate-946033678981-us-east-2-an"
+key          = "clients/piggies-reporting/lab/terraform.tfstate"
+region       = "us-east-2"
+encrypt      = true
+use_lockfile = true

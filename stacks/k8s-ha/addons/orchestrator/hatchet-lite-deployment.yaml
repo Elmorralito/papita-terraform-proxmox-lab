@@ -27,10 +27,18 @@ spec:
         prometheus.io/port: "9090"
         prometheus.io/path: /metrics
     spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: hatchet-lite
           image: ghcr.io/hatchet-dev/hatchet/hatchet-lite:v0.114.2
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: http
               containerPort: 8888
@@ -119,9 +127,13 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /config
+            - name: tmp
+              mountPath: /tmp
       volumes:
         # Must survive restarts: Lite writes encryption/JWT keysets + cookie
         # secrets here. emptyDir rotates keys and invalidates all API tokens.
         - name: config
           persistentVolumeClaim:
             claimName: hatchet-lite-config
+        - name: tmp
+          emptyDir: {}
