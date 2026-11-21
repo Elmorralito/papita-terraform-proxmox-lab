@@ -1,0 +1,112 @@
+# Declarative Apache Superset Assets Catalog (Dashboards-as-Code)
+# Packaged into piggies_dashboards_bundle.zip and imported idempotently via `superset import-dashboards`.
+version: 1.0.0
+database:
+  database_name: Piggies_VetPharma_BI_ReadOnly
+  uuid: "c0a8140c-0000-4000-8000-000000000000"
+  sqlalchemy_uri_env: PIGGIES_BI_RO_DB_URI
+  expose_in_sqllab: false
+  allow_run_async: true
+  allow_ctas: false
+  allow_cvas: false
+  allow_dml: false
+
+datasets:
+  - table_name: v_bi_effective_place_settings
+    uuid: "c0a8140c-0010-4000-8000-000000000000"
+    description: "4-tier hierarchical override resolution (item -> item_class -> site -> tenant -> catalog default) for cover and waste thresholds."
+    rls_columns: [tenant_id, site_id, item_id, item_class]
+  - table_name: v_bi_ledger_priced_movements
+    uuid: "c0a8140c-0010-4000-8000-000000000001"
+    description: "Priced append-only ledger movements (receipts, consumption, waste, transfers) with reversed legs netted out and FX reporting conversion."
+    rls_columns:
+      [tenant_id, site_id, barn_id, stage_id, item_id, item_class, supplier_id]
+  - table_name: v_bi_stock_cover
+    uuid: "c0a8140c-0010-4000-8000-000000000002"
+    description: "On-hand stock valuation, 30d trailing daily demand, 4-tier min/max days of cover, status classification, and target=_top action links."
+    rls_columns: [tenant_id, site_id, barn_id, stage_id, item_id, item_class]
+  - table_name: v_bi_rebalance_candidates
+    uuid: "c0a8140c-0010-4000-8000-000000000003"
+    description: "Cross-site rebalancing matcher pairing excess sites with at-risk/stock-out sibling sites."
+    rls_columns: [tenant_id, item_id, item_class]
+  - table_name: v_bi_lot_expiry
+    uuid: "c0a8140c-0010-4000-8000-000000000004"
+    description: "Lot expiry countdown and FEFO burn-down risk projection (days_to_consume_lot > days_left)."
+    rls_columns: [tenant_id, site_id, barn_id, item_id, item_class]
+  - table_name: v_bi_purchasing_monthly
+    uuid: "c0a8140c-0010-4000-8000-000000000005"
+    description: "Monthly product purchases cross-tab facts (lines, quantity, spend, unit cost)."
+    rls_columns: [tenant_id, site_id, item_id, item_class, supplier_id]
+  - table_name: v_bi_waste_summary
+    uuid: "c0a8140c-0010-4000-8000-000000000007"
+    description: "Waste movements, cost, and consumed baseline grouped by site, barn, stage, item, supplier, and reason code."
+    rls_columns:
+      [tenant_id, site_id, barn_id, stage_id, item_id, item_class, supplier_id]
+  - table_name: v_bi_ai_assessments
+    uuid: "c0a8140c-0010-4000-8000-000000000006"
+    description: "Persisted Kev-0.8B triage and FinSentQwen-14B deep financial analysis snapshots."
+    rls_columns: [tenant_id]
+
+dashboards:
+  - slug: piggies-panel
+    title: "VetPharma Track · Operational Triage & Situation"
+    uuid_cost: "c0a8140c-0001-4000-8000-000000000001"
+    uuid_qty_only: "c0a8140c-0001-4000-8000-000000000101"
+    panels:
+      - "Band Alerts Triage (Above / Below / Stock-Outs / Drafts) with 7-Day Sparklines & target='_top' Actions"
+      - "Site x Barn Days-of-Cover Situation Heatmap"
+  - slug: piggies-overview
+    title: "VetPharma Track · Executive Overview"
+    uuid_cost: "c0a8140c-0002-4000-8000-000000000002"
+    uuid_qty_only: "c0a8140c-0002-4000-8000-000000000102"
+    panels:
+      - "Kev-0.8B & FinSentQwen-14B Ensemble Risk & Aspect Sentiment Scorecard (v_bi_ai_assessments)"
+      - "Period-over-Period KPI Cards (Received Spend, Consumed Cost, Excess Value, Waste Cost, Turnover Ratio)"
+      - "Cash-to-Consumption Waterfall & Bought-Ahead Detection Table"
+      - "Purchases vs. Use PO Line Comparison Table with Savings Opportunities"
+  - slug: piggies-purchasing
+    title: "VetPharma Track · Purchasing & PPV Analysis"
+    uuid_cost: "c0a8140c-0003-4000-8000-000000000003"
+    uuid_qty_only: "c0a8140c-0003-4000-8000-000000000103"
+    panels:
+      - "Committed vs. Received Spend & Flagged Purchase Price Variance (PPV)"
+      - "Supplier Unit-Price Dispersion Box-Plot & Best-Price Benchmark"
+      - "Supplier Fill-Rate & Lead-Time Scorecard"
+  - slug: piggies-monthly
+    title: "VetPharma Track · Monthly Purchases Cross-Tab"
+    uuid_cost: "c0a8140c-0004-4000-8000-000000000004"
+    uuid_qty_only: "c0a8140c-0004-4000-8000-000000000104"
+    panels:
+      - "Pivot Table v2: Product x Calendar Month Matrix (Money / Quantity / Lines) with >20% MoM Heatmap"
+      - "Monthly Spend Stacked Bar Chart by Item Class"
+  - slug: piggies-stock
+    title: "VetPharma Track · Stock Valuation & Days of Cover"
+    uuid_cost: "c0a8140c-0005-4000-8000-000000000005"
+    uuid_qty_only: "c0a8140c-0005-4000-8000-000000000105"
+    panels:
+      - "Days-of-Cover vs. Capital Quadrant Scatter Plot (Min/Max Threshold Reference Lines)"
+      - "Cross-Site Rebalancing Matcher (v_bi_rebalance_candidates) with 1-Click Transfer Links"
+      - "Stock Cover Detail Table with Interactive What-If Scenario Support"
+  - slug: piggies-waste
+    title: "VetPharma Track · Waste Rate & Drivers"
+    uuid_cost: "c0a8140c-0006-4000-8000-000000000006"
+    uuid_qty_only: "c0a8140c-0006-4000-8000-000000000106"
+    panels:
+      - "Waste Rate % vs. Target Threshold KPI"
+      - "80/20 Pareto Chart of Waste Drivers by Reason Code, Barn & Production Stage"
+      - "Supplier-Correlated Waste Rate Table"
+  - slug: piggies-expiry
+    title: "VetPharma Track · Lot Expiry & FEFO Compliance"
+    uuid_cost: "c0a8140c-0007-4000-8000-000000000007"
+    uuid_qty_only: "c0a8140c-0007-4000-8000-000000000107"
+    panels:
+      - "Expiring Value by Horizon Bucket (<=7d, <=30d, <=60d, <=90d, Expired)"
+      - "FEFO Burn-Down vs. Expiry Risk Projection Table (days_to_consume_lot > days_left)"
+  - slug: piggies-balance
+    title: "VetPharma Track · Balance & Tolerance Band Tracking"
+    uuid_cost: "c0a8140c-0008-4000-8000-000000000008"
+    uuid_qty_only: "c0a8140c-0008-4000-8000-000000000108"
+    panels:
+      - "ECharts Continuous Confidence-Band Time-Series (Ordered, Received, Consumed vs. [Lower, Upper] Band)"
+      - "Cumulative Imbalance & Physical Count Shrinkage Drift Meter"
+      - "4-Tier Band Alert Table with Provenance (Item / Class / Site / Org) & Deep-Link Actions"

@@ -74,6 +74,12 @@
                 "maximum": 131072,
                 "default": 2048
               },
+              "memory_min_mb": {
+                "type": "integer",
+                "minimum": 512,
+                "maximum": 131072,
+                "description": "Optional virtio-balloon minimum (floating) RAM in MiB for dynamic scaling between memory_min_mb and memory_mb."
+              },
               "disk_gb": {
                 "type": "integer",
                 "minimum": 8,

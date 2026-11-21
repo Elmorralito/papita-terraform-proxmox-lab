@@ -28,13 +28,83 @@ variable "cores" {
 }
 
 variable "memory_mb" {
-  type    = number
-  default = 2048
+  type        = number
+  description = "Dedicated (maximum ceiling) memory in MiB."
+  default     = 2048
+}
+
+variable "floating_memory_mb" {
+  type        = number
+  description = "Optional virtio-balloon minimum (floating) memory floor in MiB for dynamic RAM scaling (e.g. 6144 min -> 12288 dedicated max)."
+  default     = null
 }
 
 variable "disk_gb" {
   type    = number
   default = 32
+}
+
+variable "cpu_type" {
+  type    = string
+  default = "x86-64-v2-AES"
+}
+
+variable "agent_enabled" {
+  type        = bool
+  description = "Enable QEMU guest agent (true for template 9000 debian-13-genericcloud clones)."
+  default     = false
+}
+
+variable "clone_node_name" {
+  type        = string
+  description = "Source node hosting clone_vmid template when cloning across nodes."
+  default     = null
+}
+
+variable "clone_datastore_id" {
+  type        = string
+  description = "Target datastore for full clone."
+  default     = null
+}
+
+variable "ipv4_address" {
+  type        = string
+  description = "Static IPv4 CIDR on LAN (e.g. 172.16.20.12/16), or \"dhcp\"."
+  default     = "dhcp"
+}
+
+variable "ipv4_gateway" {
+  type        = string
+  description = "IPv4 gateway; required when ipv4_address is static."
+  default     = null
+}
+
+variable "dns_servers" {
+  type    = list(string)
+  default = ["172.16.0.1"]
+}
+
+variable "dns_domain" {
+  type    = string
+  default = null
+}
+
+variable "user_data_file_id" {
+  type        = string
+  description = "Optional cloud-init snippet volume id on truenas-nfs-media."
+  default     = null
+}
+
+variable "ha_enabled" {
+  type        = bool
+  description = "Enroll VM in Proxmox HA when manage=true."
+  default     = false
+}
+
+variable "ha_nodes" {
+  type        = list(string)
+  description = "Ordered PVE nodes for HA node-affinity rule when ha_enabled=true (first node has highest priority)."
+  default     = null
 }
 
 variable "tags" {
@@ -85,19 +155,31 @@ variable "description" {
 }
 
 locals {
+  static_ip = var.ipv4_address != "dhcp"
+
+  ha_node_priorities = var.ha_nodes == null ? {} : {
+    for idx, n in var.ha_nodes : n => length(var.ha_nodes) - idx
+  }
+
   planned_guest = {
-    vmid       = var.vmid
-    name       = var.name
-    node       = var.node
-    bridge     = var.bridge
-    storage    = var.storage
-    cores      = var.cores
-    memory_mb  = var.memory_mb
-    disk_gb    = var.disk_gb
-    tags       = var.tags
-    managed    = var.manage
-    clone_vmid = var.clone_vmid
-    phase      = var.manage ? "live" : "stub"
+    vmid               = var.vmid
+    name               = var.name
+    node               = var.node
+    bridge             = var.bridge
+    storage            = var.storage
+    cores              = var.cores
+    memory_mb          = var.memory_mb
+    floating_memory_mb = coalesce(var.floating_memory_mb, var.memory_mb)
+    disk_gb            = var.disk_gb
+    tags               = var.tags
+    managed            = var.manage
+    clone_vmid         = var.clone_vmid
+    ipv4_address       = var.ipv4_address
+    ipv4_gateway       = var.ipv4_gateway
+    ha_enabled         = var.ha_enabled
+    ha_nodes           = var.ha_nodes
+    ha_rule            = var.ha_enabled ? "qemu-vm-${var.vmid}" : null
+    phase              = var.manage ? "live" : "stub"
   }
 }
 
@@ -108,37 +190,60 @@ check "clone_required_when_manage" {
   }
 }
 
+check "floating_memory_bounds" {
+  assert {
+    condition     = var.floating_memory_mb == null || (var.floating_memory_mb >= 512 && var.floating_memory_mb <= var.memory_mb)
+    error_message = "floating_memory_mb must be between 512 MiB and memory_mb."
+  }
+}
+
+check "ha_nodes_required_when_ha" {
+  assert {
+    condition     = !var.ha_enabled || (var.ha_nodes != null && length(var.ha_nodes) > 0)
+    error_message = "ha_enabled=true requires ha_nodes (PVE 9+ node-affinity list)."
+  }
+}
+
+check "gateway_required_for_static_ip" {
+  assert {
+    condition     = !local.static_ip || var.ipv4_gateway != null
+    error_message = "Static ipv4_address requires ipv4_gateway."
+  }
+}
+
 resource "proxmox_virtual_environment_vm" "guest" {
   count = var.manage ? 1 : 0
 
   name        = var.name
   description = var.description
-  tags        = var.tags
+  tags        = sort(var.tags)
   node_name   = var.node
   vm_id       = var.vmid
   started     = var.started
+  on_boot     = true
 
-  # Replace/destroy: hard-stop instead of ACPI shutdown so stuck guests still tear down.
-  # (qemu module pins bpg/proxmox ~> 0.73; purge_on_destroy is not in that schema.)
   stop_on_destroy = var.stop_on_destroy
   timeout_stop_vm = var.timeout_stop_vm
 
   agent {
-    enabled = false
+    enabled = var.agent_enabled
   }
 
   cpu {
     cores = var.cores
-    type  = "host"
+    type  = var.cpu_type
   }
 
   memory {
     dedicated = var.memory_mb
+    floating  = coalesce(var.floating_memory_mb, var.memory_mb)
   }
 
   clone {
-    vm_id = var.clone_vmid
-    full  = true
+    vm_id        = var.clone_vmid
+    node_name    = var.clone_node_name
+    datastore_id = coalesce(var.clone_datastore_id, var.storage)
+    full         = true
   }
 
   disk {
@@ -149,6 +254,7 @@ resource "proxmox_virtual_environment_vm" "guest" {
 
   network_device {
     bridge = var.bridge
+    model  = "virtio"
   }
 
   operating_system {
@@ -156,13 +262,50 @@ resource "proxmox_virtual_environment_vm" "guest" {
   }
 
   initialization {
-    datastore_id = var.storage
+    datastore_id      = var.storage
+    user_data_file_id = var.user_data_file_id
+
     ip_config {
       ipv4 {
-        address = "dhcp"
+        address = var.ipv4_address
+        gateway = local.static_ip ? var.ipv4_gateway : null
       }
     }
+
+    dns {
+      servers = var.dns_servers
+      domain  = var.dns_domain
+    }
   }
+
+  lifecycle {
+    ignore_changes = [initialization, node_name]
+  }
+}
+
+resource "proxmox_haresource" "guest" {
+  count = var.manage && var.ha_enabled ? 1 : 0
+
+  resource_id  = "vm:${var.vmid}"
+  state        = "started"
+  max_restart  = 3
+  max_relocate = 3
+  comment      = "Managed by papita-terraform-proxmox-lab (${var.name})"
+
+  depends_on = [proxmox_virtual_environment_vm.guest]
+}
+
+resource "proxmox_harule" "guest" {
+  count = var.manage && var.ha_enabled ? 1 : 0
+
+  rule      = "qemu-vm-${var.vmid}"
+  type      = "node-affinity"
+  comment   = "Managed by papita-terraform-proxmox-lab (${var.name})"
+  resources = [proxmox_haresource.guest[0].resource_id]
+  nodes     = local.ha_node_priorities
+  strict    = false
+
+  depends_on = [proxmox_haresource.guest]
 }
 
 output "planned_guest" {
@@ -181,4 +324,14 @@ output "name" {
 output "vm_id" {
   description = "Created VM id when manage=true."
   value       = try(proxmox_virtual_environment_vm.guest[0].vm_id, null)
+}
+
+output "ha_resource_id" {
+  description = "HA resource id when enrolled."
+  value       = try(proxmox_haresource.guest[0].resource_id, null)
+}
+
+output "ha_rule" {
+  description = "HA node-affinity rule name when enrolled."
+  value       = local.planned_guest.ha_rule
 }
