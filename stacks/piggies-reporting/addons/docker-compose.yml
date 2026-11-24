@@ -1,9 +1,15 @@
 # Apache Superset BI Stack on piggies-reporting QEMU VM (VMID 235, 172.16.20.12)
 # Metadata DB: misc-core-postgres (172.16.20.10:5432/superset_meta)
 # Analytics DB: misc-core-postgres (172.16.20.10:5432/piggies via piggies_bi_ro on v_bi_* views)
+#
+# Image is built from ./superset/Dockerfile (adds psycopg2-binary). Prefer building on a
+# host with working DNS, then `docker save | ssh … docker load` if the VM cannot pip/build.
 
 x-superset-common: &superset-common
-  image: apache/superset:4.1.1
+  image: piggies-superset:6.0.0-psycopg2
+  build:
+    context: ./superset
+    dockerfile: Dockerfile
   restart: unless-stopped
   env_file:
     - .env
@@ -46,16 +52,18 @@ services:
       - /bin/sh
       - -c
       - |
-        superset db upgrade &&
+        set -e
+        superset db upgrade
+        # Idempotent: first boot creates admin; re-runs may already have the user.
         superset fab create-admin \
           --username "$${SUPERSET_ADMIN_USERNAME:-admin}" \
           --firstname "Piggies" \
           --lastname "BI Admin" \
           --email "$${SUPERSET_ADMIN_EMAIL:-admin@agroinversionesrbsas.com}" \
-          --password "$${SUPERSET_ADMIN_PASSWORD}" &&
-        superset init &&
+          --password "$${SUPERSET_ADMIN_PASSWORD}" || true
+        superset init
         if [ -f /app/superset_assets/piggies_dashboards_bundle.zip ]; then
-          superset import-dashboards -p /app/superset_assets/piggies_dashboards_bundle.zip -u "$${SUPERSET_ADMIN_USERNAME:-admin}"
+          superset import-dashboards -p /app/superset_assets/piggies_dashboards_bundle.zip -u "$${SUPERSET_ADMIN_USERNAME:-admin}" || true
         fi
 
   superset:
