@@ -54,7 +54,7 @@ piggies-reporting — Standalone Debian 13 QEMU VM for Apache Superset BI
 | <a name="input_name"></a> [name](#input\_name) | n/a | `string` | `"piggies-reporting"` | no |
 | <a name="input_node"></a> [node](#input\_node) | Preferred PVE node for VM placement (default pve-003 per cluster capacity audit). | `string` | `"pve-003"` | no |
 | <a name="input_snippet_datastore"></a> [snippet\_datastore](#input\_snippet\_datastore) | Shared NFS datastore for cloud-init snippets. | `string` | `"truenas-nfs-media"` | no |
-| <a name="input_ssh_public_key"></a> [ssh\_public\_key](#input\_ssh\_public\_key) | Optional SSH public key injected into cloud-init snippet. | `string` | `""` | no |
+| <a name="input_ssh_public_key"></a> [ssh\_public\_key](#input\_ssh\_public\_key) | SSH public key injected into cloud-init (required when manage=true). | `string` | `""` | no |
 | <a name="input_storage"></a> [storage](#input\_storage) | HA-capable shared storage for VM disk (truenas-nfs-main). | `string` | n/a | yes |
 | <a name="input_superset_port"></a> [superset\_port](#input\_superset\_port) | n/a | `number` | `8088` | no |
 | <a name="input_tags"></a> [tags](#input\_tags) | n/a | `list(string)` | <pre>[<br/>  "project-piggies-reporting",<br/>  "role-bi-superset",<br/>  "env-lab"<br/>]</pre> | no |

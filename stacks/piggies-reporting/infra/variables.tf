@@ -50,8 +50,15 @@ variable "ipv4_address" {
 
 variable "ssh_public_key" {
   type        = string
-  description = "Optional SSH public key for cloud-init."
+  description = "Operator SSH public key for cloud-init (debian). Empty → load from ssh_public_key_file when manage=true."
   default     = ""
+  sensitive   = true
+}
+
+variable "ssh_public_key_file" {
+  type        = string
+  description = "Path to an SSH public key file used when ssh_public_key is empty (Atlantis sets TF_VAR_ssh_public_key_file)."
+  default     = "/home/nkwn/.ssh/id_ed25519.pub"
 }
 
 variable "cores" {
