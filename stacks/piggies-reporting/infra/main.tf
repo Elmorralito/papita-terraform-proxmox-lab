@@ -32,6 +32,18 @@ locals {
   guest_name = local.sandbox ? "piggies-reporting-pr-${var.sandbox_pr}" : "piggies-reporting"
   guest_ipv4 = local.sandbox ? "172.16.20.${local.guest_vmid - 700}/16" : var.ipv4_address
   guest_disk = local.sandbox ? 20 : var.disk_gb
+
+  # Match stacks/k8s-ha: Atlantis exports TF_VAR_ssh_public_key_file via papita_export_lab_ssh.
+  ssh_public_key = trimspace(
+    var.ssh_public_key != "" ? var.ssh_public_key : try(file(var.ssh_public_key_file), "")
+  )
+}
+
+check "ssh_key_when_manage" {
+  assert {
+    condition     = !var.manage || local.ssh_public_key != ""
+    error_message = "manage=true requires ssh_public_key or a readable ssh_public_key_file (cloud-init for debian@172.16.20.12)."
+  }
 }
 
 module "reporting" {
@@ -51,7 +63,7 @@ module "reporting" {
   ipv4_address      = local.guest_ipv4
   dns_servers       = [local.lab.network.lan_gateway]
   manage            = var.manage
-  ssh_public_key    = var.ssh_public_key
+  ssh_public_key    = local.ssh_public_key
   cores             = var.cores
   memory_mb         = var.memory_mb
   memory_min_mb     = var.memory_min_mb
