@@ -67,8 +67,8 @@ TALISMAN_CONFIG = {
         "font-src": ["'self'", "https://fonts.gstatic.com", "data:"],
         "frame-ancestors": ALLOWED_FRAME_ANCESTORS,
     },
-    "frame_options": "ALLOWFROM",
-    "frame_options_allow_from": "https://piggies.agroinversionesrbsas.com",
+    # CSP frame-ancestors is authoritative for embed; disable legacy X-Frame-Options.
+    "frame_options": False,
     "force_https": False,
 }
 
