@@ -46,7 +46,8 @@
 | <a name="input_proxmox_ssh_username"></a> [proxmox\_ssh\_username](#input\_proxmox\_ssh\_username) | n/a | `string` | `"root"` | no |
 | <a name="input_sandbox_pr"></a> [sandbox\_pr](#input\_sandbox\_pr) | Optional CI PR sandbox number (VMID 850–899). | `number` | `null` | no |
 | <a name="input_sandbox_vmid"></a> [sandbox\_vmid](#input\_sandbox\_vmid) | Optional explicit sandbox VMID (850–899). | `number` | `null` | no |
-| <a name="input_ssh_public_key"></a> [ssh\_public\_key](#input\_ssh\_public\_key) | Optional SSH public key for cloud-init. | `string` | `""` | no |
+| <a name="input_ssh_public_key"></a> [ssh\_public\_key](#input\_ssh\_public\_key) | Operator SSH public key for cloud-init (debian). Empty → load from ssh\_public\_key\_file when manage=true. | `string` | `""` | no |
+| <a name="input_ssh_public_key_file"></a> [ssh\_public\_key\_file](#input\_ssh\_public\_key\_file) | Path to an SSH public key file used when ssh\_public\_key is empty (Atlantis sets TF\_VAR\_ssh\_public\_key\_file). | `string` | `"/home/nkwn/.ssh/id_ed25519.pub"` | no |
 | <a name="input_template_vm_id"></a> [template\_vm\_id](#input\_template\_vm\_id) | n/a | `number` | `9000` | no |
 | <a name="input_use_fixture"></a> [use\_fixture](#input\_use\_fixture) | Use spoke\_contract.fixture.json instead of AWS S3 remote state. | `bool` | `true` | no |
 | <a name="input_use_remote_state"></a> [use\_remote\_state](#input\_use\_remote\_state) | Read hub spoke\_contract from AWS S3. | `bool` | `false` | no |

@@ -88,8 +88,15 @@ variable "manage" {
 
 variable "ssh_public_key" {
   type        = string
-  description = "Optional SSH public key injected into cloud-init snippet."
+  description = "SSH public key injected into cloud-init (required when manage=true)."
   default     = ""
+}
+
+check "ssh_key_required_when_manage" {
+  assert {
+    condition     = !var.manage || trimspace(var.ssh_public_key) != ""
+    error_message = "manage=true requires a non-empty ssh_public_key so debian can SSH after clone."
+  }
 }
 
 variable "cores" {
