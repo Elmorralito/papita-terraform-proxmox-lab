@@ -77,3 +77,6 @@ __pycache__/
 
 # Local build/cache artifacts
 **/.build/
+
+# Generated Superset export (seed + export-dashboards); do not commit
+stacks/piggies-reporting/addons/superset/assets/piggies_dashboards_bundle.zip

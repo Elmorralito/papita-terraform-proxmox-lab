@@ -48,6 +48,8 @@ services:
     restart: "no"
     depends_on:
       - redis
+    healthcheck:
+      disable: true
     command:
       - /bin/sh
       - -c
@@ -74,6 +76,13 @@ services:
       - superset-init
     ports:
       - "8088:8088"
+    # Image HEALTHCHECK curls :8088; point at APP_ROOT health under /bi.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:8088/bi/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
     deploy:
       resources:
         reservations:
@@ -87,6 +96,9 @@ services:
     depends_on:
       - redis
       - superset-init
+    # Stock apache/superset HEALTHCHECK expects a web listener; workers have none.
+    healthcheck:
+      disable: true
     command:
       [
         "celery",
@@ -111,6 +123,8 @@ services:
     depends_on:
       - redis
       - superset-init
+    healthcheck:
+      disable: true
     command:
       [
         "celery",
