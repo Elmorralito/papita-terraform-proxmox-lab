@@ -67,12 +67,15 @@ TALISMAN_CONFIG = {
         "font-src": ["'self'", "https://fonts.gstatic.com", "data:"],
         "frame-ancestors": ALLOWED_FRAME_ANCESTORS,
     },
-    "frame_options": "ALLOWFROM",
-    "frame_options_allow_from": "https://piggies.agroinversionesrbsas.com",
+    # CSP frame-ancestors is authoritative for embed; disable legacy X-Frame-Options.
+    "frame_options": False,
     "force_https": False,
 }
 
-HTTP_HEADERS = {"X-Frame-Options": "SAMEORIGIN"}
+# Rely on CSP frame-ancestors (TALISMAN_CONFIG) for embed allowlisting.
+# Do not set X-Frame-Options: SAMEORIGIN — it blocks cross-origin iframe embeds
+# (e.g. localhost:3000 → lab /bi) even when frame-ancestors permits them.
+HTTP_HEADERS: dict[str, str] = {}
 
 # ---- Session / Cookie settings for same-origin /bi/* embedding ----
 SESSION_COOKIE_SAMESITE = "Lax"

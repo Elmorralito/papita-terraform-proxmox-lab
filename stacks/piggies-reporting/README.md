@@ -17,7 +17,7 @@
 | Dynamic Memory (`virtio_balloon`) | `6144 MiB` (6 GiB guaranteed baseline floor) to `12288 MiB` (12 GiB scale-out ceiling) |
 | Base Template | Full clone of VMID `9000` (`debian-13-genericcloud` on `pve-001`) |
 | LAN IP | `172.16.20.12/16` via `vmbr0` (gateway `172.16.0.1`) |
-| Port | Apache Superset `8088` (subpath `/bi`) |
+| Port | Apache Superset **6.0** on `8088` (subpath `/bi`; needs ≥6.0 for `SUPERSET_APP_ROOT`) |
 | Databases | Metadata DB: `172.16.20.10:5432/superset_meta` · Analytics Views: `172.16.20.10:5432/piggies` (`piggies_bi_ro` on `v_bi_*`) |
 
 ## Provision VM 235 (Proxmox)
