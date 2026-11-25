@@ -14,34 +14,33 @@ python3 scripts/check_dashboard_uuids.py \
   /path/to/Piggies-VetPharma-Track/modules/backend/src/piggies_vetpharma_track/application/use_cases/insights_superset_embed.py
 ```
 
-## Bootstrap UUID lockstep (no charts yet)
+`bootstrap_superset_assets.py` forces `EmbeddedDashboard.uuid == Dashboard.uuid` so
+`@superset-ui/embedded-sdk` `id` and Guest JWT `resources[].id` stay on the catalog UUIDs.
 
-After compose is healthy, create DB + datasets + empty embeddable dashboards:
+## Bootstrap + seed charts
+
+After compose is healthy, on VM 235 (`debian@172.16.20.12`, `/opt/piggies-reporting`):
 
 ```bash
-# from stacks/piggies-reporting/addons on a machine that can SSH to VM 235
 docker cp scripts/bootstrap_superset_assets.py superset-app:/app/scripts/
 docker exec superset-app python /app/scripts/bootstrap_superset_assets.py
+
+docker cp scripts/seed_superset_charts.py superset-app:/app/scripts/
+docker exec superset-app python /app/scripts/seed_superset_charts.py
 ```
 
-This upserts catalog UUIDs and enables Embedded SDK allow-domains. Insights Guest JWT
-minting can succeed; canvases stay blank until charts exist in the zip below.
+Bootstrap upserts DB + datasets + embeddable dashboards. Seed attaches deterministic
+charts (tables / pies / bars / big numbers) to all 16 cost + qty-only dashboards.
 
 ## Build `piggies_dashboards_bundle.zip`
 
-Charts cannot be invented from the catalog alone. On a configured Superset (admin UI or CLI):
-
-1. Create the database connection from `PIGGIES_BI_RO_DB_URI` with UUID `c0a8140c-0000-4000-8000-000000000000` (or run bootstrap above).
-2. Register datasets listed in the catalog (same UUIDs).
-3. Build each dashboard (cost + qty-only) using the catalog UUIDs / panels.
-4. Export:
+After seed (or after hand-tuning in the admin UI):
 
 ```bash
-# inside the superset-app container
-superset export-dashboards -f /tmp/piggies_dashboards_bundle.zip
-# copy to this directory as piggies_dashboards_bundle.zip
+docker exec superset-app /app/.venv/bin/superset export-dashboards -f /tmp/piggies_dashboards_bundle.zip
+docker cp superset-app:/tmp/piggies_dashboards_bundle.zip \
+  /opt/piggies-reporting/superset/assets/piggies_dashboards_bundle.zip
 ```
 
-5. Re-run `docker compose up` so `superset-init` imports the zip when present.
-
-Until the zip exists, `superset-init` still upgrades/init admin; Insights stays on native React reports (Guest JWT mint may succeed but empty dashboards).
+Re-run `docker compose up` so `superset-init` imports the zip when present.
+Do **not** commit the zip; regenerate via seed + export.

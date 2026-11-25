@@ -185,7 +185,12 @@ def _upsert_dashboard(
     db_session.flush()
 
     had_embedded = bool(row.embedded)
-    EmbeddedDashboardDAO.upsert(row, allowed_domains)
+    embedded = EmbeddedDashboardDAO.upsert(row, allowed_domains)
+    # Lockstep: Embedded SDK `id` and Guest JWT resource id both use catalog
+    # dashboard UUIDs (see Piggies DASHBOARD_UUIDS_*). Superset otherwise mints
+    # a random embedded.uuid → /bi/embedded/{catalog-uuid} 404s.
+    embedded.uuid = dash_uuid
+    db_session.flush()
     if had_embedded:
         report.embedded_updated += 1
     else:
