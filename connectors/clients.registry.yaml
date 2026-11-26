@@ -60,14 +60,3 @@ clients:
     ostemplate: truenas-nfs-media:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst
     apply_manage: true
     prefer_apply_after_plan: false
-
-  # In-hub piggies-reporting Debian 13 QEMU VM (Apache Superset BI via Compose, 6-12 GiB dynamic RAM).
-  piggies-reporting:
-    repository: Elmorralito/papita-terraform-proxmox-lab
-    env: lab
-    working_directory: stacks/piggies-reporting/infra
-    manifest: stacks/piggies-reporting/.papita/iac.yaml
-    guest_kind: qemu
-    clone_vmid: 9000
-    apply_manage: true
-    prefer_apply_after_plan: false

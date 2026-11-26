@@ -69,23 +69,6 @@ stacks:
       - modules/k8s-monitor/
       - modules/lxc-guest/
 
-  piggies-reporting:
-    client_id: piggies-reporting
-    working_directory: stacks/piggies-reporting/infra
-    manifest: stacks/piggies-reporting/.papita/iac.yaml
-    kind: spoke
-    fixture: true
-    live: true
-    hub_plan: false
-    apply_on_main: false
-    sandbox_apply_on_pr: false
-    paths:
-      - stacks/piggies-reporting/
-      - modules/piggies-reporting/
-      - modules/qemu-guest/
-
-  # AWS account foundation. Owner applies manually (no OIDC on Free plan).
-  # CI: fixture-style validate only via Atlantis plan-only project.
   aws-bootstrap:
     working_directory: stacks/aws-bootstrap/infra
     kind: hub

@@ -9,41 +9,6 @@ metadata:
   labels:
     papita.io/public-routes: "true"
 ---
-# External Apache Superset BI VM (VMID 235 on 172.16.20.12:8088, subpath /bi).
-apiVersion: v1
-kind: Service
-metadata:
-  name: piggies-reporting-ext
-  namespace: piggies-vetpharma
-  labels:
-    papita.io/app: piggies-vetpharma
-    app.kubernetes.io/component: reporting-bi
-spec:
-  ports:
-    - name: http
-      port: 8088
-      targetPort: 8088
-      protocol: TCP
----
-apiVersion: discovery.k8s.io/v1
-kind: EndpointSlice
-metadata:
-  name: piggies-reporting-ext-1
-  namespace: piggies-vetpharma
-  labels:
-    kubernetes.io/service-name: piggies-reporting-ext
-    papita.io/app: piggies-vetpharma
-addressType: IPv4
-ports:
-  - name: http
-    port: 8088
-    protocol: TCP
-endpoints:
-  - addresses:
-      - "172.16.20.12"
-    conditions:
-      ready: true
----
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -58,17 +23,6 @@ spec:
   hostnames:
     - piggies.agroinversionesrbsas.com
   rules:
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /bi
-          headers:
-            - name: X-Origin-Verify
-              # SECURITY: substitute from .secrets at apply time; never commit the real value.
-              value: "REPLACE_ME_ORIGIN_VERIFY"
-      backendRefs:
-        - name: piggies-reporting-ext
-          port: 8088
     - matches:
         - path:
             type: PathPrefix
