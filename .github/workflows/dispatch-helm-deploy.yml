@@ -166,4 +166,6 @@ jobs:
       source_repository: ${{ needs.resolve.outputs.repository }}
       source_ref: ${{ needs.resolve.outputs.ref }}
       image_tag: ${{ needs.resolve.outputs.image_tag }}
+      # Cold GHCR pulls on workers have exceeded 20m (piggies rev 78).
+      helm_upgrade_timeout: "40m"
     secrets: inherit

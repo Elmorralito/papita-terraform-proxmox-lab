@@ -56,6 +56,6 @@ Receipt/PO PDF **payloads** leave Postgres once `stacks/app-object-storage` is a
 
 ## Upgrade timing and smoke
 
-- Live upgrades use `helm --wait --timeout 20m` (pre-upgrade **migrate** Job + cold GHCR image pulls on workers).
+- Live upgrades use `helm --wait --timeout 40m` (pre-upgrade **migrate** Job + cold GHCR image pulls on workers; 20m was insufficient when registry waits queued ~15–25m per image).
 - Consumer `gates.smoke_path` in `.papita/helm.yaml` is passed to `deploy/scripts/post-helm-smoke.sh` after rollouts when the script exists.
 - Public **503** usually means ingress VIP `.50` has no healthy `ingress-nginx` endpoint (worker NotReady); in-cluster backend `/health/live` and LB probe with `Host:` should still pass once the controller pod is scheduled.
