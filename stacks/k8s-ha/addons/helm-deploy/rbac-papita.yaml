@@ -1,0 +1,92 @@
+# Namespace-scoped VPN/lab deploy identity for save-ma-money (Papita transactions) on k8s-ha.
+# Apply once from an admin kubeconfig over LAN/VPN:
+#
+#   kubectl apply -f stacks/k8s-ha/addons/helm-deploy/rbac-papita.yaml
+#
+# Then onboard to the shared in-cluster Hatchet Lite orchestrator:
+#
+#   ../orchestrator/scripts/create-tenant.sh papita-prod papita-prod production
+#   ../orchestrator/scripts/mint-tenant-token.sh papita-prod papita-prod save-ma-money papita-hatchet
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: save-ma-money
+  labels:
+    app.kubernetes.io/part-of: save-ma-money
+    papita.izkolabs/client: save-ma-money
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: helm-deploy-papita
+  namespace: save-ma-money
+  labels:
+    papita.izkolabs/role: helm-deploy
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: helm-deploy
+  namespace: save-ma-money
+rules:
+  - apiGroups: [""]
+    resources:
+      - configmaps
+      - events
+      - persistentvolumeclaims
+      - pods
+      - pods/attach
+      - pods/log
+      - pods/portforward
+      - secrets
+      - serviceaccounts
+      - services
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources:
+      - daemonsets
+      - deployments
+      - replicasets
+      - statefulsets
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["batch"]
+    resources:
+      - cronjobs
+      - jobs
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["networking.k8s.io"]
+    resources:
+      - ingresses
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["policy"]
+    resources:
+      - poddisruptionbudgets
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["autoscaling"]
+    resources:
+      - horizontalpodautoscalers
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources:
+      - rolebindings
+      - roles
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources:
+      - leases
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: helm-deploy-papita
+  namespace: save-ma-money
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: helm-deploy
+subjects:
+  - kind: ServiceAccount
+    name: helm-deploy-papita
+    namespace: save-ma-money

@@ -58,6 +58,8 @@ Ops reminders (already done for the pilot; re-run after rebuilds):
 1. Tailscale ACL:
    [`policy/tailscale-service-channel.hujson`](../../../aws-edge/policy/tailscale-service-channel.hujson)
 2. Gateway Service expose (`tag:k8s-public-gw`, hostname `k8s-public-gw`).
+   Apply `tailscale-public-gw.yaml` (includes PVC `k8s-public-gw-state` — **never**
+   `emptyDir` for Tailscale state or MagicDNS collides as `k8s-public-gw-N`).
 3. Relay join with `ts_advertise_tags = "tag:aws-edge"` (one-off key + `-replace`).
 4. Piggies route: `scripts/apply-piggies-route.sh` (substitutes origin-verify from `.secrets`).
 
