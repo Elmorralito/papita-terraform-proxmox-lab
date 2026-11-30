@@ -71,7 +71,8 @@ permissions:
 jobs:
   helm:
     runs-on: ${{ inputs.use_fixture && 'ubuntu-latest' || fromJSON('["self-hosted","papita-lab"]') }}
-    timeout-minutes: 45
+    # Helm --wait can use the full 40m; leave headroom for checkout/lint/rollout/smoke.
+    timeout-minutes: 60
     steps:
       - name: Enforce hub-only live Helm
         shell: bash
