@@ -47,10 +47,11 @@ on:
         default: "3.16.4"
       helm_upgrade_timeout:
         description: >-
-          helm --wait timeout (pre-upgrade migrate Job can exceed 10m on cold GHCR pulls).
+          helm --wait timeout (pre-upgrade migrate Job + cold GHCR pulls on
+          workers; 40m covers queued registry waits observed on k8s-ha).
         type: string
         required: false
-        default: "20m"
+        default: "40m"
     secrets:
       PAPITA_CLIENT_READ_TOKEN:
         required: false
@@ -311,7 +312,7 @@ jobs:
           HELM_UPGRADE_TIMEOUT: ${{ inputs.helm_upgrade_timeout }}
         run: |
           set -euo pipefail
-          timeout="${HELM_UPGRADE_TIMEOUT:-20m}"
+          timeout="${HELM_UPGRADE_TIMEOUT:-40m}"
           args=(upgrade --install "${{ steps.meta.outputs.release }}" "${{ steps.meta.outputs.chart_path }}"
             --namespace "${{ steps.meta.outputs.namespace }}"
             --wait --timeout "${timeout}")
@@ -333,8 +334,8 @@ jobs:
         run: |
           set -euo pipefail
           ns="${{ steps.meta.outputs.namespace }}"
-          kubectl -n "$ns" rollout status deploy/piggies-vetpharma-backend --timeout=5m || true
-          kubectl -n "$ns" rollout status deploy/piggies-vetpharma-frontend --timeout=5m
+          kubectl -n "$ns" rollout status deploy/piggies-vetpharma-backend --timeout=15m || true
+          kubectl -n "$ns" rollout status deploy/piggies-vetpharma-frontend --timeout=15m
 
       - name: Post-upgrade smoke
         if: inputs.command == 'upgrade'
