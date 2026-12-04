@@ -1,6 +1,6 @@
 # k8s-ha stack
 
-Kubernetes HA virtual infrastructure on `pvecm-oldtimers`: API LB pair, three stacked-etcd control planes, and a scalable worker pool.
+Kubernetes virtual infrastructure on `pvecm-oldtimers`: kube-vip API VIP, single control plane on `pve-001` `local-lvm` (`k8s-cp-01`), and a PVE-HA worker pool on keeper-free nodes (`pve-003`, `pve-004`).
 
 | | |
 |--|--|
@@ -62,7 +62,7 @@ Worker “autoscaling” remains Terraform `workers` map + join — this script 
 
 ### Architecture / sizing
 
-Canonical design: **[docs/K8S-ARCHITECTURE.md](../../docs/K8S-ARCHITECTURE.md)** — kube-vip API VIP (no LB VMs), thin CPs, **5 workers @ 6c/12 GiB** when all PVE nodes are up; energy-save keeps 2 workers + thinner CPs on the keep-pair.
+Canonical design: **[docs/K8S-ARCHITECTURE.md](../../docs/K8S-ARCHITECTURE.md)** — kube-vip API VIP (no LB VMs), `1× CP` (`4c/4G` on `pve-001` `local-lvm`), and **`2× 20 GiB` PVE-HA workers** on `pve-003` + `pve-004` (`full` default); `energy-save` keeps `worker-01` only when `pve-004` is intentionally offline.
 
 ```bash
 ./stacks/k8s-ha/scripts/scale-capacity.sh out --apply
@@ -78,11 +78,9 @@ ssh root@pve-cluster-endpoint.tailnet.example.ts.net 'bash -s' \
   < stacks/k8s-ha/scripts/build-debian-cloud-template.sh
 ```
 
-Prefer energy-save HA affinity for day-to-day; expand node-affinity only while the full cluster is intentionally up.
-
 ## First-time S3 state (existing local guests)
 
-If VMs were created with local state, migrate **once** before the first Atlantis apply (avoids recreate of VMIDs 240–246):
+If VMs were created with local state, migrate **once** before the first Atlantis apply (avoids recreate of existing VMIDs `242` / `245`–`246`):
 
 ```bash
 cd stacks/k8s-ha/infra

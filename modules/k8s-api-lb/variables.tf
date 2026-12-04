@@ -85,8 +85,8 @@ variable "control_plane_nodes" {
   }))
 
   validation {
-    condition     = length(var.control_plane_nodes) >= 3
-    error_message = "Provide at least three control-plane API backends for HA."
+    condition     = length(var.control_plane_nodes) >= 1
+    error_message = "Provide at least one control-plane API backend."
   }
 }
 
