@@ -3,13 +3,16 @@ misconfigurations:
   - id: KSV-0056
     paths:
       - "stacks/k8s-ha/addons/helm-deploy/rbac-piggies.yaml"
+      - "stacks/k8s-ha/addons/helm-deploy/rbac-papita.yaml"
       - "stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml"
     statement: >-
-      Helm deployer mutates Services/Ingresses for chart releases; kube-vip
+      Helm deployers (piggies, papita/save-ma-money) mutate Services/Ingresses for
+      chart releases; kube-vip
       ClusterRole must update Services/Endpoints for control-plane VIP leadership.
   - id: AVD-KSV-0056
     paths:
       - "stacks/k8s-ha/addons/helm-deploy/rbac-piggies.yaml"
+      - "stacks/k8s-ha/addons/helm-deploy/rbac-papita.yaml"
       - "stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml"
     statement: Same exception as KSV-0056 (AVD alias).
 
