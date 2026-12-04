@@ -1,8 +1,11 @@
 # Argo CD GitOps Migration & `k8s-ha` Topology Redesign
 
-**Status:** Research & Decisions Locked (§9, `2026-12-04`); ready for issue/PR execution  
-**Repos covered:** [`Elmorralito/papita-terraform-proxmox-lab`](https://github.com/Elmorralito/papita-terraform-proxmox-lab) (hub) · [`Elmorralito/Piggies-VetPharma-Track`](https://github.com/Elmorralito/Piggies-VetPharma-Track) (app) · [`Elmorralito/papita-proxmox-lab`](https://github.com/Elmorralito/papita-proxmox-lab) (PVE ops/monitoring)  
-**Measurement snapshot:** `2026-12-04T15:02:32Z` – `15:03:53Z` UTC via `proxmox-ve` MCP (`PVE 9.2.2`, `pvecm-oldtimers`, read-only)  
+**Status:** Research & Decisions Locked (§9, `2026-12-04`); ready for issue/PR execution
+
+**Repos covered:** [`Elmorralito/papita-terraform-proxmox-lab`](https://github.com/Elmorralito/papita-terraform-proxmox-lab) (hub) · [`Elmorralito/Piggies-VetPharma-Track`](https://github.com/Elmorralito/Piggies-VetPharma-Track) (app) · [`Elmorralito/papita-proxmox-lab`](https://github.com/Elmorralito/papita-proxmox-lab) (PVE ops/monitoring)
+
+**Measurement snapshot:** `2026-12-04T15:02:32Z` – `15:03:53Z` UTC via `proxmox-ve` MCP (`PVE 9.2.2`, `pvecm-oldtimers`, read-only)
+
 **Companion docs:** [HELM-INTEGRATOR.md](../HELM-INTEGRATOR.md) · [K8S-ARCHITECTURE.md](../K8S-ARCHITECTURE.md) · [ORCHESTRATOR.md](../ORCHESTRATOR.md) · [orchestrator-benchmark-issue-88.md](./orchestrator-benchmark-issue-88.md)
 
 ---
@@ -429,7 +432,8 @@ Because `pve-001` hosts all `14.00 GiB / 8 vCPU` of LXC keepers (`CT 230/231/232
 
 ### 8.2 Interleaving Order & Operational Migration Sequence
 
-**Order verdict: Execute Topology Redesign FIRST, then Bootstrap ESO & Argo CD.**  
+**Order verdict: Execute Topology Redesign FIRST, then Bootstrap ESO & Argo CD.**
+
 _Justification:_ (1) `vm:244` is already in HA `error` state and `pve-001`/`pve-003` are RAM-overcommitted today, leaving zero safe room to add ESO + Argo CD pods; (2) retiring `243/244/247/248/249` and migrating/resizing `242/245/246` restarts nodes, so bootstrapping ESO/Argo CD afterward avoids churn during destructive `kubeadm` steps.
 
 **Step-by-step live topology cutover (zero `vm:242` recreate, preserves `misc-core` DB):**
