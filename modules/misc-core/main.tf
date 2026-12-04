@@ -405,8 +405,19 @@ resource "proxmox_virtual_environment_container" "postgres" {
   depends_on = [proxmox_oci_image.postgres]
 
   lifecycle {
+    # Data safety: PGDATA lives on this CT's mount_point volume and purge_on_destroy
+    # removes CT-owned volumes, so any destroy/replace is data loss. Fail the plan
+    # instead of deleting. Intentional replace: see README "Data safety / break-glass".
+    prevent_destroy = true
+
     # HA owns power state; ignore Read(started=running) vs config(false) drift.
-    ignore_changes = [started]
+    # template_file_id only matters at create. If proxmox_oci_image is missing from
+    # state (it plans as "create"), the id becomes unknown and Terraform would force
+    # replace a healthy CT (seen on 2026-12-04, destroyed CT 230).
+    ignore_changes = [
+      started,
+      operating_system[0].template_file_id,
+    ]
     replace_triggered_by = [
       terraform_data.guest_replace[0],
     ]

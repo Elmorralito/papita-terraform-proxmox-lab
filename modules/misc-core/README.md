@@ -56,6 +56,40 @@ the CT as Debian (in-place shrink failed), bump the generation again (current
 default is `3`) and re-apply. Back up any data first; empty PGDATA is required
 for image init.
 
+## Data safety / break-glass
+
+The Postgres CT is guarded because PGDATA lives on a CT-owned volume and
+`purge_on_destroy = true` deletes it on destroy:
+
+- `lifecycle.prevent_destroy = true`: any plan that would destroy or replace the
+  CT (including `guest_replace_generation` bumps and `manage=false`) **fails**
+  instead of deleting data.
+- `ignore_changes` on `operating_system[0].template_file_id`: the image id only
+  matters at create. Without this, a missing `proxmox_oci_image` in state (plans
+  as "create", id unknown) force-replaces a healthy CT.
+
+**Intentional replace** (disk layout change, rotation, decommission): take a
+`vzdump`/`pg_dump` backup and verify it restores, then in a dedicated PR remove
+`prevent_destroy`, bump `guest_replace_generation`, apply, and restore the guard
+in a follow-up PR.
+
+**Recover after the CT was lost or restored out-of-band** (state no longer
+matches Proxmox). Restore the CT first (e.g. `pct restore 230 <vzdump archive>`
+or from a TrueNAS ZFS snapshot), then bring it into state before any apply, from
+`stacks/misc-core/infra` with the Atlantis backend and environment:
+
+```bash
+terraform import 'module.postgres.proxmox_virtual_environment_container.postgres[0]' pve-001/230
+terraform import 'module.postgres.proxmox_haresource.postgres[0]' ct:230
+terraform import 'module.postgres.proxmox_harule.postgres[0]' misc-core-ct-230
+terraform import 'module.postgres.proxmox_oci_image.postgres[0]' pve-001:truenas-nfs-media:vztmpl/postgres-18-oci.tar  # only if the file exists
+terraform plan -var=manage=true   # must show 0 destroys before any apply
+```
+
+Adjust node and IDs to the live values, confirm each import ID format against the
+`bpg/proxmox` v0.123.1 docs (the OCI image one especially), and read the plan
+before applying.
+
 <!-- BEGIN_TF_DOCS -->
 misc-core — lab "core" misc services.
 Default asset: HA PostgreSQL OCI application container on LAN
