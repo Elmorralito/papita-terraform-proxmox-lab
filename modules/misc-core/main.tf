@@ -131,6 +131,33 @@ variable "postgres_db" {
   default     = "postgres"
 }
 
+variable "backup_enabled" {
+  type        = bool
+  description = "Manage a Proxmox cluster backup job (vzdump) for the Postgres CT."
+  default     = true
+}
+
+variable "backup_storage" {
+  type        = string
+  description = "PVE storage ID with content type backup (truenas-nfs-logs from cluster facts)."
+  default     = "truenas-nfs-logs"
+}
+
+variable "backup_schedule" {
+  type        = string
+  description = "Backup schedule in systemd calendar event format (default: daily 02:30)."
+  default     = "02:30"
+}
+
+variable "backup_prune" {
+  type        = map(string)
+  description = "Retention (prune-backups keep policies) for the Postgres CT backups."
+  default = {
+    keep-daily  = "7"
+    keep-weekly = "4"
+  }
+}
+
 variable "root_disk_gb" {
   type        = number
   description = "CT rootfs size (GiB). PGDATA lives on a separate mount."
@@ -170,6 +197,9 @@ variable "guest_replace_generation" {
     replace an already-managed CT — only a later change to this value does.
     After a failed in-place shrink, bump this (default already advanced for the
     OCI cutover) so the next apply destroys and recreates CT 230.
+
+    The CT has lifecycle.prevent_destroy, so a bump FAILS the plan until the
+    guard is removed in a dedicated PR (README "Data safety / break-glass").
   EOT
   default     = 3
 }
@@ -405,8 +435,19 @@ resource "proxmox_virtual_environment_container" "postgres" {
   depends_on = [proxmox_oci_image.postgres]
 
   lifecycle {
+    # Data safety: PGDATA lives on this CT's mount_point volume and purge_on_destroy
+    # removes CT-owned volumes, so any destroy/replace is data loss. Fail the plan
+    # instead of deleting. Intentional replace: see README "Data safety / break-glass".
+    prevent_destroy = true
+
     # HA owns power state; ignore Read(started=running) vs config(false) drift.
-    ignore_changes = [started]
+    # template_file_id only matters at create. If proxmox_oci_image is missing from
+    # state (it plans as "create"), the id becomes unknown and Terraform would force
+    # replace a healthy CT (seen on 2026-12-04, destroyed CT 230).
+    ignore_changes = [
+      started,
+      operating_system[0].template_file_id,
+    ]
     replace_triggered_by = [
       terraform_data.guest_replace[0],
     ]
@@ -484,6 +525,30 @@ resource "proxmox_harule" "postgres" {
       terraform_data.guest_replace[0],
     ]
   }
+}
+
+# Declarative vzdump job so the DB always has a restore point. On 2026-12-04 CT 230
+# was destroyed with no backup anywhere (truenas-nfs-logs was empty). PGDATA is a
+# mount_point with backup = true, so it is included. LXC on NFS-backed raw volumes
+# cannot snapshot: vzdump falls back to suspend mode (short pause during rsync).
+# Same-NAS backups guard against accidental destroy, not NAS loss; keep a logical
+# pg_dump off-box as well. Needs VM.Backup + Datastore.AllocateSpace on the token.
+resource "proxmox_backup_job" "postgres" {
+  count = var.manage && var.backup_enabled ? 1 : 0
+
+  id             = "misc-core-pg-${var.vmid}"
+  comment        = "Managed by papita-terraform-proxmox-lab (misc-core OCI postgres)"
+  schedule       = var.backup_schedule
+  storage        = var.backup_storage
+  vmid           = [tostring(var.vmid)]
+  mode           = "snapshot"
+  compress       = "zstd"
+  enabled        = true
+  repeat_missed  = true
+  prune_backups  = var.backup_prune
+  notes_template = "{{guestname}} ({{vmid}}) on {{node}}"
+
+  depends_on = [proxmox_virtual_environment_container.postgres]
 }
 
 output "planned_guest" {
