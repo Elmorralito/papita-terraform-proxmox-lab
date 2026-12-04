@@ -14,6 +14,30 @@ Runbook after the 2026-12-04 incident: an `atlantis apply` destroyed CT 230 and 
 | Piggies **preprod** (`piggies-vetpharma-preprod`) | No, own in-cluster Postgres                 | DB fine, but its Hatchet tenant is down                                          |
 | `save-ma-money`                                   | Hatchet tenant `papita-prod`; DB unverified | Check where its own DB lives                                                     |
 
+## 0a. What was actually done on 2026-12-04 (fast path, preferred)
+
+The weekly `papita-vzdump-all.sh` cron (Sundays 02:00, installed by setup step 16) had been writing
+`vzdump-lxc-230-*.tar.zst` to **`local` storage on pve-001** (`/var/lib/vz/dump`). Those archives
+include both volumes (`rootfs` and `mp0` = PGDATA) and the full CT config (OCI entrypoint, env,
+host-managed network), so no image pull or manual role/DB bootstrap was needed.
+
+1. **DNS on pve-001** (blocked OCI pulls): Tailscale had rewritten `/etc/resolv.conf` and its fallback
+   `/etc/resolv.pre-tailscale-backup.conf` was empty. Fix: write
+   `search oldtimers.izkolabs.com` + `nameserver 172.16.0.1` into the backup file, then
+   `tailscale set --accept-dns=false && tailscale set --accept-dns=true`.
+2. **Restore (LIVE)**: `pct restore 230 /var/lib/vz/dump/vzdump-lxc-230-<newest>.tar.zst --storage truenas-nfs-main --unprivileged 1`
+   (about 3 minutes), then `pct start 230`.
+3. **Verify**: `pct exec 230 -- psql -U postgres -l`; check `alembic_version` and row counts. Postgres
+   stats reset after crash recovery, so use real `count(*)`, not `n_live_tup`.
+4. **Fresh backup**: `vzdump 230 --storage truenas-nfs-logs --mode suspend --compress zstd`.
+5. **Schema catch-up**: the restored DB is at the Alembic revision of the backup date; run the
+   migrate Job (section 6) before relying on the app.
+6. **Terraform**: the stack carries a one-shot `import` block for the CT; remove it in a follow-up PR
+   after the apply succeeds.
+
+Result: data as of 2026-11-22 05:08 UTC (12 days stale), Hatchet tenants intact, so sections 5 and 7
+below are only needed if no archive is available. The rest of this document is the from-scratch path.
+
 ## 1. Pick a restore source (best first)
 
 1. **TrueNAS snapshot of `main_data_storage`** or a `vzdump` archive on any node's `local` storage
