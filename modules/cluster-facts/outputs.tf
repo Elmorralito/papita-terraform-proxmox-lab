@@ -82,7 +82,7 @@ output "spoke_contract" {
     default_bridge   = local.network.bridges.lan.name
     vmid_bands       = local.vmid_bands
     k8s              = local.k8s
-    # infra 100–199 includes reserved unmanaged guests 100/101 — treat as allocated, not free.
+    # infra 100–199 remains reserved by convention (OPA policy also guards 100/101); CT 232 is tracked in unmanaged_guests.
     live_reconciled = var.live_reconciled
   }
 }
