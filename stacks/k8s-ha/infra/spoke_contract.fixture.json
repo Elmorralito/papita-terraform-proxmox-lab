@@ -44,6 +44,8 @@
     "ingress_vip": "172.16.30.50",
     "api_lb_mode": "kube-vip",
     "vm_datastore": "truenas-nfs-main",
+    "cp_vm_datastore": "local-lvm",
+    "cp_max_relocate": 0,
     "snippet_datastore": "truenas-nfs-media",
     "template_vm_id": 9000,
     "template_node": "pve-001",
@@ -54,54 +56,24 @@
         "vm_id": 242,
         "ip": "172.16.30.21",
         "cpu_cores": 4,
-        "memory_mb": 8192
-      },
-      "k8s-cp-02": {
-        "vm_id": 243,
-        "ip": "172.16.30.22",
-        "cpu_cores": 4,
-        "memory_mb": 8192
-      },
-      "k8s-cp-03": {
-        "vm_id": 244,
-        "ip": "172.16.30.23",
-        "cpu_cores": 4,
-        "memory_mb": 8192
+        "memory_mb": 4096
       }
     },
     "workers": {
       "k8s-worker-01": {
         "vm_id": 245,
         "ip": "172.16.30.31",
-        "cpu_cores": 6,
-        "memory_mb": 12288
+        "cpu_cores": 8,
+        "memory_mb": 20480
       },
       "k8s-worker-02": {
         "vm_id": 246,
         "ip": "172.16.30.32",
         "cpu_cores": 6,
-        "memory_mb": 12288
-      },
-      "k8s-worker-03": {
-        "vm_id": 247,
-        "ip": "172.16.30.33",
-        "cpu_cores": 6,
-        "memory_mb": 12288
-      },
-      "k8s-worker-04": {
-        "vm_id": 248,
-        "ip": "172.16.30.34",
-        "cpu_cores": 6,
-        "memory_mb": 12288
-      },
-      "k8s-worker-05": {
-        "vm_id": 249,
-        "ip": "172.16.30.35",
-        "cpu_cores": 6,
-        "memory_mb": 12288
+        "memory_mb": 20480
       }
     },
     "ops_blockers": []
   },
-  "live_reconciled": false
+  "live_reconciled": true
 }

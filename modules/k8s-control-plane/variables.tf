@@ -97,6 +97,12 @@ variable "ha_nodes" {
   type = list(string)
 }
 
+variable "max_relocate" {
+  type        = number
+  description = "Proxmox HA max_relocate count (0 for node-local storage such as local-lvm, >0 for shared storage)."
+  default     = 3
+}
+
 variable "control_planes" {
   type = map(object({
     pve_node  = string
@@ -107,7 +113,7 @@ variable "control_planes" {
   }))
 
   validation {
-    condition     = length(var.control_planes) == 3
-    error_message = "Exactly three control-plane VMs are required for stacked-etcd HA."
+    condition     = contains([1, 3], length(var.control_planes))
+    error_message = "One (single-CP) or three (stacked-etcd HA) control-plane VMs are required."
   }
 }

@@ -81,16 +81,26 @@ variable "workers_override" {
   nullable    = true
 }
 
+variable "cp_vm_datastore" {
+  type        = string
+  description = "Datastore for Kubernetes control-plane VMs (local-lvm keeps etcd off NFS)."
+  default     = "local-lvm"
+}
+
+variable "cp_max_relocate" {
+  type        = number
+  description = "Proxmox HA max_relocate for control-plane VMs (0 for node-local storage such as local-lvm)."
+  default     = 0
+}
+
 variable "sizing_profile" {
   type        = string
   description = <<-EOT
-    CPU/RAM overlay for energy-save vs full-cluster.
-    energy-save — fit keep-pair (2/4 PVE online); smaller CP/workers.
-    full — maximize all four hypervisors when intentionally online.
-    Default is energy-save so unattended Atlantis apply matches day-to-day
-    keep-pair ops; use scale-capacity.sh out for full.
+    CPU/RAM overlay for full-cluster vs emergency keep-pair fallback.
+    full — 3-node default: 1x CP (4c/4G on pve-001 local-lvm) + 2x 20 GiB workers (pve-003, pve-004).
+    energy-save — keep-pair fallback (pve-004 offline): 1x CP + worker-01 only; worker-02 omitted.
   EOT
-  default     = "energy-save"
+  default     = "full"
 
   validation {
     condition     = contains(["full", "energy-save"], var.sizing_profile)

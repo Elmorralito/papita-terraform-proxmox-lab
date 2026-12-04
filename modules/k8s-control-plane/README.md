@@ -1,11 +1,11 @@
 # k8s-control-plane
 
-Exactly three stacked-etcd control-plane VMs. Cloud-init prepares kubeadm config pointing at the API VIP/DNS; **kubeadm init/join is out of band**.
+One or three stacked-etcd control-plane VMs. Cloud-init prepares kubeadm config pointing at the API VIP/DNS; **kubeadm init/join is out of band**.
 
 PVE 9 HA via `haresource` + `harule`. Stub when `manage=false`.
 
 <!-- BEGIN_TF_DOCS -->
-Three stacked-etcd Kubernetes control-plane VMs for Proxmox VE 9.
+One or three stacked-etcd Kubernetes control-plane VMs for Proxmox VE 9.
 Does NOT run kubeadm init/join — cloud-init only prepares the host.
 
 ## Requirements
@@ -49,6 +49,7 @@ No modules.
 | <a name="input_kubernetes_apt_minor"></a> [kubernetes\_apt\_minor](#input\_kubernetes\_apt\_minor) | pkgs.k8s.io minor stream, e.g. v1.32. | `string` | `"v1.32"` | no |
 | <a name="input_kubernetes_version"></a> [kubernetes\_version](#input\_kubernetes\_version) | Pinned Kubernetes version for kubeadm config, e.g. v1.32.0. | `string` | `"v1.32.0"` | no |
 | <a name="input_manage"></a> [manage](#input\_manage) | When true, create control-plane VMs and PVE 9 HA resources. | `bool` | `false` | no |
+| <a name="input_max_relocate"></a> [max\_relocate](#input\_max\_relocate) | Proxmox HA max\_relocate count (0 for node-local storage such as local-lvm, >0 for shared storage). | `number` | `3` | no |
 | <a name="input_node_cidr"></a> [node\_cidr](#input\_node\_cidr) | n/a | `number` | `16` | no |
 | <a name="input_node_gateway"></a> [node\_gateway](#input\_node\_gateway) | n/a | `string` | n/a | yes |
 | <a name="input_pod_subnet"></a> [pod\_subnet](#input\_pod\_subnet) | n/a | `string` | `"10.244.0.0/16"` | no |

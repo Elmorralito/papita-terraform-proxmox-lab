@@ -67,45 +67,41 @@ locals {
   snippet_datastore = var.snippet_datastore != null ? var.snippet_datastore : try(local.k8s.snippet_datastore, null)
 
   # Dual profiles — see docs/K8S-ARCHITECTURE.md.
-  # full: thin CP + 5× medium workers (maximize cluster when 4 PVE up).
-  # energy-save: thinner CP + only keep-pair workers (01–02); 03–05 omitted.
+  # full (default): 1x CP (4c/4G pve-001 local-lvm) + 2x 20 GiB PVE-HA workers (pve-003, pve-004).
+  # energy-save: emergency fallback when pve-004 is offline (1x CP + worker-01 only).
   sizing = {
     full = {
       control_planes = {
-        k8s-cp-01 = { cpu_cores = 4, memory_mb = 8192 }
-        k8s-cp-02 = { cpu_cores = 4, memory_mb = 8192 }
-        k8s-cp-03 = { cpu_cores = 4, memory_mb = 8192 }
+        k8s-cp-01 = { cpu_cores = 4, memory_mb = 4096 }
       }
-      worker_keys = ["k8s-worker-01", "k8s-worker-02", "k8s-worker-03", "k8s-worker-04", "k8s-worker-05"]
+      worker_keys = ["k8s-worker-01", "k8s-worker-02"]
       workers = {
-        k8s-worker-01 = { cpu_cores = 6, memory_mb = 12288 }
-        k8s-worker-02 = { cpu_cores = 6, memory_mb = 12288 }
-        k8s-worker-03 = { cpu_cores = 6, memory_mb = 12288 }
-        k8s-worker-04 = { cpu_cores = 6, memory_mb = 12288 }
-        k8s-worker-05 = { cpu_cores = 6, memory_mb = 12288 }
+        k8s-worker-01 = { cpu_cores = 8, memory_mb = 20480 }
+        k8s-worker-02 = { cpu_cores = 6, memory_mb = 20480 }
       }
     }
     energy-save = {
       control_planes = {
-        k8s-cp-01 = { cpu_cores = 2, memory_mb = 4096 }
-        k8s-cp-02 = { cpu_cores = 2, memory_mb = 4096 }
-        k8s-cp-03 = { cpu_cores = 2, memory_mb = 4096 }
+        k8s-cp-01 = { cpu_cores = 4, memory_mb = 4096 }
       }
-      worker_keys = ["k8s-worker-01", "k8s-worker-02"]
+      worker_keys = ["k8s-worker-01"]
       workers = {
-        k8s-worker-01 = { cpu_cores = 4, memory_mb = 8192 }
-        k8s-worker-02 = { cpu_cores = 4, memory_mb = 8192 }
+        k8s-worker-01 = { cpu_cores = 8, memory_mb = 20480 }
       }
     }
   }
 
   # Membership is the only placement input. Sorted names keep the ring stable
-  # until a node is added or removed.
-  cluster_nodes = sort(keys(local.lab.nodes))
+  # until a node is added or removed. Workers omit entry_node (pve-001 hosts keepers + CP)
+  # and automatically slot a 4th PVE node as it joins lab.nodes.
+  cluster_nodes     = sort(keys(local.lab.nodes))
+  keeper_free_nodes = [for n in local.cluster_nodes : n if n != local.lab.entry_node]
+  worker_nodes      = length(local.keeper_free_nodes) > 0 ? local.keeper_free_nodes : local.cluster_nodes
 
   workers_catalog = var.workers_override != null ? var.workers_override : local.k8s.workers
+  worker_keys     = var.workers_override != null ? sort(keys(var.workers_override)) : local.sizing[var.sizing_profile].worker_keys
   workers_selected = {
-    for name in local.sizing[var.sizing_profile].worker_keys : name => merge(
+    for name in local.worker_keys : name => merge(
       local.workers_catalog[name],
       try(local.sizing[var.sizing_profile].workers[name], {})
     )
@@ -114,19 +110,27 @@ locals {
   workers = {
     for idx, name in sort(keys(local.workers_selected)) : name => merge(
       local.workers_selected[name],
-      { pve_node = local.cluster_nodes[idx % length(local.cluster_nodes)] }
+      { pve_node = local.worker_nodes[idx % length(local.worker_nodes)] }
     )
   }
+  # Filter against sizing.control_planes so stale S3 hub state cannot re-introduce cp-02/cp-03.
   control_planes_selected = {
-    for name, cp in local.k8s.control_planes : name => merge(
-      cp,
-      try(local.sizing[var.sizing_profile].control_planes[name], {})
+    for name in sort(keys(local.sizing[var.sizing_profile].control_planes)) : name => merge(
+      local.k8s.control_planes[name],
+      local.sizing[var.sizing_profile].control_planes[name]
     )
+    if contains(keys(local.k8s.control_planes), name)
   }
   control_planes = {
     for idx, name in sort(keys(local.control_planes_selected)) : name => merge(
       local.control_planes_selected[name],
-      { pve_node = local.cluster_nodes[idx % length(local.cluster_nodes)] }
+      {
+        pve_node = (
+          length(local.control_planes_selected) == 1
+          ? local.lab.entry_node
+          : local.cluster_nodes[idx % length(local.cluster_nodes)]
+        )
+      }
     )
   }
   load_balancers = {
@@ -175,7 +179,8 @@ module "control_plane" {
   template_node        = local.template_node
   snippet_upload_node  = try(local.k8s.template_node, "pve-001")
   snippet_datastore    = local.snippet_datastore
-  vm_datastore         = try(local.k8s.vm_datastore, null) != null ? local.k8s.vm_datastore : local.lab.ha_disk_storage
+  vm_datastore         = var.cp_vm_datastore
+  max_relocate         = var.cp_max_relocate
   bridge               = local.lab.default_bridge
   node_gateway         = local.lab.network.lan_gateway
   node_cidr            = local.lan_prefix
@@ -256,7 +261,7 @@ output "worker_count" {
 }
 
 output "sizing_profile" {
-  description = "Active CPU/RAM profile: full (4-node) or energy-save (2-node keep-pair)."
+  description = "Active CPU/RAM profile: full (3-node default: 1x CP + 2x 20 GiB workers) or energy-save (keep-pair fallback)."
   value       = var.sizing_profile
 }
 
