@@ -116,9 +116,9 @@ Point kubectl at the VIP/DNS endpoint (already in the cluster config SANs). Pref
 
 ---
 
-## 4. Join remaining control planes
+## 4. Join additional control planes (only in 3-CP HA mode)
 
-On `k8s-cp-02` and `k8s-cp-03` (IPs `.22` / `.23`):
+Default topology runs a single control plane (`k8s-cp-01`, `.21` on `pve-001` `local-lvm`). If scaling out to 3 CPs (`k8s-cp-02` / `k8s-cp-03`, `.22` / `.23`), run:
 
 ```bash
 sudo cloud-init status --wait
@@ -129,10 +129,10 @@ Verify:
 
 ```bash
 kubectl get nodes -o wide
-# three control-plane nodes NotReady until CNI
+# control-plane node(s) NotReady until CNI
 ```
 
-Re-check VIP path: `nc -vz 172.16.30.10 6443` should succeed; HAProxy backends should go UP.
+Install `kube-vip` before relying on `172.16.30.10:6443`: `kubectl apply -f stacks/k8s-ha/addons/kube-vip/kube-vip-ds.yaml`.
 
 ---
 

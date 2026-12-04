@@ -134,19 +134,19 @@ locals {
     temp  = { min = 900, max = 999 }
   }
 
-  # Round-robin: guest i (name-sorted) lands on placement_nodes[i % len].
+  # Placement: CP pinned to entry_node (local-lvm); workers spread across keeper-free nodes.
+  worker_placement_nodes = (
+    length([for n in local.placement_nodes : n if n != local.entry_node]) > 0
+    ? [for n in local.placement_nodes : n if n != local.entry_node]
+    : local.placement_nodes
+  )
   k8s_load_balancer_specs = {}
   k8s_control_plane_specs = {
-    k8s-cp-01 = { vm_id = 242, ip = "172.16.30.21", cpu_cores = 4, memory_mb = 8192 }
-    k8s-cp-02 = { vm_id = 243, ip = "172.16.30.22", cpu_cores = 4, memory_mb = 8192 }
-    k8s-cp-03 = { vm_id = 244, ip = "172.16.30.23", cpu_cores = 4, memory_mb = 8192 }
+    k8s-cp-01 = { vm_id = 242, ip = "172.16.30.21", cpu_cores = 4, memory_mb = 4096, pve_node = local.entry_node }
   }
   k8s_worker_specs = {
-    k8s-worker-01 = { vm_id = 245, ip = "172.16.30.31", cpu_cores = 6, memory_mb = 12288 }
-    k8s-worker-02 = { vm_id = 246, ip = "172.16.30.32", cpu_cores = 6, memory_mb = 12288 }
-    k8s-worker-03 = { vm_id = 247, ip = "172.16.30.33", cpu_cores = 6, memory_mb = 12288 }
-    k8s-worker-04 = { vm_id = 248, ip = "172.16.30.34", cpu_cores = 6, memory_mb = 12288 }
-    k8s-worker-05 = { vm_id = 249, ip = "172.16.30.35", cpu_cores = 6, memory_mb = 12288 }
+    k8s-worker-01 = { vm_id = 245, ip = "172.16.30.31", cpu_cores = 8, memory_mb = 20480 }
+    k8s-worker-02 = { vm_id = 246, ip = "172.16.30.32", cpu_cores = 6, memory_mb = 20480 }
   }
   k8s_load_balancers = {
     for idx, name in sort(keys(local.k8s_load_balancer_specs)) : name => merge(
@@ -157,19 +157,19 @@ locals {
   k8s_control_planes = {
     for idx, name in sort(keys(local.k8s_control_plane_specs)) : name => merge(
       local.k8s_control_plane_specs[name],
-      { pve_node = local.placement_nodes[idx % length(local.placement_nodes)] }
+      { pve_node = coalesce(try(local.k8s_control_plane_specs[name].pve_node, null), local.placement_nodes[idx % length(local.placement_nodes)]) }
     )
   }
   k8s_workers = {
     for idx, name in sort(keys(local.k8s_worker_specs)) : name => merge(
       local.k8s_worker_specs[name],
-      { pve_node = local.placement_nodes[idx % length(local.placement_nodes)] }
+      { pve_node = local.worker_placement_nodes[idx % length(local.worker_placement_nodes)] }
     )
   }
 
   # Planned Kubernetes HA topology for stacks/k8s-ha.
-  # IPs use 172.16.30.0/24 inside lan_cidr; VMIDs use apps band (avoid 100/101/230).
-  # Ops verified 2026-09-23: snippets on truenas-nfs-media, template 9000, NFS writable on pve-003.
+  # IPs use 172.16.30.0/24 inside lan_cidr; VMIDs use apps band (avoid 100/101/230/231/232).
+  # Ops verified 2026-12-04: snippets on truenas-nfs-media, template 9000, CP local-lvm on pve-001.
   k8s = {
     api_vip           = "172.16.30.10"
     api_dns_name      = "api.k8s.oldtimers.lab"
@@ -177,11 +177,12 @@ locals {
     dns_domain        = "k8s.oldtimers.lab"
     ingress_vip       = "172.16.30.50" # application ingress only — never the API VIP
     vm_datastore      = "truenas-nfs-main"
+    cp_vm_datastore   = "local-lvm"
+    cp_max_relocate   = 0
     snippet_datastore = "truenas-nfs-media"
     template_vm_id    = 9000 # debian-13-genericcloud (cloud-init + guest-agent; not Ubuntu)
     template_node     = local.entry_node
-    # Capacity model: docs/K8S-ARCHITECTURE.md — kube-vip API VIP; no LB VMs 240/241.
-    # pve_node is assigned by round-robin: sorted guest name i → sorted nodes[i % len].
+    # Capacity model: docs/K8S-ARCHITECTURE.md — kube-vip API VIP; 1x CP (local-lvm) + PVE-HA workers.
     api_lb_mode    = "kube-vip"
     load_balancers = local.k8s_load_balancers
     control_planes = local.k8s_control_planes
