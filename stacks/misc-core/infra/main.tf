@@ -62,6 +62,8 @@ module "postgres" {
   postgres_oci_file_name    = local.guest_oci_fname
   root_disk_gb              = coalesce(local.guest_root_disk_gb, 16)
   data_disk_gb              = coalesce(local.guest_data_disk_gb, 128)
+  backup_enabled            = !local.sandbox
+  backup_storage            = local.lab.storage_ids.logs
 }
 
 output "cluster_name" {

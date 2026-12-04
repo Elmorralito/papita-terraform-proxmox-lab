@@ -93,6 +93,19 @@ Adjust node and IDs to the live values, confirm each import ID format against th
 `bpg/proxmox` v0.123.1 docs (the OCI image one especially), and read the plan
 before applying.
 
+### Backups
+
+`proxmox_backup_job.postgres` (`backup_enabled`, default on; skipped for PR-sandbox
+guests) runs daily 02:30 to `truenas-nfs-logs` with `keep-daily=7`, `keep-weekly=4`
+(zstd). PGDATA is a `backup = true` mount, so it is included. LXC volumes on
+NFS-backed raw images cannot snapshot, so `vzdump` falls back to suspend mode (a
+short pause while it rsyncs). The token behind Terraform needs `VM.Backup` and
+`Datastore.AllocateSpace` on the backup storage.
+
+These backups live on the same NAS: they protect against an accidental destroy,
+not against losing the NAS. Keep an off-box logical `pg_dump` too. Verify with a
+test restore (`pct restore`) before relying on it.
+
 Side effects of the guard:
 
 - Changing `postgres_oci_reference` (image bump) no longer replaces the CT,
@@ -132,6 +145,7 @@ No modules.
 
 | Name | Type |
 | ---- | ---- |
+| [proxmox_backup_job.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/backup_job) | resource |
 | [proxmox_haresource.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/haresource) | resource |
 | [proxmox_harule.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/harule) | resource |
 | [proxmox_oci_image.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/oci_image) | resource |
@@ -144,6 +158,10 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_backup_enabled"></a> [backup\_enabled](#input\_backup\_enabled) | Manage a Proxmox cluster backup job (vzdump) for the Postgres CT. | `bool` | `true` | no |
+| <a name="input_backup_prune"></a> [backup\_prune](#input\_backup\_prune) | Retention (prune-backups keep policies) for the Postgres CT backups. | `map(string)` | <pre>{<br/>  "keep-daily": "7",<br/>  "keep-weekly": "4"<br/>}</pre> | no |
+| <a name="input_backup_schedule"></a> [backup\_schedule](#input\_backup\_schedule) | Backup schedule in systemd calendar event format (default: daily 02:30). | `string` | `"02:30"` | no |
+| <a name="input_backup_storage"></a> [backup\_storage](#input\_backup\_storage) | PVE storage ID with content type backup (truenas-nfs-logs from cluster facts). | `string` | `"truenas-nfs-logs"` | no |
 | <a name="input_bridge"></a> [bridge](#input\_bridge) | n/a | `string` | n/a | yes |
 | <a name="input_credential_rotation_epoch"></a> [credential\_rotation\_epoch](#input\_credential\_rotation\_epoch) | Bump to regenerate POSTGRES\_PASSWORD in Terraform state and CT env.<br/>Official image only applies POSTGRES\_PASSWORD on first init of an empty<br/>PGDATA volume — after data exists, also run ALTER ROLE inside the CT<br/>(see credentials\_rotation output). | `number` | `1` | no |
 | <a name="input_data_disk_gb"></a> [data\_disk\_gb](#input\_data\_disk\_gb) | Persistent PGDATA volume size (GiB) on HA storage. | `number` | `128` | no |
