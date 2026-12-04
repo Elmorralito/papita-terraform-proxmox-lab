@@ -67,9 +67,11 @@ The Postgres CT is guarded because PGDATA lives on a CT-owned volume and
 - `lifecycle.prevent_destroy = true`: any plan that would destroy or replace the
   CT (including `guest_replace_generation` bumps and `manage=false`) **fails**
   instead of deleting data.
-- `ignore_changes` on `operating_system[0].template_file_id`: the image id only
-  matters at create. Without this, a missing `proxmox_oci_image` in state (plans
-  as "create", id unknown) force-replaces a healthy CT.
+- `ignore_changes` on the whole `operating_system` block: it only matters at
+  create. Without this, a missing `proxmox_oci_image` in state (plans as
+  "create", id unknown) force-replaces a healthy CT, and so does a `terraform
+  import`ed CT (import does not populate the block, so the config block plans as
+  an addition).
 
 **Intentional replace** (disk layout change, rotation, decommission): take a
 `vzdump`/`pg_dump` backup and verify it restores, then in a dedicated PR remove
@@ -102,6 +104,11 @@ NFS-backed raw images cannot snapshot, so `vzdump` falls back to suspend mode (a
 short pause while it rsyncs). The token behind Terraform needs `VM.Backup` and
 `Datastore.AllocateSpace` on the backup storage.
 
+Known slowness: vzdump stages its rsync copy in a temp dir on the target storage.
+With an NFS target it disables xattr/ACL and was observed copying only ~190 MB in
+24 minutes (2026-12-04, manual run to `truenas-nfs-logs`). Set `tmpdir: /var/tmp`
+(local disk) in `/etc/vzdump.conf` on the PVE nodes if the scheduled job overruns.
+
 These backups live on the same NAS: they protect against an accidental destroy,
 not against losing the NAS. Keep an off-box logical `pg_dump` too. Verify with a
 test restore (`pct restore`) before relying on it.
@@ -109,7 +116,7 @@ test restore (`pct restore`) before relying on it.
 Side effects of the guard:
 
 - Changing `postgres_oci_reference` (image bump) no longer replaces the CT,
-  because `template_file_id` is ignored. Upgrade deliberately: backup, lift the
+  because the `operating_system` block is ignored. Upgrade deliberately: backup, lift the
   guard, replace, restore the guard (major versions also need `pg_upgrade` or
   dump/restore, since PGDATA is version-specific).
 - The superseded PR-sandbox flow (`tf-sandbox-cleanup`, VMIDs 850-899) runs
