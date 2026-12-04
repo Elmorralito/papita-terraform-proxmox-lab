@@ -32,8 +32,11 @@ host-managed network), so no image pull or manual role/DB bootstrap was needed.
 4. **Fresh backup**: `vzdump 230 --storage truenas-nfs-logs --mode suspend --compress zstd`.
 5. **Schema catch-up**: the restored DB is at the Alembic revision of the backup date; run the
    migrate Job (section 6) before relying on the app.
-6. **Terraform**: the stack carries a one-shot `import` block for the CT; remove it in a follow-up PR
-   after the apply succeeds.
+6. **Terraform**: re-adopt the restored CT with a temporary root-module `import` block
+   (`to = module.postgres.proxmox_virtual_environment_container.postgres[0]`, `id = "pve-001/230"`),
+   apply, then remove the block in a follow-up PR. Requires `ignore_changes` on the whole
+   `operating_system` block (import does not populate it; see the module README). Done on 2026-12-04
+   in #122, #123 and the block removal that follows: 1 imported, 4 added, 0 destroyed.
 
 Result: data as of 2026-11-22 05:08 UTC (12 days stale), Hatchet tenants intact, so sections 5 and 7
 below are only needed if no archive is available. The rest of this document is the from-scratch path.
