@@ -66,20 +66,6 @@ module "postgres" {
   backup_storage            = local.lab.storage_ids.logs
 }
 
-# ONE-SHOT re-adoption (incident 2026-12-04, docs/MISC-CORE-RECOVERY.md): CT 230 was
-# destroyed by an apply, then restored from vzdump with `pct restore`. The restored CT
-# exists on pve-001 but is missing from state, so a plain apply would try to create
-# VMID 230 and collide. Import it instead. Everything else in the module (OCI image,
-# env bootstrap, HA resource/rule, backup job) is created fresh. Skipped for PR sandboxes
-# (different VMID, nothing to adopt) and when manage = false.
-# TODO: delete this block in a follow-up PR once the apply has succeeded.
-import {
-  for_each = var.manage && !local.sandbox ? toset(["ct"]) : toset([])
-
-  to = module.postgres.proxmox_virtual_environment_container.postgres[0]
-  id = "${local.lab.entry_node}/${local.guest_vmid}"
-}
-
 output "cluster_name" {
   value = local.lab.cluster_name
 }
