@@ -170,6 +170,9 @@ variable "guest_replace_generation" {
     replace an already-managed CT — only a later change to this value does.
     After a failed in-place shrink, bump this (default already advanced for the
     OCI cutover) so the next apply destroys and recreates CT 230.
+
+    The CT has lifecycle.prevent_destroy, so a bump FAILS the plan until the
+    guard is removed in a dedicated PR (README "Data safety / break-glass").
   EOT
   default     = 3
 }
