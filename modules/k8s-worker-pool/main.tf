@@ -145,7 +145,7 @@ resource "proxmox_virtual_environment_vm" "worker" {
   }
 
   lifecycle {
-    ignore_changes = [initialization, node_name]
+    ignore_changes = [clone, initialization, node_name]
   }
 }
 
