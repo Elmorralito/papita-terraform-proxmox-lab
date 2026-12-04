@@ -131,6 +131,33 @@ variable "postgres_db" {
   default     = "postgres"
 }
 
+variable "backup_enabled" {
+  type        = bool
+  description = "Manage a Proxmox cluster backup job (vzdump) for the Postgres CT."
+  default     = true
+}
+
+variable "backup_storage" {
+  type        = string
+  description = "PVE storage ID with content type backup (truenas-nfs-logs from cluster facts)."
+  default     = "truenas-nfs-logs"
+}
+
+variable "backup_schedule" {
+  type        = string
+  description = "Backup schedule in systemd calendar event format (default: daily 02:30)."
+  default     = "02:30"
+}
+
+variable "backup_prune" {
+  type        = map(string)
+  description = "Retention (prune-backups keep policies) for the Postgres CT backups."
+  default = {
+    keep-daily  = "7"
+    keep-weekly = "4"
+  }
+}
+
 variable "root_disk_gb" {
   type        = number
   description = "CT rootfs size (GiB). PGDATA lives on a separate mount."
@@ -498,6 +525,30 @@ resource "proxmox_harule" "postgres" {
       terraform_data.guest_replace[0],
     ]
   }
+}
+
+# Declarative vzdump job so the DB always has a restore point. On 2026-12-04 CT 230
+# was destroyed with no backup anywhere (truenas-nfs-logs was empty). PGDATA is a
+# mount_point with backup = true, so it is included. LXC on NFS-backed raw volumes
+# cannot snapshot: vzdump falls back to suspend mode (short pause during rsync).
+# Same-NAS backups guard against accidental destroy, not NAS loss; keep a logical
+# pg_dump off-box as well. Needs VM.Backup + Datastore.AllocateSpace on the token.
+resource "proxmox_backup_job" "postgres" {
+  count = var.manage && var.backup_enabled ? 1 : 0
+
+  id             = "misc-core-pg-${var.vmid}"
+  comment        = "Managed by papita-terraform-proxmox-lab (misc-core OCI postgres)"
+  schedule       = var.backup_schedule
+  storage        = var.backup_storage
+  vmid           = [tostring(var.vmid)]
+  mode           = "snapshot"
+  compress       = "zstd"
+  enabled        = true
+  repeat_missed  = true
+  prune_backups  = var.backup_prune
+  notes_template = "{{guestname}} ({{vmid}}) on {{node}}"
+
+  depends_on = [proxmox_virtual_environment_container.postgres]
 }
 
 output "planned_guest" {
