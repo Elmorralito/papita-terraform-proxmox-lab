@@ -441,12 +441,15 @@ resource "proxmox_virtual_environment_container" "postgres" {
     prevent_destroy = true
 
     # HA owns power state; ignore Read(started=running) vs config(false) drift.
-    # template_file_id only matters at create. If proxmox_oci_image is missing from
-    # state (it plans as "create"), the id becomes unknown and Terraform would force
-    # replace a healthy CT (seen on 2026-12-04, destroyed CT 230).
+    # The whole operating_system block only matters at create (template + OS type).
+    # Ignoring just template_file_id is not enough: (1) if proxmox_oci_image is missing
+    # from state it plans as "create" and the id becomes unknown, and (2) `terraform
+    # import` does not populate this block at all, so the config block plans as an
+    # addition that forces replacement. Both would replace a healthy CT (seen
+    # 2026-12-04: destroyed CT 230, then the re-import plan tried it again).
     ignore_changes = [
       started,
-      operating_system[0].template_file_id,
+      operating_system,
     ]
     replace_triggered_by = [
       terraform_data.guest_replace[0],
