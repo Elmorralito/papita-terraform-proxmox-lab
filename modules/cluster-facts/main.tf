@@ -109,20 +109,14 @@ locals {
 
   # Inventory only — not Terraform-managed in MVP (no import / no recreate).
   unmanaged_guests = {
-    "100" = {
-      name                = "pfSense-FW001"
+    "232" = {
+      name                = "papita-lab-runner"
+      type                = "lxc"
       node                = "pve-001"
+      ip                  = "172.16.20.12"
       storage             = "local-lvm"
       ha_eligible         = false
-      role                = "edge_firewall"
-      manage_in_terraform = false
-    }
-    "101" = {
-      name                = "Fedora-Testing"
-      node                = "pve-001"
-      storage             = "local-lvm"
-      ha_eligible         = false
-      role                = "test"
+      role                = "ci_runner"
       manage_in_terraform = false
     }
   }
