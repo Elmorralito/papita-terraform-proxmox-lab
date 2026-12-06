@@ -37,7 +37,7 @@ PR [#120](https://github.com/Elmorralito/papita-terraform-proxmox-lab/pull/120) 
 
 - **Nodes & host RAM headroom (`pve_get_node_status`):**
   - `pve-001` (`.101`): `online`, `31.04 GiB` physical (`10.97 GiB` used, **`20.07 GiB` available**).
-  - `pve-003` (`.103`): `online`, `31.09 GiB` physical (`11.07 GiB` used, **`20.02 GiB` available**). Currently runs `243` (`cp-02`, `2 GiB` live config), `246` (`worker-02`, `8 GiB`), and `249` (`worker-05`, `12 GiB`).
+  - `pve-003` (`.103`): `online`, `31.09 GiB` physical (`11.07 GiB` used, **`20.02 GiB` available**). Currently runs `243` (`cp-02`, `4 GiB` live config), `246` (`worker-02`, `8 GiB`), and `249` (`worker-05`, `12 GiB`).
   - `pve-004` (`.104`): `online`, `31.03 GiB` physical (`6.61 GiB` used, **`24.42 GiB` available**). Currently runs `247` (`worker-03`, `12 GiB`) and `248` (`worker-04`, `12 GiB`).
   - **Ordering impact:** Resizing `245`/`246` to `20 GiB` **before** stopping `243`/`247`/`248`/`249` risks host RAM overcommit on `pve-003` and `pve-004`. Retire and stop `243`/`247`/`248`/`249` first (~36 GiB guest RAM reclaimed).
   - All three nodes are quorate with QDevice (`172.16.0.99:5403`); HA `shutdown_policy = freeze` (`LRM` active on all 3 nodes).
@@ -45,9 +45,9 @@ PR [#120](https://github.com/Elmorralito/papita-terraform-proxmox-lab/pull/120) 
 - **Stale guest still present:** `VM 1001` (`stopped` on `pve-004`).
 - **TrueNAS NFS backup mount:** `truenas-nfs-logs` (`172.16.0.236:/mnt/main_data_storage/logs`) is already mounted on `pve-001` at `/mnt/pve/truenas-nfs-logs` (including `papita-k8s-maintenance/`).
 - **Token ACLs (`svcpve@pve`):**
-  - Cleared `/vms/242`–`/vms/246` `MCPGuestAgentFileRead` overrides (`svcpve@pve!cursor` now lists all `13` guests).
+  - Cleared `/vms/242`–`/vms/246` `MCPGuestAgentFileRead` overrides (`243`–`246` and `CT 230` are now visible to `pve_list_guests`).
   - Created role `MCPGuestAgentExec` (`VM.GuestAgent.Unrestricted`), granted on `/vms/242` only (`propagate=0`) to both `svcpve@pve` and `svcpve@pve!cursor`.
-  - **Caught ACL masking quirk on `VM 242`:** `pve_get_guest_config` on `VM 242` currently returns `HTTP 403 (/vms/242, VM.Audit)` because the explicit `/vms/242` entry (`MCPGuestAgentExec`) masks `MCPAgentRead` inherited from `/` for `svcpve@pve!cursor` (grant `MCPAgentRead` on `/vms/242` too if `pve_get_guest_config` is needed on `242`).
+  - **Caught ACL masking quirk on `VM 242`:** Because `svcpve@pve` now has an explicit `/vms/242` ACL entry (`MCPGuestAgentExec` only), it masks `MCPAgentRead` inherited from `/` on `/vms/242` for all `privsep=1` tokens on `svcpve@pve`: `pve_get_guest_config` on `242` returns `HTTP 403 (/vms/242, VM.Audit)` and `pve_list_guests` via `svcpve@pve!antigravity` returns `12` guests (`242` hidden). Grant `MCPAgentRead` on `/vms/242` to user `svcpve@pve` (and to `svcpve@pve!cursor` if `pve_get_guest_config` is needed on `242`).
   - Enabled `privsep=1` on `cursor` and `antigravity` tokens (`antigravity` pinned to `MCPAgent` + `MCPAgentRead` at `/`; no exec on `/vms/242`).
   - Backups saved on `pve-001`: `/root/acl-backup-20261206-*` and `/root/roles-backup-20261206-*`.
 
@@ -87,7 +87,7 @@ PR [#120](https://github.com/Elmorralito/papita-terraform-proxmox-lab/pull/120) 
 
 ## 4. Ordered Remaining Work
 
-1. **Finish etcd protection (Phase 0 prereq):** Resolve `k8s-cp-01` SSH access (`k8sadmin` vs `CT 232` `nkwn` key vs console key), copy `/var/lib/etcd/pre-phase0-20261206.db` off `k8s-cp-01` to `/mnt/pve/truenas-nfs-logs/papita-k8s-maintenance/` (on `pve-001` / TrueNAS), verify SHA-256 `c5d3ba5c…01e0`, remove local `0`-byte `~/.papita-backups/phase0/pre-phase0-20261206.db`, and install recurring etcd backup cron. _(Optional: restore `MCPAgentRead` on `/vms/242` for `svcpve@pve!cursor` so `pve_get_guest_config` works alongside `pve_guest_exec`.)_
+1. **Finish etcd protection (Phase 0 prereq):** Resolve `k8s-cp-01` SSH access (`k8sadmin` vs `CT 232` `nkwn` key vs console key), copy `/var/lib/etcd/pre-phase0-20261206.db` off `k8s-cp-01` to `/mnt/pve/truenas-nfs-logs/papita-k8s-maintenance/` (on `pve-001` / TrueNAS), verify SHA-256 `c5d3ba5c…01e0`, remove local `0`-byte `~/.papita-backups/phase0/pre-phase0-20261206.db`, and install recurring etcd backup cron. _(Also restore `MCPAgentRead` on `/vms/242` for user `svcpve@pve` — and `svcpve@pve!cursor` if needed — so `242` is visible in `pve_list_guests` / `pve_get_guest_config` alongside `pve_guest_exec`.)_
 2. **Retire & stop `worker-04` (`248`), `worker-05` (`249`), `cp-02` (`243`), and `worker-03` (`247`) first:** Run `kubeadm reset -f` + stop `kubelet` + `kubectl delete node` for `248`/`249`, then stop `243`/`247`/`248`/`249` in PVE HA so `pve-003` and `pve-004` reclaim ~36 GiB guest RAM before any `20 GiB` worker resize.
 3. **Rolling migrate & resize `worker-02` (`246`) first, then `worker-01` (`245`):** Drain `worker-02` → update PVE HA rule/state & move `pve-003 → pve-004` → resize `6c / 20 GiB` → start & uncordon → then drain `worker-01` (prod singletons move once onto a `20 GiB` node) → HA move `pve-001 → pve-003` → resize `8c / 20 GiB` → start & uncordon.
 4. **Verify `plan-live (k8s-ha)` and apply Terraform:** Open a PR touching `stacks/k8s-ha/infra` (so CI runs `plan-live (k8s-ha)`), verify the plan only destroys `243/244/247/248/249` and adopts `242/245/246` cleanly (plus note `cp-01` `2c→4c` CPU change and `VM 1001` removal), then run `atlantis apply`. Persist `ingress-nginx` / `backend` / `frontend` `kubectl` drift and clean up `nfs-csi` Helm state.
