@@ -503,20 +503,23 @@ _Justification:_ (1) `vm:244` is already in HA `error` state and `pve-001`/`pve-
 
 ## 11. Execution Status (Snapshot `2026-12-06`)
 
-Execution is tracked in [#127](https://github.com/Elmorralito/papita-terraform-proxmox-lab/issues/127). This section records what was observed on the live cluster at the time of the snapshot, so the next phase starts from facts rather than from the `2026-12-04` plan.
+Execution is tracked in [#127](https://github.com/Elmorralito/papita-terraform-proxmox-lab/issues/127) and detailed in **[docs/MIGRATION-STATE.md](../MIGRATION-STATE.md)** (`2026-12-06 ~22:32 UTC`). Phase 0 is **in progress (~60%)**; Phase 1 is **not started**.
 
-| Item                 | Planned (§8.2 / §9)                                  | Observed `2026-12-06` (~16:10 ET)                                                                                                                            |
-| -------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Control plane        | 1 × `k8s-cp-01` (`pve-001` `local-lvm`)              | `k8s-cp-01` and `k8s-cp-02` `Ready`; `k8s-cp-03` (172.16.30.23) `NotReady`                                                                                  |
-| Workers              | 2 × PVE-HA workers (`01` 8c/20G, `02` 6c/20G)        | 5 workers `Ready` (`k8s-worker-03`–`05` on Debian 13 / containerd 1.7.24, 43 days old)                                                                      |
-| Argo CD / ESO        | Installed in Phase 1                                 | No `argocd` or `external-secrets` namespace                                                                                                                  |
-| `papita-eso` user    | Created in `stacks/aws-bootstrap`                    | Not in code                                                                                                                                                  |
-| Piggies prod/preprod | Argo `Application`s (manual / auto sync)             | Still deployed by the push pipeline (`piggies-vetpharma` rev 88, `piggies-vetpharma-preprod` rev 95)                                                         |
-| Chart readiness      | `migrate-job` fixed; `smoke-job`; `values.*.image`   | `migrate-job.yaml` still sets `ttlSecondsAfterFinished: 600`; no smoke job, no `values.prod.image.yaml`                                                      |
-| `nfs-csi`            | Healthy (storage for workers)                        | Helm release `failed` (rev 4, 2026-11-03)                                                                                                                    |
+| Item                       | Planned (§8.2 / §9)                                | Observed `2026-12-06 ~22:32 UTC`                                                                                                                                                                    |
+| -------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Control plane & `etcd`     | 1 × `k8s-cp-01` (`4c/4G`, `pve-001` `local-lvm`)   | `k8s-cp-01` (`242`, `2c/4G`) sole `Ready` CP & sole `etcd` member (`kube-vip` `.10`). `cp-03` (`244`, HA `error`/stopped) & `cp-02` (`243`, running, `kubelet` stopped) removed from K8s & `etcd`  |
+| `etcd` backup              | Snapshot off-box + recurring cron                  | Snapshot on `k8s-cp-01` only (`pre-phase0-20261206.db`, `18.7 MB`, SHA-256 `c5d3ba5c…01e0`); off-box copy to `truenas-nfs-logs` blocked on SSH key to `.21`; no recurring cron yet                |
+| Workers                    | 2 × PVE-HA (`01` `8c/20G` on `003`, `02` `6c/20G` on `004`) | `worker-01` (`245` on `pve-001`, `4c/8G`) & `worker-02` (`246` on `pve-003`, `4c/8G`) `Ready` (not yet moved/resized); `worker-03` (`247`) retired from K8s; `04` (`248`) & `05` (`249`) drained only |
+| `k8s-ha` Terraform state   | Applied to `1×CP + 2×20G` (`full` default)         | `main` HCL updated by PR #120/#121, **but `atlantis-apply` failed on `misc-core` (`47371737239`/`47372038590`) before `k8s-ha` ran** — S3 state still holds `242`–`249`                         |
+| PVE token ACLs             | Clear `/vms/242`–`246` & `/vms/230` overrides      | `/vms/242`–`246` overrides cleared (`13` guests visible); `MCPGuestAgentExec` granted on `/vms/242` only; `privsep=1` set on `cursor` & `antigravity` tokens                                        |
+| `nfs-csi`                  | Healthy (storage for workers)                      | Provisioner Pod `Running` & binding PVCs (after rollback to rev 2 template); Helm release metadata shows rev `5` `failed` (immutable `PV`/`PVC` fields)                                               |
+| Argo CD / ESO / AWS        | Installed in Phase 1                               | No `argocd` or `external-secrets` namespace; `papita-eso` IAM user not yet in `stacks/aws-bootstrap/infra/main.tf`                                                                                  |
+| Piggies prod (`rev 88`)    | Push pipeline until Phase 2/3                      | Healthy (`1.41.0`) on `CT 230`; live `kubectl` drift: `backend` `2/2`, `frontend` `nodeSelector` removed, `ingress-nginx` `2/2` with topology spread                                                |
+| Piggies preprod (`rev 95`) | Auto-sync in Phase 1                               | **Degraded / left down** per operator instruction after drain wiped `emptyDir` Postgres (partial Dec 4 dump restore failed at `role "piggies_app"` missing, Alembic `0107`, backend `503`)           |
+| Chart readiness            | `migrate-job` fixed; `smoke-job`; `values.*.image` | `migrate-job.yaml` still uses `{{ .Release.Revision }}` + `ttlSecondsAfterFinished: 600`; no `smoke-job.yaml`, `external-secrets.yaml`, or `values.*.image.yaml`                                   |
 
 **Implications for the next steps:**
 
-1. **Phase 0 is not complete.** The `k8s-cp-03` decision and the `nfs-csi` fix come first, because worker moves depend on NFS-backed storage.
-2. **Phase 1 code has not started.** The Piggies chart and the hub addons still need the changes listed in §5.2.
-3. **Phase 3 must not start** until Phase 2 is green. Prod remains on the push pipeline until then.
+1. **Finish Phase 0 first:** Copy the `etcd` snapshot off `cp-01`, `kubeadm reset` + delete K8s Nodes `worker-04`/`05`, roll `worker-01`/`02` move+resize one at a time, then inspect CI `plan-live (k8s-ha)` and run `atlantis apply` to destroy `243/244/247/248/249`.
+2. **Re-scope Phase 1 around preprod:** Decide whether to recover preprod Postgres before enabling `piggies-preprod` auto-sync, or proceed with ESO/Argo CD bootstrap while keeping `piggies-preprod` paused.
+3. **Phase 3 remains gated** on Phase 2 green validation. See [docs/MIGRATION-STATE.md](../MIGRATION-STATE.md) for the full runbook state.

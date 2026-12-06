@@ -2,7 +2,9 @@
 
 Hub IaC for a multi-node Kubernetes cluster on the existing Proxmox VE 9 cluster. Terraform owns VMs, placement, shared disks, cloud-init prep, and PVE HA resources. **kubeadm init/join, CNI, CSI, and ingress stay out of band.**
 
-## Ops status (verified 2026-09-23)
+## Ops status (target vs. live migration)
+
+> **Live migration in progress (`2026-12-06`):** The tables below describe the **target** `1×CP + 2×20G` redesign merged in PR [#121](https://github.com/Elmorralito/papita-terraform-proxmox-lab/pull/121), whose `atlantis-apply` has not executed yet on `k8s-ha`. For exact live cluster, VM, and Phase 0–3 status, see **[docs/MIGRATION-STATE.md](./MIGRATION-STATE.md)** and [#127](https://github.com/Elmorralito/papita-terraform-proxmox-lab/issues/127).
 
 | Item                     | Status                                                                                                                                 |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
