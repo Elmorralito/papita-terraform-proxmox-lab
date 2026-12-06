@@ -1,9 +1,10 @@
 # Argo CD GitOps & `k8s-ha` Topology Migration State
 
-**Snapshot:** `2026-12-06 ~22:32 UTC` (`17:32 ET`)
+**Snapshot:** `2026-12-06 ~22:50 UTC` (`17:50 ET`)
 **Tracking epic:** [#127](https://github.com/Elmorralito/papita-terraform-proxmox-lab/issues/127)
 **Design & target plan:** [docs/research/argocd-gitops-and-topology-redesign.md](./research/argocd-gitops-and-topology-redesign.md)
 **Companion state docs:**
+
 - PVE Ops & MCP (`papita-proxmox-lab`): `docs/MIGRATION-STATE.md`
 - App & Helm (`Piggies-VetPharma-Track`): `docs/MIGRATION-STATE.md`
 
@@ -11,12 +12,12 @@
 
 ## 1. Phase Progress Summary
 
-| Phase | Name | Status | Summary |
-| ----- | ---- | ------ | ------- |
-| **0** | Topology Redesign & Recovery | **In progress (~60%)** | `cp-03`/`cp-02`/`worker-03` retired from K8s & etcd; `worker-04`/`05` drained only; `nfs-csi` provisioner running (rev 5 failed); PVE ACLs updated; etcd snapshot not yet copied off `cp-01`; `worker-01`/`02` not yet migrated/resized; `k8s-ha` Terraform apply not yet run |
-| **1** | ESO, Argo CD & Preprod Parallel-Run | **Blocked / Not started** | Waiting on Phase 0 completion **and** preprod DB recovery decision (operator left preprod down); no `argocd` or `external-secrets` namespace; `papita-eso` not in `stacks/aws-bootstrap` |
-| **2** | Prod Adoption & Shadow Validation | **Not started** | Prod (`piggies-vetpharma`, Helm rev `88`) remains on push CI (`papita-helm-deploy.yml`) |
-| **3** | Retire Push Pipeline | **Not started** | Cannot start until Phase 2 is green |
+| Phase | Name                                | Status                    | Summary                                                                                                                                                                                                                                                                       |
+| ----- | ----------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **0** | Topology Redesign & Recovery        | **In progress (~60%)**    | `cp-03`/`cp-02`/`worker-03` retired from K8s & etcd; `worker-04`/`05` drained only; `nfs-csi` provisioner running (rev 5 failed); PVE ACLs updated; etcd snapshot not yet copied off `cp-01`; `worker-01`/`02` not yet migrated/resized; `k8s-ha` Terraform apply not yet run |
+| **1** | ESO, Argo CD & Preprod Parallel-Run | **Blocked / Not started** | Waiting on Phase 0 completion **and** preprod DB recovery decision (operator left preprod down); no `argocd` or `external-secrets` namespace; `papita-eso` not in `stacks/aws-bootstrap`                                                                                      |
+| **2** | Prod Adoption & Shadow Validation   | **Not started**           | Prod (`piggies-vetpharma`, Helm rev `88`) remains on push CI (`papita-helm-deploy.yml`)                                                                                                                                                                                       |
+| **3** | Retire Push Pipeline                | **Not started**           | Cannot start until Phase 2 is green                                                                                                                                                                                                                                           |
 
 ---
 
@@ -34,34 +35,43 @@ PR [#120](https://github.com/Elmorralito/papita-terraform-proxmox-lab/pull/120) 
 
 ### 3.1 Proxmox Cluster (`pvecm-oldtimers`, PVE `9.2.2`)
 
-- **Nodes:** `pve-001` (`.101`), `pve-003` (`.103`), `pve-004` (`.104`) all `online` and quorate with QDevice (`172.16.0.99:5403`). HA `shutdown_policy = freeze` (`LRM` active on all 3 nodes).
+- **Nodes & host RAM headroom (`pve_get_node_status`):**
+  - `pve-001` (`.101`): `online`, `31.04 GiB` physical (`10.97 GiB` used, **`20.07 GiB` available**).
+  - `pve-003` (`.103`): `online`, `31.09 GiB` physical (`11.07 GiB` used, **`20.02 GiB` available**). Currently runs `243` (`cp-02`, `2 GiB` live config), `246` (`worker-02`, `8 GiB`), and `249` (`worker-05`, `12 GiB`).
+  - `pve-004` (`.104`): `online`, `31.03 GiB` physical (`6.61 GiB` used, **`24.42 GiB` available**). Currently runs `247` (`worker-03`, `12 GiB`) and `248` (`worker-04`, `12 GiB`).
+  - **Ordering impact:** Resizing `245`/`246` to `20 GiB` **before** stopping `243`/`247`/`248`/`249` risks host RAM overcommit on `pve-003` and `pve-004`. Retire and stop `243`/`247`/`248`/`249` first (~36 GiB guest RAM reclaimed).
+  - All three nodes are quorate with QDevice (`172.16.0.99:5403`); HA `shutdown_policy = freeze` (`LRM` active on all 3 nodes).
 - **Keepers on `pve-001`:** `CT 230` (`misc-core-postgres`, `truenas-nfs-main`, running), `CT 231` (`k8s-monitor`, `truenas-nfs-main`, running), `CT 232` (`papita-lab-runner`, `local-lvm`, running). `VM 9000` template on `pve-001`.
 - **Stale guest still present:** `VM 1001` (`stopped` on `pve-004`).
+- **TrueNAS NFS backup mount:** `truenas-nfs-logs` (`172.16.0.236:/mnt/main_data_storage/logs`) is already mounted on `pve-001` at `/mnt/pve/truenas-nfs-logs` (including `papita-k8s-maintenance/`).
 - **Token ACLs (`svcpve@pve`):**
   - Cleared `/vms/242`–`/vms/246` `MCPGuestAgentFileRead` overrides (`svcpve@pve!cursor` now lists all `13` guests).
   - Created role `MCPGuestAgentExec` (`VM.GuestAgent.Unrestricted`), granted on `/vms/242` only (`propagate=0`) to both `svcpve@pve` and `svcpve@pve!cursor`.
+  - **Caught ACL masking quirk on `VM 242`:** `pve_get_guest_config` on `VM 242` currently returns `HTTP 403 (/vms/242, VM.Audit)` because the explicit `/vms/242` entry (`MCPGuestAgentExec`) masks `MCPAgentRead` inherited from `/` for `svcpve@pve!cursor` (grant `MCPAgentRead` on `/vms/242` too if `pve_get_guest_config` is needed on `242`).
   - Enabled `privsep=1` on `cursor` and `antigravity` tokens (`antigravity` pinned to `MCPAgent` + `MCPAgentRead` at `/`; no exec on `/vms/242`).
   - Backups saved on `pve-001`: `/root/acl-backup-20261206-*` and `/root/roles-backup-20261206-*`.
 
 ### 3.2 Kubernetes Cluster (`k8s-ha`, v1.32.0, API VIP `172.16.30.10:6443`)
 
-| VMID | Guest / Node | PVE Node (Live) | PVE Status / Alloc | K8s / etcd Status | Next Action |
-| ---: | ------------ | --------------- | ------------------ | ----------------- | ----------- |
-| `242` | `k8s-cp-01` | `pve-001` | `running`, `2c / 4 GiB` (`local-lvm`) | `Ready`, sole `etcd` member, `kube-vip` `.10` | Target HCL sets `4c / 4 GiB` (`max_relocate=0`); copy etcd snapshot off-box first |
-| `243` | `k8s-cp-02` | `pve-003` | `running`, `2c / 4 GiB` | Removed from `etcd` & K8s (`kubelet` stopped) | Destroy via `k8s-ha` Terraform apply |
-| `244` | `k8s-cp-03` | `pve-001` (rule `pve-004`) | `stopped` (HA `crm_state: error`) | Removed from `etcd` & K8s | Destroy via `k8s-ha` Terraform apply |
-| `245` | `k8s-worker-01` | `pve-001` | `running`, `4c / 8 GiB` | `Ready` | Rolling drain → move `pve-001 → pve-003` → resize `8c / 20 GiB` → uncordon |
-| `246` | `k8s-worker-02` | `pve-003` | `running`, `4c / 8 GiB` | `Ready` | Rolling drain → move `pve-003 → pve-004` → resize `6c / 20 GiB` → uncordon |
-| `247` | `k8s-worker-03` | `pve-004` | `running`, `6c / 12 GiB` | Retired (`kubelet` stopped, Node deleted) | Destroy via `k8s-ha` Terraform apply (returns when 4th PVE node joins) |
-| `248` | `k8s-worker-04` | `pve-004` | `running`, `6c / 12 GiB` | `Ready,SchedulingDisabled` (drained) | `kubeadm reset -f`, stop `kubelet`, `kubectl delete node`, then Terraform destroy |
-| `249` | `k8s-worker-05` | `pve-003` | `running`, `6c / 12 GiB` | `Ready,SchedulingDisabled` (drained) | `kubeadm reset -f`, stop `kubelet`, `kubectl delete node`, then Terraform destroy |
+|  VMID | Guest / Node    | PVE Node (Live)            | PVE Status / Alloc                           | K8s / etcd Status                             | Next Action                                                                                                     |
+| ----: | --------------- | -------------------------- | -------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `242` | `k8s-cp-01`     | `pve-001`                  | `running`, `2c / 4 GiB` (`local-lvm`)        | `Ready`, sole `etcd` member, `kube-vip` `.10` | Target HCL sets `4c / 4 GiB` (`max_relocate=0`); copy etcd snapshot off-box first                               |
+| `243` | `k8s-cp-02`     | `pve-003`                  | `running`, `2c / 4 GiB`                      | Removed from `etcd` & K8s (`kubelet` stopped) | Destroy via `k8s-ha` Terraform apply                                                                            |
+| `244` | `k8s-cp-03`     | `pve-001` (rule `pve-004`) | `stopped` (HA `crm_state: error`)            | Removed from `etcd` & K8s                     | Destroy via `k8s-ha` Terraform apply                                                                            |
+| `245` | `k8s-worker-01` | `pve-001`                  | `running`, `4c / 8 GiB` (`truenas-nfs-main`) | `Ready` (`1195m` CPU / `1714 MiB` req)        | Drain second (holds prod singletons) → HA move `pve-001 → pve-003` → resize `8c / 20 GiB` → uncordon            |
+| `246` | `k8s-worker-02` | `pve-003`                  | `running`, `4c / 8 GiB` (`truenas-nfs-main`) | `Ready` (`860m` CPU / `1850 MiB` req)         | Drain **first** → HA move `pve-003 → pve-004` → resize `6c / 20 GiB` → uncordon                                 |
+| `247` | `k8s-worker-03` | `pve-004`                  | `running`, `6c / 12 GiB`                     | Retired (`kubelet` stopped, Node deleted)     | Stop in PVE HA first to free RAM, then destroy via `k8s-ha` Terraform apply (returns with 4th PVE node)         |
+| `248` | `k8s-worker-04` | `pve-004`                  | `running`, `6c / 12 GiB`                     | `Ready,SchedulingDisabled` (drained)          | `kubeadm reset -f`, stop `kubelet`, `kubectl delete node`, stop in PVE HA before worker resize, then TF destroy |
+| `249` | `k8s-worker-05` | `pve-003`                  | `running`, `6c / 12 GiB`                     | `Ready,SchedulingDisabled` (drained)          | `kubeadm reset -f`, stop `kubelet`, `kubectl delete node`, stop in PVE HA before worker resize, then TF destroy |
 
-**Single-CP & etcd backup warning:**
+**Single-CP, etcd backup, and rolling-worker warnings:**
 
 - `etcd` now has **1 member (`k8s-cp-01`)** — zero control-plane fault tolerance.
-- Verified snapshot `/var/lib/etcd/pre-phase0-20261206.db` (`18.7 MB`, SHA-256 `c5d3ba5cf90aaf08f6c75cf89cc93c7f12214f588c76b11c88dfac35066801e0`) exists **on `k8s-cp-01` only**. Copy off-box to `truenas-nfs-logs` is blocked on SSH public key authorization to `172.16.30.21` (`ubuntu` user).
+- Verified snapshot `/var/lib/etcd/pre-phase0-20261206.db` (`18.7 MB`, SHA-256 `c5d3ba5cf90aaf08f6c75cf89cc93c7f12214f588c76b11c88dfac35066801e0`) exists **on `k8s-cp-01` only**.
+- **SSH access mismatch:** `stacks/k8s-ha/infra/main.tf` & `variables.tf` set `ansible_user = "k8sadmin"` and `/home/nkwn/.ssh/id_ed25519.pub` (`CT 232` `papita-lab-runner`), while `pve_get_guest_config` on `245`/`246` shows `ciuser = ubuntu` (`cicustom`) and Mac `~/.ssh/id_ed25519_*` keys fail `Permission denied (publickey)` on `ubuntu@172.16.30.21` and `ubuntu@172.16.30.32`. Off-box copy to `/mnt/pve/truenas-nfs-logs/papita-k8s-maintenance/` is waiting on confirming the active SSH user/key on `.21` (e.g., `k8sadmin`, `CT 232` runner key, or console-added key).
 - Workstation `~/.papita-backups/phase0/pre-phase0-20261206.db` is an empty `0`-byte placeholder left over from a failed copy attempt (delete safely).
 - Recurring `etcdctl snapshot save` cron to `truenas-nfs-logs` is not yet installed.
+- **Worker storage, HA rules, and rolling fit:** Both `245` (`worker-01`) and `246` (`worker-02`) store disks on shared `truenas-nfs-main` and carry PVE HA node-affinity rules (`k8s-worker-245` prefers `pve-001`, `k8s-worker-246` prefers `pve-003`), so moving and offline-resizing requires updating PVE HA state/rules (`ha-manager`) rather than only `qm migrate`. Combined pod requests fit on a single `8 GiB` worker (`3564 MiB / 8029 MiB` allocatable; live RAM `2107 MiB + 2656 MiB`), but `worker-01` currently holds all prod singletons (`frontend`, `redis`, `k8s-public-gw`, `envoy`, `hatchet-lite`) while `worker-02` holds `worker-heavy`, `worker-realtime`, and `nfs-csi`. Moving & resizing **`worker-02` (`246`) to `pve-004` (`6c/20 GiB`) first** ensures `worker-01` drains once onto a `20 GiB` node.
 
 ### 3.3 Addons, Workloads, and Live `kubectl` Drift
 
@@ -77,8 +87,8 @@ PR [#120](https://github.com/Elmorralito/papita-terraform-proxmox-lab/pull/120) 
 
 ## 4. Ordered Remaining Work
 
-1. **Finish etcd protection (Phase 0 prereq):** Copy `/var/lib/etcd/pre-phase0-20261206.db` off `k8s-cp-01` to `truenas-nfs-logs`, verify SHA-256 `c5d3ba5c…01e0`, remove local `0`-byte `~/.papita-backups/phase0/pre-phase0-20261206.db`, and install recurring etcd backup cron.
-2. **Retire `worker-04` (`248`) and `worker-05` (`249`) in K8s:** Run `kubeadm reset -f` + stop `kubelet` + `kubectl delete node` for both.
-3. **Rolling migrate & resize `worker-01` (`245`) and `worker-02` (`246`):** One at a time (drain → move to target PVE host `pve-003`/`pve-004` → resize `8c/20G` and `6c/20G` → uncordon) so `k8s-ha` stays online without a simultaneous worker restart.
+1. **Finish etcd protection (Phase 0 prereq):** Resolve `k8s-cp-01` SSH access (`k8sadmin` vs `CT 232` `nkwn` key vs console key), copy `/var/lib/etcd/pre-phase0-20261206.db` off `k8s-cp-01` to `/mnt/pve/truenas-nfs-logs/papita-k8s-maintenance/` (on `pve-001` / TrueNAS), verify SHA-256 `c5d3ba5c…01e0`, remove local `0`-byte `~/.papita-backups/phase0/pre-phase0-20261206.db`, and install recurring etcd backup cron. _(Optional: restore `MCPAgentRead` on `/vms/242` for `svcpve@pve!cursor` so `pve_get_guest_config` works alongside `pve_guest_exec`.)_
+2. **Retire & stop `worker-04` (`248`), `worker-05` (`249`), `cp-02` (`243`), and `worker-03` (`247`) first:** Run `kubeadm reset -f` + stop `kubelet` + `kubectl delete node` for `248`/`249`, then stop `243`/`247`/`248`/`249` in PVE HA so `pve-003` and `pve-004` reclaim ~36 GiB guest RAM before any `20 GiB` worker resize.
+3. **Rolling migrate & resize `worker-02` (`246`) first, then `worker-01` (`245`):** Drain `worker-02` → update PVE HA rule/state & move `pve-003 → pve-004` → resize `6c / 20 GiB` → start & uncordon → then drain `worker-01` (prod singletons move once onto a `20 GiB` node) → HA move `pve-001 → pve-003` → resize `8c / 20 GiB` → start & uncordon.
 4. **Verify `plan-live (k8s-ha)` and apply Terraform:** Open a PR touching `stacks/k8s-ha/infra` (so CI runs `plan-live (k8s-ha)`), verify the plan only destroys `243/244/247/248/249` and adopts `242/245/246` cleanly (plus note `cp-01` `2c→4c` CPU change and `VM 1001` removal), then run `atlantis apply`. Persist `ingress-nginx` / `backend` / `frontend` `kubectl` drift and clean up `nfs-csi` Helm state.
 5. **Phase 1 (with preprod scope decision):** Apply `stacks/aws-bootstrap` (`papita-eso` + SSM boundary), seed SSM parameters, install ESO + Argo CD, sync `k8s-monitor` Prometheus scrape jobs (and drop `.102`), prepare Piggies chart, and decide whether to recover preprod Postgres before enabling the `piggies-preprod` Argo `Application` or proceed to Phase 2 (`piggies-prod` manual sync) with preprod paused.
