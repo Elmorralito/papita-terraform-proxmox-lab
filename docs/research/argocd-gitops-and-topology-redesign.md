@@ -1,6 +1,6 @@
 # Argo CD GitOps Migration & `k8s-ha` Topology Redesign
 
-**Status:** Research & Decisions Locked (§9, `2026-12-04`); ready for issue/PR execution
+**Status:** Research & Decisions Locked (§9, `2026-12-04`); execution tracked in [#127](https://github.com/Elmorralito/papita-terraform-proxmox-lab/issues/127). Code for topology (#121) and cluster-facts cleanup (#120) is merged; the live cutover (§8.2) has not run yet (see §11).
 
 **Repos covered:** [`Elmorralito/papita-terraform-proxmox-lab`](https://github.com/Elmorralito/papita-terraform-proxmox-lab) (hub) · [`Elmorralito/Piggies-VetPharma-Track`](https://github.com/Elmorralito/Piggies-VetPharma-Track) (app) · [`Elmorralito/papita-proxmox-lab`](https://github.com/Elmorralito/papita-proxmox-lab) (PVE ops/monitoring)
 
@@ -498,3 +498,25 @@ _Justification:_ (1) `vm:244` is already in HA `error` state and `pve-001`/`pve-
 5. **`k8s-monitor`: Add Argo CD Prometheus scrape jobs, alert rules, and remove `.102`** — Update `stacks/k8s-monitor/addons/prometheus/` and sync `papita-proxmox-lab/deploy/setup/misc/monitoring/k8s-monitor/prometheus/prometheus.yml` (incl. missing `hatchet-lite` job). _(Repo: `papita-terraform-proxmox-lab` + `papita-proxmox-lab`)_
 6. **`helm`: Prepare Piggies chart for Argo CD & ESO (`migrate-job`, `PostSync` smoke, `ExternalSecret`s, image overlays)** — Fix `migrate-job.yaml`, add `smoke-job.yaml`, `external-secrets.yaml`, `values.{preprod,prod}.image.yaml`, and `public-edge-smoke.yml`, and extend `test_helm_values_invariants.py`. _(Repo: `Piggies-VetPharma-Track`)_
 7. **`ci`: Switch `docker-release.yml` to GitOps image PR bumps and retire push `papita-helm-deploy`** — Replace hub `repository_dispatch` prod upgrade with PR-gated image tag bump, keep `reusable-helm.yml` `use_fixture: true` lint/template, and delete `github-deploy-piggies` + `PAPITA_K8S_KUBECONFIG`. _(Repo: `Piggies-VetPharma-Track` + `papita-terraform-proxmox-lab`)_
+
+---
+
+## 11. Execution Status (Snapshot `2026-12-06`)
+
+Execution is tracked in [#127](https://github.com/Elmorralito/papita-terraform-proxmox-lab/issues/127). This section records what was observed on the live cluster at the time of the snapshot, so the next phase starts from facts rather than from the `2026-12-04` plan.
+
+| Item                 | Planned (§8.2 / §9)                                  | Observed `2026-12-06` (~16:10 ET)                                                                                                                            |
+| -------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Control plane        | 1 × `k8s-cp-01` (`pve-001` `local-lvm`)              | `k8s-cp-01` and `k8s-cp-02` `Ready`; `k8s-cp-03` (172.16.30.23) `NotReady`                                                                                  |
+| Workers              | 2 × PVE-HA workers (`01` 8c/20G, `02` 6c/20G)        | 5 workers `Ready` (`k8s-worker-03`–`05` on Debian 13 / containerd 1.7.24, 43 days old)                                                                      |
+| Argo CD / ESO        | Installed in Phase 1                                 | No `argocd` or `external-secrets` namespace                                                                                                                  |
+| `papita-eso` user    | Created in `stacks/aws-bootstrap`                    | Not in code                                                                                                                                                  |
+| Piggies prod/preprod | Argo `Application`s (manual / auto sync)             | Still deployed by the push pipeline (`piggies-vetpharma` rev 88, `piggies-vetpharma-preprod` rev 95)                                                         |
+| Chart readiness      | `migrate-job` fixed; `smoke-job`; `values.*.image`   | `migrate-job.yaml` still sets `ttlSecondsAfterFinished: 600`; no smoke job, no `values.prod.image.yaml`                                                      |
+| `nfs-csi`            | Healthy (storage for workers)                        | Helm release `failed` (rev 4, 2026-11-03)                                                                                                                    |
+
+**Implications for the next steps:**
+
+1. **Phase 0 is not complete.** The `k8s-cp-03` decision and the `nfs-csi` fix come first, because worker moves depend on NFS-backed storage.
+2. **Phase 1 code has not started.** The Piggies chart and the hub addons still need the changes listed in §5.2.
+3. **Phase 3 must not start** until Phase 2 is green. Prod remains on the push pipeline until then.
