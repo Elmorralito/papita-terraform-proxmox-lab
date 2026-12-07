@@ -12,8 +12,8 @@
 #   - workers (optional): /usr/lib/cni → /opt/cni/bin symlink
 set -euo pipefail
 
-CP_HOSTS="${CP_HOSTS:-172.16.30.21 172.16.30.22 172.16.30.23}"
-WORKER_HOSTS="${WORKER_HOSTS:-172.16.30.31 172.16.30.32 172.16.30.33 172.16.30.34 172.16.30.35}"
+CP_HOSTS="${CP_HOSTS:-172.16.30.21}"
+WORKER_HOSTS="${WORKER_HOSTS:-172.16.30.31 172.16.30.32}"
 SSH_USER="${SSH_USER:-k8sadmin}"
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=12 -o StrictHostKeyChecking=accept-new)
 

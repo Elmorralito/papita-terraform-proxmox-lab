@@ -1,6 +1,5 @@
-# Reusable Helm connector (push model).
-# Clients: lint/template only (ubuntu-latest, use_fixture=true).
-# Live upgrade: hub only via dispatch-helm-deploy.yml on papita-lab.
+# Reusable Helm connector (CI lint/template only — live deploys moved to Argo CD GitOps).
+# Runs on ubuntu-latest with use_fixture=true; zero cluster credentials required.
 
 name: reusable-helm
 
@@ -19,12 +18,12 @@ on:
         required: false
         default: ".papita/helm.yaml"
       command:
-        description: lint | template | upgrade
+        description: lint | template (live upgrade retired in favor of Argo CD)
         type: string
         required: false
         default: lint
       use_fixture:
-        description: true = no cluster touch (lint/template). false = live (hub only).
+        description: Must be true (lint/template only; no cluster access).
         type: boolean
         required: false
         default: true
@@ -45,12 +44,6 @@ on:
         type: string
         required: false
         default: "3.16.4"
-      helm_upgrade_timeout:
-        description: >-
-          helm --wait timeout (pre-upgrade migrate Job can exceed 10m on cold GHCR pulls).
-        type: string
-        required: false
-        default: "20m"
     secrets:
       PAPITA_CLIENT_READ_TOKEN:
         required: false
@@ -60,37 +53,24 @@ on:
         required: false
       PAPITA_HUB_READ_TOKEN:
         required: false
-      PAPITA_K8S_KUBECONFIG:
-        description: kubeconfig for k8s-ha (hub secret; deploy SA preferred)
-        required: false
 
 permissions:
   contents: read
 
 jobs:
   helm:
-    runs-on: ${{ inputs.use_fixture && 'ubuntu-latest' || fromJSON('["self-hosted","papita-lab"]') }}
-    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - name: Enforce hub-only live Helm
+      - name: Enforce fixture-only lint/template
         shell: bash
         env:
-          HUB_REPO: Elmorralito/papita-terraform-proxmox-lab
-          CALLER: ${{ github.repository }}
           COMMAND: ${{ inputs.command }}
           USE_FIXTURE: ${{ inputs.use_fixture }}
         run: |
           set -euo pipefail
-          if [[ "$CALLER" == "$HUB_REPO" ]]; then
-            echo "hub-owned run ok"
-            exit 0
-          fi
-          if [[ "$COMMAND" == "upgrade" || "$USE_FIXTURE" != "true" ]]; then
-            echo "::error::Live Helm upgrade runs only in ${HUB_REPO} (dispatch-helm-deploy.yml)."
-            exit 1
-          fi
-          if [[ "$COMMAND" != "lint" && "$COMMAND" != "template" ]]; then
-            echo "::error::Clients may only run lint or template."
+          if [[ "$USE_FIXTURE" != "true" || ( "$COMMAND" != "lint" && "$COMMAND" != "template" ) ]]; then
+            echo "::error::reusable-helm supports lint/template (use_fixture=true) only; live deploys run via Argo CD."
             exit 1
           fi
 
@@ -260,12 +240,12 @@ jobs:
           PY
 
       - name: Helm lint
-        if: inputs.command == 'lint' || inputs.command == 'template' || inputs.command == 'upgrade'
+        if: inputs.command == 'lint' || inputs.command == 'template'
         working-directory: ${{ steps.meta.outputs.chart_path }}
         run: helm lint .
 
       - name: Helm template
-        if: inputs.command == 'template' || inputs.command == 'lint' || inputs.command == 'upgrade'
+        if: inputs.command == 'template' || inputs.command == 'lint'
         env:
           VALUES: ${{ steps.meta.outputs.values_files }}
           SET_ARGS: ${{ steps.meta.outputs.set_args }}
@@ -284,75 +264,3 @@ jobs:
           done <<< "${SET_ARGS}"
           helm "${args[@]}" > /tmp/rendered.yaml
           echo "Rendered $(wc -l < /tmp/rendered.yaml) lines"
-
-      - name: Write kubeconfig
-        if: inputs.command == 'upgrade'
-        env:
-          KCFG: ${{ secrets.PAPITA_K8S_KUBECONFIG }}
-          NS: ${{ steps.meta.outputs.namespace }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${KCFG}" ]]; then
-            echo "::error::PAPITA_K8S_KUBECONFIG hub secret required for upgrade"
-            exit 1
-          fi
-          mkdir -p "$HOME/.kube"
-          printf '%s\n' "$KCFG" > "$HOME/.kube/config"
-          chmod 600 "$HOME/.kube/config"
-          # Deploy SA is namespace-scoped — cluster-info (kube-system) is Forbidden.
-          kubectl auth can-i get pods -n "$NS" --quiet
-          echo "kubeconfig ok for namespace $NS"
-
-      - name: Helm upgrade --install
-        if: inputs.command == 'upgrade'
-        env:
-          VALUES: ${{ steps.meta.outputs.values_files }}
-          SET_ARGS: ${{ steps.meta.outputs.set_args }}
-          HELM_UPGRADE_TIMEOUT: ${{ inputs.helm_upgrade_timeout }}
-        run: |
-          set -euo pipefail
-          timeout="${HELM_UPGRADE_TIMEOUT:-20m}"
-          args=(upgrade --install "${{ steps.meta.outputs.release }}" "${{ steps.meta.outputs.chart_path }}"
-            --namespace "${{ steps.meta.outputs.namespace }}"
-            --wait --timeout "${timeout}")
-          # Namespace must already exist (see stacks/k8s-ha/addons/helm-deploy/rbac-*.yaml).
-          # Deploy SA is namespace-scoped and cannot --create-namespace.
-          IFS=',' read -ra vfs <<< "${VALUES}"
-          for vf in "${vfs[@]}"; do
-            [[ -n "$vf" ]] || continue
-            args+=(-f "$vf")
-          done
-          while IFS= read -r line; do
-            [[ -n "$line" ]] || continue
-            args+=(--set-string "$line")
-          done <<< "${SET_ARGS}"
-          helm "${args[@]}"
-
-      - name: Rollout status
-        if: inputs.command == 'upgrade'
-        run: |
-          set -euo pipefail
-          ns="${{ steps.meta.outputs.namespace }}"
-          kubectl -n "$ns" rollout status deploy/piggies-vetpharma-backend --timeout=5m || true
-          kubectl -n "$ns" rollout status deploy/piggies-vetpharma-frontend --timeout=5m
-
-      - name: Post-upgrade smoke
-        if: inputs.command == 'upgrade'
-        env:
-          NS: ${{ steps.meta.outputs.namespace }}
-          RELEASE: ${{ steps.meta.outputs.release }}
-          SMOKE_PATH: ${{ steps.meta.outputs.smoke_path }}
-          INGRESS_HOST: ${{ steps.meta.outputs.ingress_host }}
-          PUBLIC_ORIGIN: ${{ steps.meta.outputs.public_origin }}
-        run: |
-          set -euo pipefail
-          script="consumer/deploy/scripts/post-helm-smoke.sh"
-          if [[ ! -f "$script" ]]; then
-            echo "No $script; skipping consumer smoke"
-            exit 0
-          fi
-          args=(--namespace "${NS}" --release "${RELEASE}")
-          [[ -n "${SMOKE_PATH}" ]] && args+=(--health-path "${SMOKE_PATH}")
-          [[ -n "${INGRESS_HOST}" ]] && args+=(--ingress-host "${INGRESS_HOST}")
-          [[ -n "${PUBLIC_ORIGIN}" ]] && args+=(--public-origin "${PUBLIC_ORIGIN}")
-          bash "$script" "${args[@]}"

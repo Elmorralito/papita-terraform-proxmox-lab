@@ -2,16 +2,18 @@
 
 Hub IaC for a multi-node Kubernetes cluster on the existing Proxmox VE 9 cluster. Terraform owns VMs, placement, shared disks, cloud-init prep, and PVE HA resources. **kubeadm init/join, CNI, CSI, and ingress stay out of band.**
 
-## Ops status (verified 2026-09-23)
+## Ops status (target vs. live migration)
 
-| Item                     | Status                                                                                                    |
-| ------------------------ | --------------------------------------------------------------------------------------------------------- |
-| Snippets on shared store | **Done** — `truenas-nfs-media` content includes `snippets`                                                |
-| Cloud-init template      | **Done** — VMID **9000** `debian-13-genericcloud` (rebuild script under `stacks/k8s-ha/scripts/`)         |
-| Target topology          | **[K8S-ARCHITECTURE.md](./K8S-ARCHITECTURE.md)** — kube-vip API VIP; 3× thin CP; 5× medium workers (full) |
-| API LB VMs 240/241       | **Retired** — replaced by kube-vip addon                                                                  |
-| MetalLB + ingress        | Ingress VIP `.50` unchanged                                                                               |
-| Scale in/out             | `stacks/k8s-ha/scripts/scale-capacity.sh` (`sizing_profile` full \| energy-save)                          |
+> **Live migration in progress (`2026-12-06`):** The tables below describe the **target** `1×CP + 2×20G` redesign merged in PR [#121](https://github.com/Elmorralito/papita-terraform-proxmox-lab/pull/121), whose `atlantis-apply` has not executed yet on `k8s-ha`. For exact live cluster, VM, and Phase 0–3 status, see **[docs/MIGRATION-STATE.md](./MIGRATION-STATE.md)** and [#127](https://github.com/Elmorralito/papita-terraform-proxmox-lab/issues/127).
+
+| Item                     | Status                                                                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Snippets on shared store | **Done** — `truenas-nfs-media` content includes `snippets`                                                                             |
+| Cloud-init template      | **Done** — VMID **9000** `debian-13-genericcloud` (rebuild script under `stacks/k8s-ha/scripts/`)                                      |
+| Target topology          | **[K8S-ARCHITECTURE.md](./K8S-ARCHITECTURE.md)** — kube-vip API VIP; 1× CP (`pve-001` `local-lvm`); 2× 20 GiB workers (`full` default) |
+| API LB VMs 240/241       | **Retired** — replaced by kube-vip addon                                                                                               |
+| MetalLB + ingress        | Ingress VIP `.50` / Envoy `.51`                                                                                                        |
+| Scale in/out             | `stacks/k8s-ha/scripts/scale-capacity.sh` (`sizing_profile` full \| energy-save)                                                       |
 
 ## Monitoring (external LXC)
 
@@ -22,25 +24,25 @@ addon bootstrap (`stacks/k8s-monitor/addons/` / `papita-proxmox-lab` monitoring 
 
 Deploy via PR comment **`atlantis apply`** ([docs/ATLANTIS.md](./ATLANTIS.md)); `k8s-ha` is a live Atlantis spoke. Migrate local state to S3 before the first CI apply if guests already exist (`stacks/k8s-ha/README.md`). kubeadm remains out of band.
 
-## Topology (planned)
+## Topology
 
-| Role           | Count | VMIDs    | LAN IPs        | Placement (full)                              |
-| -------------- | ----- | -------- | -------------- | --------------------------------------------- |
-| API VIP        | 1     | —        | `172.16.30.10` | kube-vip on control planes                    |
-| Control plane  | 3     | 242–244  | `.21`–`.23`    | round-robin `pve-001` / `pve-003` / `pve-004` |
-| Workers        | 5     | 245–249  | `.31`–`.35`    | round-robin 001, 003, 004, 001, 003           |
-| Clone template | 1     | **9000** | —              | `pve-001`                                     |
-| Snippets       | —     | —        | —              | `truenas-nfs-media`                           |
+| Role           | Count | VMIDs    | LAN IPs        | Placement (`full` default)                |
+| -------------- | ----- | -------- | -------------- | ----------------------------------------- |
+| API VIP        | 1     | —        | `172.16.30.10` | kube-vip on `k8s-cp-01`                   |
+| Control plane  | 1     | 242      | `.21`          | `pve-001` (`local-lvm`, `max_relocate=0`) |
+| Workers        | 2     | 245–246  | `.31`–`.32`    | keeper-free ring: `pve-003`, `pve-004`    |
+| Clone template | 1     | **9000** | —              | `pve-001`                                 |
+| Snippets       | —     | —        | —              | `truenas-nfs-media`                       |
 
-Energy-save drops workers 03–05 and shrinks CP/worker sizes — see architecture doc.
+`energy-save` drops `worker-02` (`246`) so `pve-004` can power off — see [K8S-ARCHITECTURE.md](./K8S-ARCHITECTURE.md).
 
-PVE 9 `harule` node-affinity is **per guest**: the round-robin `pve_node` gets the highest priority; remaining `ha_nodes` (sorted cluster members) are failover only. A shared ranking that puts `pve-001` first for every resource will pack the whole cluster onto the entry node.
+PVE 9 `harule` node-affinity is **per guest**: each guest's `pve_node` gets the highest priority; remaining `ha_nodes` (sorted cluster members) are failover only. `k8s-cp-01` keeps `max_relocate=0` because its disk stays on `local-lvm`.
 
 ## Modules / stack
 
-- `modules/k8s-api-lb` — HAProxy + Keepalived; PVE 9 `haresource` + `harule`
-- `modules/k8s-control-plane` — three CP VMs; kubeadm config on disk only
-- `modules/k8s-worker-pool` — IaC-scaled workers (not Cluster Autoscaler)
+- `modules/k8s-api-lb` — legacy HAProxy + Keepalived (empty map under `kube-vip`)
+- `modules/k8s-control-plane` — single or 3-node control-plane VMs (`local-lvm` or shared store); kubeadm config on disk only
+- `modules/k8s-worker-pool` — IaC-scaled PVE-HA workers on `truenas-nfs-main` (not Cluster Autoscaler)
 - `stacks/k8s-ha` — composes the three; fixture CI with `manage=false`
 
 Facts live in `modules/cluster-facts` → `spoke_contract.k8s`.

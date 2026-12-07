@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Automatic capacity scale tied to PVE energy-save (2/4 online) vs full cluster.
+# Automatic capacity scale tied to PVE full 3-node (default) vs energy-save keep-pair fallback.
 #
-#   scale-out  — WoL offline peers → wait online → Terraform sizing_profile=full
-#   scale-in   — Terraform sizing_profile=energy-save (shrink first) → optional peer power-off
+#   scale-out  — WoL offline peers → wait online → Terraform sizing_profile=full (workers 01–02)
+#   scale-in   — Terraform sizing_profile=energy-save (worker-01 only, drops worker-02) → optional peer power-off
 #
-# Gated IaC autoscaling (not Cluster Autoscaler). full adds/resizes workers 01–05;
-# energy-save keeps 01–02 and destroys 03–05. kubeadm join for new VMs is out of band.
+# Gated IaC autoscaling (not Cluster Autoscaler). full runs 1x CP (pve-001) + 2x 20 GiB workers
+# on pve-003/pve-004 (expanding to worker-03 when a 4th PVE node joins); energy-save keeps
+# worker-01 on pve-003 and destroys worker-02. kubeadm join for new VMs is out of band.
 # See docs/K8S-ARCHITECTURE.md.
 #
 # Usage:

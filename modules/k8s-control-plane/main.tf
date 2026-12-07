@@ -1,5 +1,5 @@
 /**
- * Three stacked-etcd Kubernetes control-plane VMs for Proxmox VE 9.
+ * One or three stacked-etcd Kubernetes control-plane VMs for Proxmox VE 9.
  * Does NOT run kubeadm init/join — cloud-init only prepares the host.
  */
 
@@ -37,22 +37,22 @@ locals {
 
 check "distinct_control_plane_hosts" {
   assert {
-    condition     = length(toset([for cp in values(var.control_planes) : cp.pve_node])) == 3
+    condition     = length(toset([for cp in values(var.control_planes) : cp.pve_node])) == length(var.control_planes)
     error_message = "Each control-plane VM must initially be placed on a distinct Proxmox host."
   }
 }
 
 check "distinct_control_plane_ips" {
   assert {
-    condition     = length(toset([for cp in values(var.control_planes) : cp.ip])) == 3
+    condition     = length(toset([for cp in values(var.control_planes) : cp.ip])) == length(var.control_planes)
     error_message = "Each control-plane VM must have a distinct static IP address."
   }
 }
 
 check "control_plane_names" {
   assert {
-    condition     = toset(keys(var.control_planes)) == toset(["k8s-cp-01", "k8s-cp-02", "k8s-cp-03"])
-    error_message = "control_planes keys must be k8s-cp-01, k8s-cp-02, and k8s-cp-03."
+    condition     = alltrue([for k in keys(var.control_planes) : can(regex("^k8s-cp-[0-9]{2}$", k))]) && contains([1, 3], length(var.control_planes))
+    error_message = "control_planes keys must match k8s-cp-XX (1 or 3 entries)."
   }
 }
 
@@ -157,7 +157,7 @@ resource "proxmox_virtual_environment_vm" "control_plane" {
   }
 
   lifecycle {
-    ignore_changes = [initialization, node_name]
+    ignore_changes = [clone, initialization, node_name]
   }
 }
 
@@ -167,7 +167,7 @@ resource "proxmox_haresource" "control_plane" {
   resource_id  = "vm:${each.value.vm_id}"
   state        = "started"
   max_restart  = 3
-  max_relocate = 3
+  max_relocate = var.max_relocate
   comment      = "Kubernetes stacked-etcd control plane ${each.key}"
 
   depends_on = [proxmox_virtual_environment_vm.control_plane]
