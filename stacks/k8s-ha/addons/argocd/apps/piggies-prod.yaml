@@ -1,0 +1,38 @@
+# Manual sync on main (no syncPolicy.automated; guarded by papita-apps deny syncWindow with manualSync: true).
+# Apply in Phase 2 after values.prod.image.yaml is pinned on main and Argo diff shows zero unintended mutations.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: piggies-prod
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/manifest-generate-paths: /deploy/helm/piggies-vetpharma
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: papita-apps
+  source:
+    repoURL: https://github.com/Elmorralito/Piggies-VetPharma-Track.git
+    targetRevision: main
+    path: deploy/helm/piggies-vetpharma
+    helm:
+      releaseName: piggies-vetpharma
+      valueFiles:
+        - values.yaml
+        - values.lab.yaml
+        - values.public.yaml
+        - values.prod.image.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: piggies-vetpharma
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false
+      - ApplyOutOfSyncOnly=true
+      - PruneLast=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m
