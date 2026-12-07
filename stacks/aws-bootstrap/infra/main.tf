@@ -158,6 +158,10 @@ data "aws_iam_policy_document" "boundary" {
       "sts:TagSession",
       "ec2:*",
       "ssm:UpdateInstanceInformation",
+      "ssm:GetParameter",
+      "ssm:GetParameters",
+      "ssm:GetParametersByPath",
+      "ssm:DescribeParameters",
       "ssmmessages:CreateControlChannel",
       "ssmmessages:CreateDataChannel",
       "ssmmessages:OpenControlChannel",
@@ -171,6 +175,7 @@ data "aws_iam_policy_document" "boundary" {
       # GitHub→Cognito OIDC shim (aws-edge): KMS RSA sign + JWKS; Lambda log write.
       "kms:CreateKey",
       "kms:CreateAlias",
+      "kms:Decrypt",
       "kms:DescribeKey",
       "kms:GetPublicKey",
       "kms:Sign",
@@ -508,4 +513,52 @@ resource "aws_iam_user_policy" "tf_apply_aws" {
   name   = "papita-tf-apply-aws"
   user   = aws_iam_user.tf_apply_aws.name
   policy = data.aws_iam_policy_document.tf_apply_aws.json
+}
+
+# -----------------------------------------------------------------------------
+# External Secrets Operator (k8s-ha -> AWS SSM Parameter Store, Standard tier)
+# -----------------------------------------------------------------------------
+
+resource "aws_iam_user" "eso" {
+  name = "papita-eso"
+  path = "/"
+
+  permissions_boundary = aws_iam_policy.boundary.arn
+
+  tags = {
+    "papita:purpose" = "external-secrets-lab"
+  }
+}
+
+data "aws_iam_policy_document" "eso" {
+  statement {
+    sid    = "ReadPapitaLabSsm"
+    effect = "Allow"
+    actions = [
+      "ssm:GetParameter",
+      "ssm:GetParameters",
+      "ssm:GetParametersByPath",
+    ]
+    resources = [
+      "arn:aws:ssm:${var.aws_region}:${local.account_id}:parameter/papita/lab/*",
+    ]
+  }
+
+  statement {
+    sid       = "DecryptSsmSecureString"
+    effect    = "Allow"
+    actions   = ["kms:Decrypt"]
+    resources = ["*"]
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["ssm.${var.aws_region}.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_user_policy" "eso" {
+  name   = "papita-eso-ssm-read"
+  user   = aws_iam_user.eso.name
+  policy = data.aws_iam_policy_document.eso.json
 }
