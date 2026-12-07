@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: papita-apps
+  namespace: argocd
+spec:
+  description: Papita lab applications (Piggies VetPharma prod & preprod)
+  sourceRepos:
+    - "https://github.com/Elmorralito/Piggies-VetPharma-Track.git"
+    - "https://github.com/Elmorralito/papita-terraform-proxmox-lab.git"
+  destinations:
+    - namespace: piggies-vetpharma
+      server: https://kubernetes.default.svc
+    - namespace: piggies-vetpharma-preprod
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  syncWindows:
+    # Block automated syncs for prod while allowing explicit manual syncs (§4.6 #3).
+    - kind: deny
+      schedule: "0 0 * * *"
+      duration: 24h
+      applications:
+        - piggies-prod
+      manualSync: true
