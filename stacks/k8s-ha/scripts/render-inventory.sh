@@ -77,6 +77,22 @@ import json
 from pathlib import Path
 lab = json.loads(Path('spoke_contract.fixture.json').read_text())
 k8s = lab['k8s']
+ring = sorted(lab['nodes'])
+entry_node = lab.get('entry_node') or ('pve-001' if 'pve-001' in ring else (ring[0] if ring else ''))
+worker_ring = [n for n in ring if n != entry_node] or ring
+cps = k8s['control_planes']
+cp_nodes = {
+    n: (cp.get('pve_node') or (entry_node if len(cps) == 1 else ring[idx % len(ring)]))
+    for idx, (n, cp) in enumerate(sorted(cps.items()))
+}
+w_nodes = {
+    n: (w.get('pve_node') or worker_ring[idx % len(worker_ring)])
+    for idx, (n, w) in enumerate(sorted(k8s['workers'].items()))
+}
+lb_nodes = {
+    n: (lb.get('pve_node') or ring[idx % len(ring)])
+    for idx, (n, lb) in enumerate(sorted(k8s['load_balancers'].items()))
+}
 inv = {
   'all': {
     'vars': {
@@ -95,9 +111,9 @@ inv = {
       'kubeadm_config_path': '/etc/kubernetes/kubeadm-cluster.yaml',
     },
     'children': {
-      'k8s_api_lb': {'hosts': {n: {'ansible_host': lb['ip'], 'vmid': lb['vm_id'], 'pve_node': lb['pve_node']} for n, lb in k8s['load_balancers'].items()}},
-      'k8s_control_plane': {'hosts': {n: {'ansible_host': cp['ip'], 'vmid': cp['vm_id'], 'pve_node': cp['pve_node'], 'bootstrap_primary': n == 'k8s-cp-01'} for n, cp in k8s['control_planes'].items()}},
-      'k8s_workers': {'hosts': {n: {'ansible_host': w['ip'], 'vmid': w['vm_id'], 'pve_node': w['pve_node']} for n, w in k8s['workers'].items()}},
+      'k8s_api_lb': {'hosts': {n: {'ansible_host': lb['ip'], 'vmid': lb['vm_id'], 'pve_node': lb_nodes[n]} for n, lb in k8s['load_balancers'].items()}},
+      'k8s_control_plane': {'hosts': {n: {'ansible_host': cp['ip'], 'vmid': cp['vm_id'], 'pve_node': cp_nodes[n], 'bootstrap_primary': n == 'k8s-cp-01'} for n, cp in cps.items()}},
+      'k8s_workers': {'hosts': {n: {'ansible_host': w['ip'], 'vmid': w['vm_id'], 'pve_node': w_nodes[n]} for n, w in k8s['workers'].items()}},
     },
   }
 }

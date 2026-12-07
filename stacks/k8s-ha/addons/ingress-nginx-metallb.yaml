@@ -19,3 +19,8 @@ data:
   annotate: |
     kubectl annotate svc -n ingress-nginx ingress-nginx-controller \
       metallb.universe.tf/loadBalancerIPs=172.16.30.50 --overwrite
+  ha_replicas_patch: |
+    # Persisted live 2-worker HA drift (2026-12-06): keep 2 replicas spread across worker-01/worker-02.
+    kubectl -n ingress-nginx scale deploy/ingress-nginx-controller --replicas=2
+    kubectl -n ingress-nginx patch deploy/ingress-nginx-controller --type=merge -p \
+      '{"spec":{"template":{"spec":{"topologySpreadConstraints":[{"maxSkew":1,"topologyKey":"kubernetes.io/hostname","whenUnsatisfiable":"ScheduleAnyway","labelSelector":{"matchLabels":{"app.kubernetes.io/component":"controller","app.kubernetes.io/instance":"ingress-nginx","app.kubernetes.io/name":"ingress-nginx"}}}]}}}}'

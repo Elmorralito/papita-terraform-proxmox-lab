@@ -33,6 +33,8 @@
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_cp_max_relocate"></a> [cp\_max\_relocate](#input\_cp\_max\_relocate) | Proxmox HA max\_relocate for control-plane VMs (0 for node-local storage such as local-lvm). | `number` | `0` | no |
+| <a name="input_cp_vm_datastore"></a> [cp\_vm\_datastore](#input\_cp\_vm\_datastore) | Datastore for Kubernetes control-plane VMs (local-lvm keeps etcd off NFS). | `string` | `"local-lvm"` | no |
 | <a name="input_hub_state_bucket"></a> [hub\_state\_bucket](#input\_hub\_state\_bucket) | n/a | `string` | `"papita-project-tfstate-946033678981-us-east-2-an"` | no |
 | <a name="input_hub_state_key"></a> [hub\_state\_key](#input\_hub\_state\_key) | n/a | `string` | `"proxmox-lab/lab/terraform.tfstate"` | no |
 | <a name="input_kubernetes_apt_minor"></a> [kubernetes\_apt\_minor](#input\_kubernetes\_apt\_minor) | n/a | `string` | `"v1.32"` | no |
@@ -42,7 +44,7 @@
 | <a name="input_proxmox_endpoint"></a> [proxmox\_endpoint](#input\_proxmox\_endpoint) | n/a | `string` | `null` | no |
 | <a name="input_proxmox_ssh_private_key_file"></a> [proxmox\_ssh\_private\_key\_file](#input\_proxmox\_ssh\_private\_key\_file) | PEM private key path matching ssh\_public\_key. Null skips file-based SSH (CI stub). | `string` | `null` | no |
 | <a name="input_proxmox_ssh_username"></a> [proxmox\_ssh\_username](#input\_proxmox\_ssh\_username) | SSH user for bpg/proxmox snippet/file uploads (API token alone is not enough). | `string` | `"root"` | no |
-| <a name="input_sizing_profile"></a> [sizing\_profile](#input\_sizing\_profile) | CPU/RAM overlay for energy-save vs full-cluster.<br/>energy-save — fit keep-pair (2/4 PVE online); smaller CP/workers.<br/>full — maximize all four hypervisors when intentionally online.<br/>Default is energy-save so unattended Atlantis apply matches day-to-day<br/>keep-pair ops; use scale-capacity.sh out for full. | `string` | `"energy-save"` | no |
+| <a name="input_sizing_profile"></a> [sizing\_profile](#input\_sizing\_profile) | CPU/RAM overlay for full-cluster vs emergency keep-pair fallback.<br/>full — 3-node default: 1x CP (4c/4G on pve-001 local-lvm) + 2x 20 GiB workers (pve-003, pve-004).<br/>energy-save — keep-pair fallback (pve-004 offline): 1x CP + worker-01 only; worker-02 omitted. | `string` | `"full"` | no |
 | <a name="input_snippet_datastore"></a> [snippet\_datastore](#input\_snippet\_datastore) | Override snippets datastore. Null uses spoke\_contract.k8s.snippet\_datastore. | `string` | `null` | no |
 | <a name="input_ssh_public_key"></a> [ssh\_public\_key](#input\_ssh\_public\_key) | Operator SSH public key for k8sadmin. Empty → load from ssh\_public\_key\_file when manage=true. | `string` | `""` | no |
 | <a name="input_ssh_public_key_file"></a> [ssh\_public\_key\_file](#input\_ssh\_public\_key\_file) | Path to an SSH public key file used when ssh\_public\_key is empty. | `string` | `"/home/nkwn/.ssh/id_ed25519.pub"` | no |
@@ -67,6 +69,6 @@
 | <a name="output_planned_api_lb"></a> [planned\_api\_lb](#output\_planned\_api\_lb) | n/a |
 | <a name="output_planned_control_plane"></a> [planned\_control\_plane](#output\_planned\_control\_plane) | n/a |
 | <a name="output_planned_workers"></a> [planned\_workers](#output\_planned\_workers) | n/a |
-| <a name="output_sizing_profile"></a> [sizing\_profile](#output\_sizing\_profile) | Active CPU/RAM profile: full (4-node) or energy-save (2-node keep-pair). |
+| <a name="output_sizing_profile"></a> [sizing\_profile](#output\_sizing\_profile) | Active CPU/RAM profile: full (3-node default: 1x CP + 2x 20 GiB workers) or energy-save (keep-pair fallback). |
 | <a name="output_worker_count"></a> [worker\_count](#output\_worker\_count) | n/a |
 <!-- END_TF_DOCS -->

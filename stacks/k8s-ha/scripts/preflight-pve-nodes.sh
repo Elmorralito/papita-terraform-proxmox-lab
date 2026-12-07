@@ -4,7 +4,7 @@
 # Usage:
 #   ./stacks/k8s-ha/scripts/preflight-pve-nodes.sh
 #   ./stacks/k8s-ha/scripts/preflight-pve-nodes.sh --require-all
-#   ./stacks/k8s-ha/scripts/preflight-pve-nodes.sh --nodes pve-002,pve-003
+#   ./stacks/k8s-ha/scripts/preflight-pve-nodes.sh --nodes pve-003,pve-004
 #   ./stacks/k8s-ha/scripts/preflight-pve-nodes.sh --skip-nodes pve-003
 #   ./stacks/k8s-ha/scripts/preflight-pve-nodes.sh --wait 300
 #
@@ -145,15 +145,21 @@ elif mode == "explicit":
     nodes = sorted(set(explicit))
 else:
     k8s = lab.get("k8s") or {}
-    # Same ring as Terraform: sorted guest names across sorted cluster members.
-    # A stored pve_node is ignored so a stale fixture cannot pin a removed node.
+    # Match Terraform placement: CP pinned to entry_node when single-CP;
+    # workers spread across keeper-free nodes (omitting pve-001 / entry_node).
     ring = sorted(lab["nodes"])
+    entry_node = lab.get("entry_node") or ("pve-001" if "pve-001" in ring else (ring[0] if ring else ""))
+    worker_ring = [n for n in ring if n != entry_node] or ring
     nodes = set()
     for group in ("load_balancers", "control_planes", "workers"):
         guests = k8s.get(group) or {}
-        for idx, name in enumerate(sorted(guests)):
-            if ring:
-                nodes.add(ring[idx % len(ring)])
+        if group == "control_planes" and len(guests) == 1 and entry_node:
+            nodes.add(entry_node)
+            continue
+        active_ring = worker_ring if group == "workers" else ring
+        for idx, _name in enumerate(sorted(guests)):
+            if active_ring:
+                nodes.add(active_ring[idx % len(active_ring)])
     nodes = sorted(nodes)
 
 if skip:

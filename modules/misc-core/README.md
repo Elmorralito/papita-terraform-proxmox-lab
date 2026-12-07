@@ -45,6 +45,9 @@ recreate hits the same create path; the bootstrap provisioner is the fix.
 
 ## Migration note
 
+> Historical. The CT is now guarded by `prevent_destroy`; a generation bump fails
+> the plan until the guard is lifted (see "Data safety / break-glass" below).
+
 Replacing the previous Debian LXC at VMID 230 with this OCI CT is a **replace**
 (PVE cannot shrink the existing 128G rootfs to 16G). Bump
 `guest_replace_generation` so Terraform destroys and recreates the guest with
@@ -55,6 +58,70 @@ when it is first created. If a prior apply created the trigger resource but left
 the CT as Debian (in-place shrink failed), bump the generation again (current
 default is `3`) and re-apply. Back up any data first; empty PGDATA is required
 for image init.
+
+## Data safety / break-glass
+
+The Postgres CT is guarded because PGDATA lives on a CT-owned volume and
+`purge_on_destroy = true` deletes it on destroy:
+
+- `lifecycle.prevent_destroy = true`: any plan that would destroy or replace the
+  CT (including `guest_replace_generation` bumps and `manage=false`) **fails**
+  instead of deleting data.
+- `ignore_changes` on the whole `operating_system` block: it only matters at
+  create. Without this, a missing `proxmox_oci_image` in state (plans as
+  "create", id unknown) force-replaces a healthy CT, and so does a `terraform
+  import`ed CT (import does not populate the block, so the config block plans as
+  an addition).
+
+**Intentional replace** (disk layout change, rotation, decommission): take a
+`vzdump`/`pg_dump` backup and verify it restores, then in a dedicated PR remove
+`prevent_destroy`, bump `guest_replace_generation`, apply, and restore the guard
+in a follow-up PR.
+
+**Recover after the CT was lost or restored out-of-band** (state no longer
+matches Proxmox). Restore the CT first (e.g. `pct restore 230 <vzdump archive>`
+or from a TrueNAS ZFS snapshot), then bring it into state before any apply, from
+`stacks/misc-core/infra` with the Atlantis backend and environment:
+
+```bash
+terraform import 'module.postgres.proxmox_virtual_environment_container.postgres[0]' pve-001/230
+terraform import 'module.postgres.proxmox_haresource.postgres[0]' ct:230
+terraform import 'module.postgres.proxmox_harule.postgres[0]' misc-core-ct-230
+terraform import 'module.postgres.proxmox_oci_image.postgres[0]' pve-001:truenas-nfs-media:vztmpl/postgres-18-oci.tar  # only if the file exists
+terraform plan -var=manage=true   # must show 0 destroys before any apply
+```
+
+Adjust node and IDs to the live values, confirm each import ID format against the
+`bpg/proxmox` v0.123.1 docs (the OCI image one especially), and read the plan
+before applying.
+
+### Backups
+
+`proxmox_backup_job.postgres` (`backup_enabled`, default on; skipped for PR-sandbox
+guests) runs daily 02:30 to `truenas-nfs-logs` with `keep-daily=7`, `keep-weekly=4`
+(zstd). PGDATA is a `backup = true` mount, so it is included. LXC volumes on
+NFS-backed raw images cannot snapshot, so `vzdump` falls back to suspend mode (a
+short pause while it rsyncs). The token behind Terraform needs `VM.Backup` and
+`Datastore.AllocateSpace` on the backup storage.
+
+Known slowness: vzdump stages its rsync copy in a temp dir on the target storage.
+With an NFS target it disables xattr/ACL and was observed copying only ~190 MB in
+24 minutes (2026-12-04, manual run to `truenas-nfs-logs`). Set `tmpdir: /var/tmp`
+(local disk) in `/etc/vzdump.conf` on the PVE nodes if the scheduled job overruns.
+
+These backups live on the same NAS: they protect against an accidental destroy,
+not against losing the NAS. Keep an off-box logical `pg_dump` too. Verify with a
+test restore (`pct restore`) before relying on it.
+
+Side effects of the guard:
+
+- Changing `postgres_oci_reference` (image bump) no longer replaces the CT,
+  because the `operating_system` block is ignored. Upgrade deliberately: backup, lift the
+  guard, replace, restore the guard (major versions also need `pg_upgrade` or
+  dump/restore, since PGDATA is version-specific).
+- The superseded PR-sandbox flow (`tf-sandbox-cleanup`, VMIDs 850-899) runs
+  `terraform destroy` against this module and is blocked by `prevent_destroy`.
+  Remove those guests manually if it is ever re-enabled.
 
 <!-- BEGIN_TF_DOCS -->
 misc-core — lab "core" misc services.
@@ -85,6 +152,7 @@ No modules.
 
 | Name | Type |
 | ---- | ---- |
+| [proxmox_backup_job.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/backup_job) | resource |
 | [proxmox_haresource.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/haresource) | resource |
 | [proxmox_harule.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/harule) | resource |
 | [proxmox_oci_image.postgres](https://registry.terraform.io/providers/bpg/proxmox/latest/docs/resources/oci_image) | resource |
@@ -97,11 +165,15 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_backup_enabled"></a> [backup\_enabled](#input\_backup\_enabled) | Manage a Proxmox cluster backup job (vzdump) for the Postgres CT. | `bool` | `true` | no |
+| <a name="input_backup_prune"></a> [backup\_prune](#input\_backup\_prune) | Retention (prune-backups keep policies) for the Postgres CT backups. | `map(string)` | <pre>{<br/>  "keep-daily": "7",<br/>  "keep-weekly": "4"<br/>}</pre> | no |
+| <a name="input_backup_schedule"></a> [backup\_schedule](#input\_backup\_schedule) | Backup schedule in systemd calendar event format (default: daily 02:30). | `string` | `"02:30"` | no |
+| <a name="input_backup_storage"></a> [backup\_storage](#input\_backup\_storage) | PVE storage ID with content type backup (truenas-nfs-logs from cluster facts). | `string` | `"truenas-nfs-logs"` | no |
 | <a name="input_bridge"></a> [bridge](#input\_bridge) | n/a | `string` | n/a | yes |
 | <a name="input_credential_rotation_epoch"></a> [credential\_rotation\_epoch](#input\_credential\_rotation\_epoch) | Bump to regenerate POSTGRES\_PASSWORD in Terraform state and CT env.<br/>Official image only applies POSTGRES\_PASSWORD on first init of an empty<br/>PGDATA volume — after data exists, also run ALTER ROLE inside the CT<br/>(see credentials\_rotation output). | `number` | `1` | no |
 | <a name="input_data_disk_gb"></a> [data\_disk\_gb](#input\_data\_disk\_gb) | Persistent PGDATA volume size (GiB) on HA storage. | `number` | `128` | no |
 | <a name="input_dns_servers"></a> [dns\_servers](#input\_dns\_servers) | n/a | `list(string)` | <pre>[<br/>  "172.16.0.1"<br/>]</pre> | no |
-| <a name="input_guest_replace_generation"></a> [guest\_replace\_generation](#input\_guest\_replace\_generation) | Bump to force destroy/recreate of the CT via replace\_triggered\_by.<br/>Required when migrating disk layout (PVE cannot shrink rootfs; Debian LXC<br/>128G → OCI 16G root + 128G PGDATA mount).<br/><br/>Note: the first apply that *creates* terraform\_data.guest\_replace does not<br/>replace an already-managed CT — only a later change to this value does.<br/>After a failed in-place shrink, bump this (default already advanced for the<br/>OCI cutover) so the next apply destroys and recreates CT 230. | `number` | `3` | no |
+| <a name="input_guest_replace_generation"></a> [guest\_replace\_generation](#input\_guest\_replace\_generation) | Bump to force destroy/recreate of the CT via replace\_triggered\_by.<br/>Required when migrating disk layout (PVE cannot shrink rootfs; Debian LXC<br/>128G → OCI 16G root + 128G PGDATA mount).<br/><br/>Note: the first apply that *creates* terraform\_data.guest\_replace does not<br/>replace an already-managed CT — only a later change to this value does.<br/>After a failed in-place shrink, bump this (default already advanced for the<br/>OCI cutover) so the next apply destroys and recreates CT 230.<br/><br/>The CT has lifecycle.prevent\_destroy, so a bump FAILS the plan until the<br/>guard is removed in a dedicated PR (README "Data safety / break-glass"). | `number` | `3` | no |
 | <a name="input_ha_nodes"></a> [ha\_nodes](#input\_ha\_nodes) | PVE nodes for HA node-affinity (PVE 9+; replaces legacy ha\_group). | `list(string)` | n/a | yes |
 | <a name="input_ipv4_address"></a> [ipv4\_address](#input\_ipv4\_address) | Static LAN address as CIDR (host bits + mask matching lan). | `string` | `"172.16.20.10/16"` | no |
 | <a name="input_lan_cidr"></a> [lan\_cidr](#input\_lan\_cidr) | Used to validate ipv4\_address is inside the lab LAN. | `string` | n/a | yes |

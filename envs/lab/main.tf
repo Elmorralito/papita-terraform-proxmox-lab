@@ -6,4 +6,4 @@ module "cluster_facts" {
 }
 
 # Intentionally empty of proxmox_* resources.
-# Existing guests 100/101 remain unmanaged inventory (see module output unmanaged_guests).
+# Existing unmanaged guest CT 232 (papita-lab-runner) is tracked as inventory only (see module output unmanaged_guests).
