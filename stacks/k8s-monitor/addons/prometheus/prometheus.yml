@@ -146,7 +146,7 @@ scrape_configs:
     tls_config:
       insecure_skip_verify: true
     bearer_token_file: /etc/prometheus/secrets/k8s-bearer.token
-    metrics_path: /api/v1/namespaces/argocd/services/argocd-metrics:metrics/proxy/metrics
+    metrics_path: /api/v1/namespaces/argocd/services/argocd-application-controller-metrics:http-metrics/proxy/metrics
     static_configs:
       - targets:
           - 172.16.30.10:6443
@@ -159,7 +159,7 @@ scrape_configs:
     tls_config:
       insecure_skip_verify: true
     bearer_token_file: /etc/prometheus/secrets/k8s-bearer.token
-    metrics_path: /api/v1/namespaces/argocd/services/argocd-server-metrics:metrics/proxy/metrics
+    metrics_path: /api/v1/namespaces/argocd/services/argocd-server-metrics:http-metrics/proxy/metrics
     static_configs:
       - targets:
           - 172.16.30.10:6443
@@ -172,7 +172,7 @@ scrape_configs:
     tls_config:
       insecure_skip_verify: true
     bearer_token_file: /etc/prometheus/secrets/k8s-bearer.token
-    metrics_path: /api/v1/namespaces/argocd/services/argocd-repo-server:metrics/proxy/metrics
+    metrics_path: /api/v1/namespaces/argocd/services/argocd-repo-server-metrics:http-metrics/proxy/metrics
     static_configs:
       - targets:
           - 172.16.30.10:6443
