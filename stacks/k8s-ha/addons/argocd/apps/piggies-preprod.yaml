@@ -1,0 +1,40 @@
+# NOTE: Do NOT apply until preprod Postgres recovery is explicitly approved
+# (see Piggies-VetPharma-Track/docs/MIGRATION-STATE.md §3) and values.preprod.image.yaml exists on main.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: piggies-preprod
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/manifest-generate-paths: /deploy/helm/piggies-vetpharma
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: papita-apps
+  source:
+    repoURL: https://github.com/Elmorralito/Piggies-VetPharma-Track.git
+    targetRevision: main
+    path: deploy/helm/piggies-vetpharma
+    helm:
+      releaseName: piggies-vetpharma-preprod
+      valueFiles:
+        - values.yaml
+        - values.preprod.yaml
+        - values.preprod.image.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: piggies-vetpharma-preprod
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+      - ApplyOutOfSyncOnly=true
+      - PruneLast=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m
