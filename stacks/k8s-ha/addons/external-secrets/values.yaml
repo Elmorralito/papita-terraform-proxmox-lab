@@ -1,0 +1,36 @@
+# Lean External Secrets Operator profile for k8s-ha (1x CP + 2x 20 GiB workers).
+# Total requests ~100m CPU / 192Mi RAM; limits ~450m CPU / 512Mi RAM.
+
+installCRDs: true
+
+replicaCount: 1
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi
+
+webhook:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 25m
+      memory: 48Mi
+    limits:
+      cpu: 125m
+      memory: 128Mi
+
+certController:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 25m
+      memory: 48Mi
+    limits:
+      cpu: 125m
+      memory: 128Mi
+
+serviceMonitor:
+  enabled: false
