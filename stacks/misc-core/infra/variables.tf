@@ -45,8 +45,8 @@ variable "postgres_oci_reference" {
 
 variable "credential_rotation_epoch" {
   type        = number
-  description = "Bump to regenerate POSTGRES_PASSWORD (see module credentials_rotation)."
-  default     = 1
+  description = "Bump to regenerate POSTGRES_PASSWORD (see module credentials_rotation). 2 = 2026-12-04 rotation after the superuser password was exposed in chat."
+  default     = 2
 }
 
 variable "sandbox_pr" {

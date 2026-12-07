@@ -1,65 +1,53 @@
 # Kubernetes architecture (PVE lab capacity)
 
-Hardware-aware redesign for the four-node Proxmox cluster. Guest disks stay on TrueNAS NFS; **RAM and vCPU are the limiters**.
+Hardware-aware topology for the three-node Proxmox cluster (`pve-001`, `pve-003`, `pve-004`). Control-plane disks live on `pve-001` `local-lvm` for fast etcd `fdatasync`; worker disks live on `truenas-nfs-main` under PVE HA. **RAM and vCPU are the limiters.**
 
-## Hardware budget
+## Hardware budget (verified 2026-12-04)
 
-| Pool                           |    vCPU |         RAM |
-| ------------------------------ | ------: | ----------: |
-| Raw cluster                    |      44 |    ~124 GiB |
-| After ~4 GiB host reserve/node |     ~36 |    ~108 GiB |
-| Non-k8s keepers (LXC + misc)   |     ~10 |     ~18 GiB |
-| **Available for k8s**          | **~36** | **~90 GiB** |
+| Pool                                        |    vCPU |           RAM |
+| ------------------------------------------- | ------: | ------------: |
+| Raw cluster (`pve-001/003/004`)             |      36 |     93.16 GiB |
+| After ~4 GiB / 2 vCPU host reserve/node     |      30 |    ~81.16 GiB |
+| Non-k8s keepers (`CT 230/231/232` on `001`) |       8 |     14.00 GiB |
+| **Available for k8s (`full` 3-node)**       | **~22** | **67.16 GiB** |
 
-**Keep-pair (energy-save):** normally **pve-001 + pve-003** (12+16 threads). After host reserve + LXC on 001 ≈ **~36 GiB / ~24 vCPU** for _all_ k8s guests that must stay up. Fat 24 GiB CPs cannot coexist with that mode.
+**Node placement constraint:** `pve-001` (`12c / 31.04 GiB`) hosts all `14.00 GiB / 8 vCPU` of LXC keepers (`CT 230` Postgres, `CT 231` Prometheus/Alertmanager, `CT 232` `papita-lab-runner`), leaving `13.04 GiB` strict RAM after host reserve. Placing `k8s-cp-01` (`4c / 4 GiB` on `local-lvm`) on `pve-001` keeps `9.04 GiB` spare RAM on `pve-001` and frees `pve-003` (`16c / 31.09 GiB`) and `pve-004` (`8c / 31.03 GiB`) exclusively for PVE-HA workers.
 
 ## Target topology
 
-| Role          |             Count | Full (4 PVE up) | Energy-save (2 PVE) | Notes                                                        |
-| ------------- | ----------------: | --------------- | ------------------- | ------------------------------------------------------------ |
-| API VIP       |                 1 | `172.16.30.10`  | same                | **kube-vip** ARP on control planes — **no dedicated LB VMs** |
-| Control plane |                 3 | **4c / 8 GiB**  | **2c / 4 GiB**      | Stacked etcd; thin so workers get the budget                 |
-| Workers       | 5 full / 2 energy | **6c / 12 GiB** | **4c / 8 GiB**      | Workload plane; resize via `sizing_profile`                  |
-| Ingress VIP   |                 1 | `172.16.30.50`  | same                | MetalLB (unchanged)                                          |
+| Role          |                 Count | `full` (3 PVE default)           | `energy-save` (fallback) | Notes                                                              |
+| ------------- | --------------------: | -------------------------------- | ------------------------ | ------------------------------------------------------------------ |
+| API VIP       |                     1 | `172.16.30.10`                   | same                     | **kube-vip** ARP on `k8s-cp-01` — **no dedicated LB VMs**          |
+| Control plane |                     1 | **4c / 4 GiB**                   | **4c / 4 GiB**           | `pve-001` `local-lvm` (`max_relocate=0`); etcd backups on NFS logs |
+| Workers       | 2 `full` / 1 `energy` | **8c / 20 GiB**, **6c / 20 GiB** | **8c / 20 GiB**          | `truenas-nfs-main`, PVE HA `max_relocate=3`; keeper-free nodes     |
+| Ingress VIPs  |                     2 | `.50` / `.51`                    | same                     | MetalLB (`.50` nginx, `.51` Envoy)                                 |
 
-**Full pack:** 3×8 GiB CP + 5×12 GiB workers = **84 GiB / 42 vCPU** (mild CPU overcommit; RAM within ~90 GiB).
+**`full` pack (default):** `4c/4G` CP + `8c/20G` (`worker-01`) + `6c/20G` (`worker-02`) = **`18 vCPU / 44.00 GiB`** (`0%` CPU/RAM overcommit, **`23.16 GiB` cluster buffer**, **`40.00 GiB` worker pool**).
 
-**Energy-save pack:** 3×4 GiB CP + 2×8 GiB workers = **28 GiB** — fits keep-pair with headroom.
+**4th PVE node ready:** `worker_nodes` omits `pve-001` (`entry_node`). When a 4th hypervisor joins `cluster-facts`, adding `k8s-worker-03` (`247`, `.33`, `6c / 20 GiB`) slots cleanly onto node #4 (`60.00 GiB` workers) with zero changes to `pve-001`, `pve-003`, or `pve-004`.
 
-### Placement (round-robin)
+**`energy-save` fallback (`pve-004` offline):** `4c/4G` CP + `8c/20G` `worker-01` = **`12 vCPU / 24.00 GiB`** (fits `pve-001 + pve-003` with `+16.13 GiB` buffer; single-worker disables pod anti-affinity while `pve-004` is off).
 
-Guest names are sorted and walked across `sort(keys(nodes))`. With `pve-001`, `pve-003`, `pve-004` the ring is:
+### Placement
 
-| Guest         | VMID | IP    | Node        | Ring index |
-| ------------- | ---: | ----- | ----------- | ---------: |
-| k8s-cp-01     |  242 | `.21` | **pve-001** |          0 |
-| k8s-cp-02     |  243 | `.22` | **pve-003** |          1 |
-| k8s-cp-03     |  244 | `.23` | **pve-004** |          2 |
-| k8s-worker-01 |  245 | `.31` | **pve-001** |          0 |
-| k8s-worker-02 |  246 | `.32` | **pve-003** |          1 |
-| k8s-worker-03 |  247 | `.33` | **pve-004** |          2 |
-| k8s-worker-04 |  248 | `.34` | **pve-001** |          3 |
-| k8s-worker-05 |  249 | `.35` | **pve-003** |          4 |
+| Guest         | VMID | IP    | Node        | Storage            | HA (`max_relocate`) |
+| ------------- | ---: | ----- | ----------- | ------------------ | ------------------- |
+| k8s-cp-01     |  242 | `.21` | **pve-001** | `local-lvm`        | `0` (pinned)        |
+| k8s-worker-01 |  245 | `.31` | **pve-003** | `truenas-nfs-main` | `3`                 |
+| k8s-worker-02 |  246 | `.32` | **pve-004** | `truenas-nfs-main` | `3`                 |
 
-Adding or removing a cluster member changes later indexes, so existing guests can move. Control planes and workers each have their own ring.
+Retired VMs: **240/241** (HAProxy/Keepalived LBs), **243/244** (`k8s-cp-02`/`03`), **247/248/249** (`worker-03`–`05` until 4th PVE node joins for `247`).
 
-Retired: **VM 240/241** (HAProxy/Keepalived API LBs).
+## Trade-offs & resilience
+
+- **Single control plane:** Losing `pve-001` or `k8s-cp-01` pauses `172.16.30.10:6443` (kubectl, scheduling, GitOps syncs) until `pve-001` recovers; running worker Pods continue serving traffic. Schedule `etcdctl snapshot save` cron to `/mnt/pve/truenas-nfs-logs`.
+- **Two `20 GiB` workers on 3 nodes:** `20 + 20 = 40 GiB` cannot co-reside on one `31 GiB` node today; single-worker-node failure is absorbed by Kubernetes pod rescheduling onto the surviving `20 GiB` worker (`~18.5 GiB` K8s Allocatable vs `~4.5 GiB` cluster requests). PVE HA `max_relocate=3` enables live/HA worker failover once node #4 joins.
 
 ## Scale automation
 
 ```bash
-./stacks/k8s-ha/scripts/scale-capacity.sh out --apply   # WoL → sizing_profile=full (+ workers 03–05)
-./stacks/k8s-ha/scripts/scale-capacity.sh in --apply --power-off-peers  # shrink → energy-save → stop peers
+./stacks/k8s-ha/scripts/scale-capacity.sh out --apply                    # WoL → sizing_profile=full (+ worker-02)
+./stacks/k8s-ha/scripts/scale-capacity.sh in --apply --power-off-peers   # drain/remove worker-02 → energy-save → stop pve-004
 ```
 
-`workers_override` / profile map drops workers 03–05 on energy-save (Terraform destroy those VMs on scale-in). Join new workers with kubeadm after scale-out create.
-
-## Redeploy outline
-
-1. Scale-out to 4 nodes online; backup etcd / critical PVCs.
-2. Apply new fixture (`load_balancers = {}`, thin CP, 5 workers) with `manage=true` — destroys 240/241, resizes/recreates as planned.
-3. Bootstrap: kubeadm with existing `controlPlaneEndpoint` DNS → VIP; install **kube-vip** addon before relying on VIP without HAProxy.
-4. Join workers 03–05; MetalLB/ingress unchanged.
-5. Day-to-day: `scale-capacity.sh in|out`.
-
-See also: [K8S-HA.md](./K8S-HA.md), [K8S-BOOTSTRAP.md](./K8S-BOOTSTRAP.md), [ORCHESTRATOR.md](./ORCHESTRATOR.md) (shared Hatchet Lite on `energy-save`), `stacks/k8s-ha/addons/kube-vip/`.
+See also: [K8S-HA.md](./K8S-HA.md), [K8S-BOOTSTRAP.md](./K8S-BOOTSTRAP.md), [ORCHESTRATOR.md](./ORCHESTRATOR.md), `stacks/k8s-ha/addons/kube-vip/`.

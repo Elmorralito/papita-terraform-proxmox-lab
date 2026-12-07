@@ -12,7 +12,7 @@ variable "live_reconciled" {
 variable "last_verified" {
   type        = string
   description = "ISO date of last ARCHITECTURE / MCP confirm baked into facts."
-  default     = "2026-09-19"
+  default     = "2026-12-04"
 
   validation {
     condition     = can(regex("^\\d{4}-\\d{2}-\\d{2}$", var.last_verified))

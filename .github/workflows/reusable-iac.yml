@@ -85,6 +85,10 @@ on:
         required: false
       PROXMOX_VE_ENDPOINT:
         required: false
+      PROXMOX_SSH_PRIVATE_KEY:
+        required: false
+      PROXMOX_SSH_PUBLIC_KEY:
+        required: false
       # Optional: PAT with contents:read on this hub (client vendoring alternative).
       PAPITA_HUB_TOKEN:
         required: false
@@ -225,6 +229,9 @@ jobs:
       - name: Terraform var exports
         id: tfvars
         shell: bash
+        env:
+          PROXMOX_SSH_PRIVATE_KEY: ${{ secrets.PROXMOX_SSH_PRIVATE_KEY }}
+          PROXMOX_SSH_PUBLIC_KEY: ${{ secrets.PROXMOX_SSH_PUBLIC_KEY }}
         run: |
           set -euo pipefail
           {
@@ -237,6 +244,18 @@ jobs:
           fi
           if [[ -n "${{ inputs.ostemplate }}" ]]; then
             echo "TF_VAR_ostemplate=${{ inputs.ostemplate }}" >> "$GITHUB_ENV"
+          fi
+          if [[ "${{ inputs.use_fixture }}" == "false" && -f "$GITHUB_WORKSPACE/.github/scripts/papita_export_lab_ssh.sh" ]]; then
+            # shellcheck source=.github/scripts/papita_export_lab_ssh.sh
+            source "$GITHUB_WORKSPACE/.github/scripts/papita_export_lab_ssh.sh"
+            # shellcheck disable=SC2119
+            papita_export_lab_ssh
+            if [[ -n "${TF_VAR_proxmox_ssh_private_key_file:-}" ]]; then
+              echo "TF_VAR_proxmox_ssh_private_key_file=${TF_VAR_proxmox_ssh_private_key_file}" >> "$GITHUB_ENV"
+            fi
+            if [[ -n "${TF_VAR_ssh_public_key_file:-}" ]]; then
+              echo "TF_VAR_ssh_public_key_file=${TF_VAR_ssh_public_key_file}" >> "$GITHUB_ENV"
+            fi
           fi
 
       - name: Refuse state credentials on pull_request
