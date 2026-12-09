@@ -12,9 +12,21 @@ locals {
 
   # Managed CloudFront policy IDs (AWS global, documented in PUBLIC-EXPOSURE.md §2).
   cf_cache_disabled   = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad"
-  cf_cache_optimized  = "658327ea-f89d-4fab-a63d-7e88639e58f6"
   cf_origin_allviewer = "216adef6-5c7f-47e4-b989-5492eafa07d3"
   cf_security_headers = "67f7725c-6f97-4210-82d7-5512b31e9d03"
+
+  # Static asset paths cached at CloudFront via aws_cloudfront_cache_policy.static_per_host.
+  # Keyed on Host so multi-app wildcard subdomains never collide; cookies are not forwarded.
+  cf_static_path_patterns = [
+    "/_next/static/*",
+    "/brand/*",
+    "/icons/*",
+    "/manual/*",
+    "/swagger-ui/*",
+    "/favicon.ico",
+    "/apple-touch-icon.png",
+    "/robots.txt",
+  ]
 
   relay_enabled      = local.enabled && var.enable_relay
   cloudfront_enabled = local.relay_enabled

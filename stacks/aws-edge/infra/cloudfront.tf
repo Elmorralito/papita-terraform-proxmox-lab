@@ -1,3 +1,37 @@
+# Custom cache policy ($0) for static assets on the multi-app wildcard distribution.
+# Unlike AWS Managed CachingOptimized, keying on Host prevents cross-app cache collisions
+# (e.g. piggies.* vs nextapp.* /favicon.ico) and automatically forwards Host to Envoy
+# without leaking viewer session cookies (vp_session) to origin static fetches.
+resource "aws_cloudfront_cache_policy" "static_per_host" {
+  count = local.cloudfront_enabled ? 1 : 0
+
+  name        = "papita-edge-static-per-host"
+  comment     = "Host-scoped static asset caching for multi-app wildcard edge (respects origin Cache-Control)"
+  min_ttl     = 0
+  default_ttl = 86400
+  max_ttl     = 31536000
+
+  parameters_in_cache_key_and_forwarded_to_origin {
+    enable_accept_encoding_gzip   = true
+    enable_accept_encoding_brotli = true
+
+    cookies_config {
+      cookie_behavior = "none"
+    }
+
+    headers_config {
+      header_behavior = "whitelist"
+      headers {
+        items = ["Host"]
+      }
+    }
+
+    query_strings_config {
+      query_string_behavior = "none"
+    }
+  }
+}
+
 # CloudFront only when the relay origin exists (A+AAAA for origin.<domain>).
 # Origin MUST have an explicit A record — otherwise the *. alias steers IPv4
 # lookups back to this distribution and CF fails with a resolve/self-origin error.
@@ -43,17 +77,19 @@ resource "aws_cloudfront_distribution" "edge" {
     response_headers_policy_id = local.cf_security_headers
   }
 
-  ordered_cache_behavior {
-    path_pattern           = "/_next/static/*"
-    target_origin_id       = "papita-relay"
-    viewer_protocol_policy = "redirect-to-https"
-    allowed_methods        = ["GET", "HEAD"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = true
+  dynamic "ordered_cache_behavior" {
+    for_each = local.cf_static_path_patterns
+    content {
+      path_pattern           = ordered_cache_behavior.value
+      target_origin_id       = "papita-relay"
+      viewer_protocol_policy = "redirect-to-https"
+      allowed_methods        = ["GET", "HEAD"]
+      cached_methods         = ["GET", "HEAD"]
+      compress               = true
 
-    cache_policy_id            = local.cf_cache_optimized
-    origin_request_policy_id   = local.cf_origin_allviewer
-    response_headers_policy_id = local.cf_security_headers
+      cache_policy_id            = aws_cloudfront_cache_policy.static_per_host[0].id
+      response_headers_policy_id = local.cf_security_headers
+    }
   }
 
   restrictions {
