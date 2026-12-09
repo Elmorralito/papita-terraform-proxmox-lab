@@ -97,6 +97,13 @@ resource "proxmox_virtual_environment_vm" "worker" {
   node_name   = each.value.pve_node
   vm_id       = each.value.vm_id
   on_boot     = true
+  started     = true
+
+  startup {
+    order      = 2
+    up_delay   = 30
+    down_delay = 60
+  }
 
   agent {
     enabled = true
@@ -154,7 +161,7 @@ resource "proxmox_haresource" "worker" {
 
   resource_id  = "vm:${each.value.vm_id}"
   state        = "started"
-  max_restart  = 3
+  max_restart  = 10
   max_relocate = 3
   comment      = "Kubernetes worker ${each.key}"
 
