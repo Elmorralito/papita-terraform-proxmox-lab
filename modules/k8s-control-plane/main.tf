@@ -109,6 +109,13 @@ resource "proxmox_virtual_environment_vm" "control_plane" {
   node_name   = each.value.pve_node
   vm_id       = each.value.vm_id
   on_boot     = true
+  started     = true
+
+  startup {
+    order      = 1
+    up_delay   = 120
+    down_delay = 60
+  }
 
   agent {
     enabled = true
@@ -166,7 +173,7 @@ resource "proxmox_haresource" "control_plane" {
 
   resource_id  = "vm:${each.value.vm_id}"
   state        = "started"
-  max_restart  = 3
+  max_restart  = 10
   max_relocate = var.max_relocate
   comment      = "Kubernetes stacked-etcd control plane ${each.key}"
 

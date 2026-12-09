@@ -258,6 +258,7 @@ resource "proxmox_haresource" "guest" {
   # PVE 9+: do not set group — HA groups were migrated to rules.
   resource_id = "ct:${var.vmid}"
   state       = "started"
+  max_restart = 10
   comment     = "Managed by papita-terraform-proxmox-lab"
 
   depends_on = [proxmox_virtual_environment_container.guest]
