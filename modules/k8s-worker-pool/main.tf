@@ -162,7 +162,7 @@ resource "proxmox_haresource" "worker" {
   resource_id  = "vm:${each.value.vm_id}"
   state        = "started"
   max_restart  = 10
-  max_relocate = 3
+  max_relocate = var.max_relocate
   comment      = "Kubernetes worker ${each.key}"
 
   depends_on = [proxmox_virtual_environment_vm.worker]
