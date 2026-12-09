@@ -20,6 +20,7 @@ spec:
   hostnames:
     - piggies.agroinversionesrbsas.com
   rules:
+    # Rule 1 (8 matches — within Gateway API v1.3.0 MaxItems=8 per rule): static assets.
     - matches:
         - path:
             type: PathPrefix
@@ -35,11 +36,45 @@ spec:
               value: "REPLACE_ME_ORIGIN_VERIFY"
         - path:
             type: Exact
+            value: /apple-touch-icon.png
+          headers:
+            - name: X-Origin-Verify
+              value: "REPLACE_ME_ORIGIN_VERIFY"
+        - path:
+            type: Exact
             value: /robots.txt
           headers:
             - name: X-Origin-Verify
               value: "REPLACE_ME_ORIGIN_VERIFY"
-        # Portal UI + Cognito logout bridge (no Envoy OIDC).
+        - path:
+            type: PathPrefix
+            value: /brand/
+          headers:
+            - name: X-Origin-Verify
+              value: "REPLACE_ME_ORIGIN_VERIFY"
+        - path:
+            type: PathPrefix
+            value: /icons/
+          headers:
+            - name: X-Origin-Verify
+              value: "REPLACE_ME_ORIGIN_VERIFY"
+        - path:
+            type: PathPrefix
+            value: /manual/
+          headers:
+            - name: X-Origin-Verify
+              value: "REPLACE_ME_ORIGIN_VERIFY"
+        - path:
+            type: PathPrefix
+            value: /swagger-ui/
+          headers:
+            - name: X-Origin-Verify
+              value: "REPLACE_ME_ORIGIN_VERIFY"
+      backendRefs:
+        - name: piggies-vetpharma-frontend
+          port: 3000
+    # Rule 2 (5 matches): portal UI + Cognito logout bridge + auth BFF (no Envoy OIDC).
+    - matches:
         - path:
             type: Exact
             value: /login
@@ -52,7 +87,6 @@ spec:
           headers:
             - name: X-Origin-Verify
               value: "REPLACE_ME_ORIGIN_VERIFY"
-        # Portal BFF: password, Cognito start/callback/exchange, providers.
         - path:
             type: PathPrefix
             value: /api/auth
