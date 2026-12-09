@@ -93,6 +93,12 @@ variable "cp_max_relocate" {
   default     = 0
 }
 
+variable "worker_max_relocate" {
+  type        = number
+  description = "Proxmox HA max_relocate for worker VMs (0 on 3-node clusters prevents relocating a 20 GiB worker onto a host already running another 20 GiB worker)."
+  default     = 0
+}
+
 variable "sizing_profile" {
   type        = string
   description = <<-EOT

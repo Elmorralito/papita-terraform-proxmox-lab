@@ -48,6 +48,7 @@ No modules.
 | <a name="input_kubernetes_apt_minor"></a> [kubernetes\_apt\_minor](#input\_kubernetes\_apt\_minor) | n/a | `string` | `"v1.32"` | no |
 | <a name="input_kubernetes_version"></a> [kubernetes\_version](#input\_kubernetes\_version) | n/a | `string` | `"v1.32.0"` | no |
 | <a name="input_manage"></a> [manage](#input\_manage) | When true, create worker VMs and PVE 9 HA resources. | `bool` | `false` | no |
+| <a name="input_max_relocate"></a> [max\_relocate](#input\_max\_relocate) | Proxmox HA max\_relocate for worker VMs (0 prevents relocating a 20 GiB worker onto a host already running another 20 GiB worker). | `number` | `3` | no |
 | <a name="input_node_cidr"></a> [node\_cidr](#input\_node\_cidr) | n/a | `number` | `16` | no |
 | <a name="input_node_gateway"></a> [node\_gateway](#input\_node\_gateway) | n/a | `string` | n/a | yes |
 | <a name="input_snippet_datastore"></a> [snippet\_datastore](#input\_snippet\_datastore) | n/a | `string` | `null` | no |
