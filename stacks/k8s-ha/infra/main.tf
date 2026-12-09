@@ -217,7 +217,8 @@ module "workers" {
   ssh_public_key       = local.ssh_public_key
   kubernetes_version   = var.kubernetes_version
   kubernetes_apt_minor = var.kubernetes_apt_minor
-  ha_nodes             = local.cluster_nodes
+  max_relocate         = var.worker_max_relocate
+  ha_nodes             = local.worker_nodes
   workers              = local.workers
 
   depends_on = [module.control_plane]
