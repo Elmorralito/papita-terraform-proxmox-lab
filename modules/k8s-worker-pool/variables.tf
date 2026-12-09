@@ -83,6 +83,12 @@ variable "ha_nodes" {
   type = list(string)
 }
 
+variable "max_relocate" {
+  type        = number
+  description = "Proxmox HA max_relocate for worker VMs (0 prevents relocating a 20 GiB worker onto a host already running another 20 GiB worker)."
+  default     = 3
+}
+
 variable "workers" {
   type = map(object({
     pve_node  = string

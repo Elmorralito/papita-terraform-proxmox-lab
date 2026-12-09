@@ -51,6 +51,7 @@
 | <a name="input_template_vm_id"></a> [template\_vm\_id](#input\_template\_vm\_id) | Override cloud-init template VMID. Null uses spoke\_contract.k8s.template\_vm\_id. | `number` | `null` | no |
 | <a name="input_use_fixture"></a> [use\_fixture](#input\_use\_fixture) | Use spoke\_contract.fixture.json instead of AWS S3 remote state. | `bool` | `true` | no |
 | <a name="input_use_remote_state"></a> [use\_remote\_state](#input\_use\_remote\_state) | Read hub spoke\_contract from AWS S3. | `bool` | `false` | no |
+| <a name="input_worker_max_relocate"></a> [worker\_max\_relocate](#input\_worker\_max\_relocate) | Proxmox HA max\_relocate for worker VMs (0 on 3-node clusters prevents relocating a 20 GiB worker onto a host already running another 20 GiB worker). | `number` | `0` | no |
 | <a name="input_workers_override"></a> [workers\_override](#input\_workers\_override) | Optional worker map override for scale-out experiments. Null uses contract defaults. pve\_node is ignored; placement is round-robin over cluster nodes. | <pre>map(object({<br/>    pve_node  = optional(string)<br/>    vm_id     = number<br/>    ip        = string<br/>    cpu_cores = optional(number, 4)<br/>    memory_mb = optional(number, 8192)<br/>  }))</pre> | `null` | no |
 
 ## Outputs
