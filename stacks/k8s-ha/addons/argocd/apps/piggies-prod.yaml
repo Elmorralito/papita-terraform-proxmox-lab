@@ -1,5 +1,4 @@
-# Manual sync on main (no syncPolicy.automated; guarded by papita-apps deny syncWindow with manualSync: true).
-# Apply in Phase 2 after values.prod.image.yaml is pinned on main and Argo diff shows zero unintended mutations.
+# Auto-sync on release/prod only (branch advances solely from docker-release.yml on new vX.Y.Z tags).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -13,7 +12,7 @@ spec:
   project: papita-apps
   source:
     repoURL: https://github.com/Elmorralito/Piggies-VetPharma-Track.git
-    targetRevision: main
+    targetRevision: release/prod
     path: deploy/helm/piggies-vetpharma
     helm:
       releaseName: piggies-vetpharma
@@ -26,6 +25,9 @@ spec:
     server: https://kubernetes.default.svc
     namespace: piggies-vetpharma
   syncPolicy:
+    automated:
+      prune: false
+      selfHeal: false
     syncOptions:
       - CreateNamespace=false
       - ApplyOutOfSyncOnly=true
