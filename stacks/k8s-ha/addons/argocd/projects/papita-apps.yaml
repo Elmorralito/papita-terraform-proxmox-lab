@@ -19,11 +19,5 @@ spec:
   namespaceResourceWhitelist:
     - group: "*"
       kind: "*"
-  syncWindows:
-    # Block automated syncs for prod while allowing explicit manual syncs (§4.6 #3).
-    - kind: deny
-      schedule: "0 0 * * *"
-      duration: 24h
-      applications:
-        - piggies-prod
-      manualSync: true
+  # Automated syncs for piggies-prod are gated by its targetRevision (release/prod),
+  # which only advances when docker-release.yml publishes and merges a new vX.Y.Z release.
