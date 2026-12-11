@@ -15,12 +15,12 @@ Hardware-aware topology for the three-node Proxmox cluster (`pve-001`, `pve-003`
 
 ## Target topology
 
-| Role          |                 Count | `full` (3 PVE default)           | `energy-save` (fallback) | Notes                                                              |
-| ------------- | --------------------: | -------------------------------- | ------------------------ | ------------------------------------------------------------------ |
-| API VIP       |                     1 | `172.16.30.10`                   | same                     | **kube-vip** ARP on `k8s-cp-01` — **no dedicated LB VMs**          |
-| Control plane |                     1 | **4c / 4 GiB**                   | **4c / 4 GiB**           | `pve-001` `local-lvm` (`max_relocate=0`); etcd backups on NFS logs |
-| Workers       | 2 `full` / 1 `energy` | **8c / 20 GiB**, **6c / 20 GiB** | **8c / 20 GiB**          | `truenas-nfs-main`, PVE HA `max_relocate=3`; keeper-free nodes     |
-| Ingress VIPs  |                     2 | `.50` / `.51`                    | same                     | MetalLB (`.50` nginx, `.51` Envoy)                                 |
+| Role          |                 Count | `full` (3 PVE default)           | `energy-save` (fallback) | Notes                                                                                                                 |
+| ------------- | --------------------: | -------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| API VIP       |                     1 | `172.16.30.10`                   | same                     | **kube-vip** ARP on `k8s-cp-01` — **no dedicated LB VMs**                                                             |
+| Control plane |                     1 | **4c / 4 GiB**                   | **4c / 4 GiB**           | `pve-001` `local-lvm` (`max_relocate=0`); etcd backups on NFS logs                                                    |
+| Workers       | 2 `full` / 1 `energy` | **8c / 20 GiB**, **6c / 20 GiB** | **8c / 20 GiB**          | `truenas-nfs-main`, PVE HA `max_relocate=0` (3 nodes; `3` once 4th PVE joins); keeper-free nodes (`pve-001` excluded) |
+| Ingress VIPs  |                     2 | `.50` / `.51`                    | same                     | MetalLB (`.50` nginx, `.51` Envoy)                                                                                    |
 
 **`full` pack (default):** `4c/4G` CP + `8c/20G` (`worker-01`) + `6c/20G` (`worker-02`) = **`18 vCPU / 44.00 GiB`** (`0%` CPU/RAM overcommit, **`23.16 GiB` cluster buffer**, **`40.00 GiB` worker pool**).
 
@@ -33,15 +33,16 @@ Hardware-aware topology for the three-node Proxmox cluster (`pve-001`, `pve-003`
 | Guest         | VMID | IP    | Node        | Storage            | HA (`max_relocate`) |
 | ------------- | ---: | ----- | ----------- | ------------------ | ------------------- |
 | k8s-cp-01     |  242 | `.21` | **pve-001** | `local-lvm`        | `0` (pinned)        |
-| k8s-worker-01 |  245 | `.31` | **pve-003** | `truenas-nfs-main` | `3`                 |
-| k8s-worker-02 |  246 | `.32` | **pve-004** | `truenas-nfs-main` | `3`                 |
+| k8s-worker-01 |  245 | `.31` | **pve-003** | `truenas-nfs-main` | `0` (`3` on 4+ PVE) |
+| k8s-worker-02 |  246 | `.32` | **pve-004** | `truenas-nfs-main` | `0` (`3` on 4+ PVE) |
 
 Retired VMs: **240/241** (HAProxy/Keepalived LBs), **243/244** (`k8s-cp-02`/`03`), **247/248/249** (`worker-03`–`05` until 4th PVE node joins for `247`).
 
 ## Trade-offs & resilience
 
 - **Single control plane:** Losing `pve-001` or `k8s-cp-01` pauses `172.16.30.10:6443` (kubectl, scheduling, GitOps syncs) until `pve-001` recovers; running worker Pods continue serving traffic. Schedule `etcdctl snapshot save` cron to `/mnt/pve/truenas-nfs-logs`.
-- **Two `20 GiB` workers on 3 nodes:** `20 + 20 = 40 GiB` cannot co-reside on one `31 GiB` node today; single-worker-node failure is absorbed by Kubernetes pod rescheduling onto the surviving `20 GiB` worker (`~18.5 GiB` K8s Allocatable vs `~4.5 GiB` cluster requests). PVE HA `max_relocate=3` enables live/HA worker failover once node #4 joins.
+- **Two `20 GiB` workers on 3 nodes:** `20 + 20 = 40 GiB` cannot co-reside on one `31 GiB` node today, and relocating a `20 GiB` worker onto `pve-001` (`9.04 GiB` spare) would overcommit the host. Workers therefore use `worker_max_relocate = 0` and exclude `pve-001` from `ha_nodes`; single-worker-node failure is absorbed by Kubernetes pod rescheduling onto the surviving `20 GiB` worker (`~18.0 GiB` K8s Allocatable after kubelet reserves vs `~4.7 GiB` cluster requests). Set `worker_max_relocate = 3` once the 4th PVE node joins.
+- **Kubelet resource reserves:** Worker cloud-init (and `stacks/k8s-ha/scripts/patch-worker-kubelet-reserves.sh` for live workers) installs `/etc/kubernetes/kubelet.conf.d/10-papita-reserves.conf` (`kubeReserved` and `systemReserved` `250m/512Mi/1Gi`; `evictionHard` `memory.available<500Mi` plus the default `nodefs`/`imagefs` space and inode thresholds, which kubelet zeroes when only some signals are set) and points kubelet at it with the systemd drop-in `kubelet.service.d/20-papita-config-dir.conf` (`--config-dir`). Pod memory pressure evicts Pods before it starves `kubelet`/`containerd`.
 
 ## Scale automation
 

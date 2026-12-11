@@ -97,6 +97,11 @@ variable "worker_max_relocate" {
   type        = number
   description = "Proxmox HA max_relocate for worker VMs (0 on 3-node clusters prevents relocating a 20 GiB worker onto a host already running another 20 GiB worker)."
   default     = 0
+
+  validation {
+    condition     = var.worker_max_relocate >= 0 && floor(var.worker_max_relocate) == var.worker_max_relocate
+    error_message = "worker_max_relocate must be a non-negative integer."
+  }
 }
 
 variable "sizing_profile" {
