@@ -87,6 +87,11 @@ variable "max_relocate" {
   type        = number
   description = "Proxmox HA max_relocate for worker VMs (0 prevents relocating a 20 GiB worker onto a host already running another 20 GiB worker)."
   default     = 3
+
+  validation {
+    condition     = var.max_relocate >= 0 && floor(var.max_relocate) == var.max_relocate
+    error_message = "max_relocate must be a non-negative integer."
+  }
 }
 
 variable "workers" {
