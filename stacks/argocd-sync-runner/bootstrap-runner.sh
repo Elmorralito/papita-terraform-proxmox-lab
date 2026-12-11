@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Bootstrap the dedicated GitHub Actions runner (papita-argocd-sync) inside CT 232 (172.16.20.12).
+# Bootstrap the dedicated GitHub Actions runner (papita-argocd-sync) inside CT 233 (172.16.20.13).
 # Usage (from workstation with gh authenticated):
 #   RUNNER_TOKEN="$(gh api -X POST repos/Elmorralito/Piggies-VetPharma-Track/actions/runners/registration-token --jq .token)"
-#   scp stacks/argocd-sync-runner/bootstrap-runner.sh root@172.16.20.12:/tmp/
-#   ssh root@172.16.20.12 "RUNNER_TOKEN='${RUNNER_TOKEN}' bash /tmp/bootstrap-runner.sh"
+#   scp stacks/argocd-sync-runner/bootstrap-runner.sh root@172.16.20.13:/tmp/
+#   ssh root@172.16.20.13 "RUNNER_TOKEN='${RUNNER_TOKEN}' bash /tmp/bootstrap-runner.sh"
 
 RUNNER_VERSION="${RUNNER_VERSION:-2.339.0}"
 REPO_URL="${REPO_URL:-https://github.com/Elmorralito/Piggies-VetPharma-Track}"
