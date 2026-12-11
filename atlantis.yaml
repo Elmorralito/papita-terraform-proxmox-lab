@@ -67,6 +67,19 @@ projects:
     workflow: papita-spoke-live
     apply_requirements: [mergeable]
 
+  - name: argocd-sync-runner
+    dir: stacks/argocd-sync-runner/infra
+    terraform_version: v1.11.4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+        - "../../../modules/cluster-facts/**/*.tf"
+        - "../../../modules/lxc-guest/**/*.tf"
+    workflow: papita-spoke-live
+    apply_requirements: [mergeable]
+
   - name: aws-bootstrap
     dir: stacks/aws-bootstrap/infra
     terraform_version: v1.11.4

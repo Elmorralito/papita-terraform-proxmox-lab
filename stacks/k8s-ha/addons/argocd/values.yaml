@@ -15,6 +15,7 @@ configs:
   cm:
     url: "https://argocd.lab.papita"
     users.anonymous.enabled: "false"
+    accounts.github-actions: "apiKey"
     timeout.reconciliation: "300s"
     timeout.reconciliation.jitter: "60s"
     webhook.maxPayloadSizeMB: "5"
@@ -57,7 +58,10 @@ configs:
     policy.csv: |
       p, role:admin, applications, *, papita-apps/*, allow
       p, role:readonly, applications, get, papita-apps/*, allow
+      p, role:ci-sync, applications, get, papita-apps/*, allow
+      p, role:ci-sync, applications, sync, papita-apps/*, allow
       g, admin, role:admin
+      g, github-actions, role:ci-sync
 
 controller:
   replicas: 1
