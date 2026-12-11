@@ -40,7 +40,7 @@ variable "ostemplate" {
 variable "ipv4_address" {
   type        = string
   description = "Static LAN CIDR for the Argo CD sync runner CT."
-  default     = "172.16.20.12/16"
+  default     = "172.16.20.13/16"
 }
 
 variable "cores" {
@@ -60,7 +60,7 @@ variable "disk_gb" {
 
 variable "sandbox_pr" {
   type        = number
-  description = "Optional PR sandbox number (isolates VMID 850-899 and IP from prod 232)."
+  description = "Optional PR sandbox number (isolates VMID 850-899 and IP from prod 233)."
   default     = null
   nullable    = true
 
