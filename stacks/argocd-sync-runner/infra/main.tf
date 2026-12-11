@@ -28,7 +28,7 @@ locals {
   })
 
   sandbox    = var.sandbox_pr != null
-  guest_vmid = local.sandbox ? coalesce(var.sandbox_vmid, 850 + (var.sandbox_pr % 50)) : 232
+  guest_vmid = local.sandbox ? coalesce(var.sandbox_vmid, 850 + (var.sandbox_pr % 50)) : 233
   guest_name = local.sandbox ? "argocd-sync-runner-pr-${var.sandbox_pr}" : "argocd-sync-runner"
   guest_ipv4 = local.sandbox ? "172.16.20.${local.guest_vmid - 700}/16" : var.ipv4_address
   guest_disk = local.sandbox ? 8 : var.disk_gb
