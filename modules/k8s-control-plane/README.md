@@ -19,7 +19,7 @@ Does NOT run kubeadm init/join — cloud-init only prepares the host.
 
 | Name | Version |
 | ---- | ------- |
-| <a name="provider_proxmox"></a> [proxmox](#provider\_proxmox) | 0.125.1 |
+| <a name="provider_proxmox"></a> [proxmox](#provider\_proxmox) | 0.125.2 |
 
 ## Modules
 
