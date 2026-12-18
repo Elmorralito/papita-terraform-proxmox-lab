@@ -101,6 +101,23 @@ variable "ha_enabled" {
   default     = false
 }
 
+variable "max_restart" {
+  type        = number
+  description = "HA max_restart when ha_enabled."
+  default     = 3
+}
+
+variable "max_relocate" {
+  type        = number
+  description = "HA max_relocate when ha_enabled. Use 0 for node-local storage (e.g. local-lvm) so HA restarts in place and never attempts a migration."
+  default     = 3
+
+  validation {
+    condition     = var.max_relocate >= 0 && floor(var.max_relocate) == var.max_relocate
+    error_message = "max_relocate must be a non-negative integer."
+  }
+}
+
 variable "ha_nodes" {
   type        = list(string)
   description = "Ordered PVE nodes for HA node-affinity rule when ha_enabled=true (first node has highest priority)."
@@ -288,8 +305,8 @@ resource "proxmox_haresource" "guest" {
 
   resource_id  = "vm:${var.vmid}"
   state        = "started"
-  max_restart  = 3
-  max_relocate = 3
+  max_restart  = var.max_restart
+  max_relocate = var.max_relocate
   comment      = "Managed by papita-terraform-proxmox-lab (${var.name})"
 
   depends_on = [proxmox_virtual_environment_vm.guest]
