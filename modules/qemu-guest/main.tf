@@ -209,14 +209,14 @@ check "clone_required_when_manage" {
 
 check "floating_memory_bounds" {
   assert {
-    condition     = var.floating_memory_mb == null || (var.floating_memory_mb >= 512 && var.floating_memory_mb <= var.memory_mb)
+    condition     = var.floating_memory_mb == null ? true : (var.floating_memory_mb >= 512 && var.floating_memory_mb <= var.memory_mb)
     error_message = "floating_memory_mb must be between 512 MiB and memory_mb."
   }
 }
 
 check "ha_nodes_required_when_ha" {
   assert {
-    condition     = !var.ha_enabled || (var.ha_nodes != null && length(var.ha_nodes) > 0)
+    condition     = var.ha_enabled ? (var.ha_nodes != null && length(var.ha_nodes) > 0) : true
     error_message = "ha_enabled=true requires ha_nodes (PVE 9+ node-affinity list)."
   }
 }

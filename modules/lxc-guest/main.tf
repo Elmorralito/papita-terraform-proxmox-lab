@@ -226,7 +226,7 @@ check "ostemplate_required_when_manage" {
 
 check "ha_nodes_required_when_ha" {
   assert {
-    condition     = !var.ha_enabled || (var.ha_nodes != null && length(var.ha_nodes) > 0)
+    condition     = var.ha_enabled ? (var.ha_nodes != null && length(var.ha_nodes) > 0) : true
     error_message = "ha_enabled=true requires ha_nodes (PVE 9+ node-affinity list)."
   }
 }
