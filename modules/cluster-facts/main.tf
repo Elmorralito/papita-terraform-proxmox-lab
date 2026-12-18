@@ -30,6 +30,13 @@ locals {
       ring0_addr = "172.16.0.101"
       role       = "entry"
     }
+    # Rejoined 2026-12-16 and stays as the 4th node (owner decision 2026-12-18).
+    # Address follows the .10N convention; confirm with `pvecm status` (read-only).
+    # Not in ha_member_nodes until the P-1 rejoin items close (apt, WoL MAC, HA affinity).
+    "pve-002" = {
+      ring0_addr = "172.16.0.102"
+      role       = "member"
+    }
     "pve-003" = {
       ring0_addr = "172.16.0.103"
       role       = "member"
@@ -74,9 +81,10 @@ locals {
         ha_capable_disks = false
       }
     }
-    # Remaining cluster members after pve-002 left the cluster.
+    # All four cluster members (pve-002 rejoined 2026-12-16).
     nfs_client_hosts_documented = [
       "172.16.0.101",
+      "172.16.0.102",
       "172.16.0.103",
       "172.16.0.104",
     ]
@@ -97,8 +105,13 @@ locals {
     }
   }
 
+  # Nodes eligible for HA affinity and guest placement. Membership (local.nodes) is
+  # wider on purpose: pve-002 is a member but is excluded here until its HA affinity
+  # is decided, so adding it to the facts does not move or re-rule any live guest.
+  ha_member_nodes = ["pve-001", "pve-003", "pve-004"]
+
   # Sorted so HA affinity and VM placement follow the same ring.
-  placement_nodes = sort(keys(local.nodes))
+  placement_nodes = sort(local.ha_member_nodes)
 
   ha = {
     group_name             = "papita-ha"
