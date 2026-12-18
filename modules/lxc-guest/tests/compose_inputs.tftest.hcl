@@ -37,6 +37,23 @@ run "defaults_keep_existing_behaviour" {
     condition     = proxmox_haresource.guest[0].max_restart == 10 && proxmox_haresource.guest[0].max_relocate == null
     error_message = "HA defaults must match the previous hardcoded values"
   }
+  assert {
+    condition     = proxmox_virtual_environment_container.guest[0].start_on_boot == true
+    error_message = "start_on_boot must default to true"
+  }
+}
+
+run "sandbox_guest_skips_start_on_boot" {
+  command = plan
+
+  variables {
+    start_on_boot = false
+  }
+
+  assert {
+    condition     = proxmox_virtual_environment_container.guest[0].start_on_boot == false
+    error_message = "start_on_boot=false must be honoured"
+  }
 }
 
 run "compose_profile_inputs" {
