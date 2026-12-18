@@ -92,10 +92,55 @@ variable "unprivileged" {
   default = true
 }
 
+variable "start_on_boot" {
+  type        = bool
+  description = "PVE start-on-boot flag. Keep true for production guests; set false for throwaway sandbox guests."
+  default     = true
+}
+
 variable "nesting" {
   type        = bool
   description = "Enable LXC nesting (required for Docker-in-LXC and many OCI runtimes)."
   default     = false
+}
+
+variable "keyctl" {
+  type        = bool
+  description = "Enable LXC keyctl (needed with nesting for Docker-in-LXC). Unset (null) when false to keep existing guests unchanged."
+  default     = false
+}
+
+variable "ssh_public_keys" {
+  type        = list(string)
+  description = "Public keys for the CT root account via cloud-init style user_account. Empty keeps today's behaviour (no user_account block)."
+  default     = []
+}
+
+variable "startup" {
+  type = object({
+    order      = optional(number)
+    up_delay   = optional(number)
+    down_delay = optional(number)
+  })
+  description = "PVE startup order and delays (power controller / boot ordering). null keeps today's behaviour (no startup block)."
+  default     = null
+}
+
+variable "max_restart" {
+  type        = number
+  description = "HA max_restart when ha_enabled."
+  default     = 10
+}
+
+variable "max_relocate" {
+  type        = number
+  description = "HA max_relocate when ha_enabled. Use 0 for node-local storage (e.g. local-lvm) so HA restarts in place and never attempts a migration. null keeps the provider default."
+  default     = null
+
+  validation {
+    condition     = var.max_relocate == null || (var.max_relocate >= 0 && floor(var.max_relocate) == var.max_relocate)
+    error_message = "max_relocate must be null or a non-negative integer."
+  }
 }
 
 variable "ipv4_address" {
@@ -202,7 +247,7 @@ resource "proxmox_virtual_environment_container" "guest" {
   started      = var.started
   unprivileged = var.unprivileged
 
-  start_on_boot = true
+  start_on_boot = var.start_on_boot
 
   # BPG has no stop_on_destroy for CTs; containerDelete always Shutdown(ForceStop=true).
   # Raise timeout_delete so hung OCI/LXC guests still force-stop during replace.
@@ -211,6 +256,16 @@ resource "proxmox_virtual_environment_container" "guest" {
 
   features {
     nesting = var.nesting
+    keyctl  = var.keyctl ? true : null
+  }
+
+  dynamic "startup" {
+    for_each = var.startup == null ? [] : [var.startup]
+    content {
+      order      = startup.value.order
+      up_delay   = startup.value.up_delay
+      down_delay = startup.value.down_delay
+    }
   }
 
   cpu {
@@ -238,6 +293,12 @@ resource "proxmox_virtual_environment_container" "guest" {
     dns {
       servers = var.dns_servers
     }
+    dynamic "user_account" {
+      for_each = length(var.ssh_public_keys) == 0 ? [] : [1]
+      content {
+        keys = var.ssh_public_keys
+      }
+    }
     ip_config {
       ipv4 {
         address = var.ipv4_address
@@ -256,10 +317,11 @@ resource "proxmox_haresource" "guest" {
   count = var.manage && var.ha_enabled ? 1 : 0
 
   # PVE 9+: do not set group — HA groups were migrated to rules.
-  resource_id = "ct:${var.vmid}"
-  state       = "started"
-  max_restart = 10
-  comment     = "Managed by papita-terraform-proxmox-lab"
+  resource_id  = "ct:${var.vmid}"
+  state        = "started"
+  max_restart  = var.max_restart
+  max_relocate = var.max_relocate
+  comment      = "Managed by papita-terraform-proxmox-lab"
 
   depends_on = [proxmox_virtual_environment_container.guest]
 }

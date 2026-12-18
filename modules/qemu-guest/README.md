@@ -47,6 +47,8 @@ No modules.
 | <a name="input_ipv4_address"></a> [ipv4\_address](#input\_ipv4\_address) | Static IPv4 CIDR on LAN (e.g. 172.16.20.12/16), or "dhcp". | `string` | `"dhcp"` | no |
 | <a name="input_ipv4_gateway"></a> [ipv4\_gateway](#input\_ipv4\_gateway) | IPv4 gateway; required when ipv4\_address is static. | `string` | `null` | no |
 | <a name="input_manage"></a> [manage](#input\_manage) | When true, create proxmox\_virtual\_environment\_vm (requires clone\_vmid). | `bool` | `false` | no |
+| <a name="input_max_relocate"></a> [max\_relocate](#input\_max\_relocate) | HA max\_relocate when ha\_enabled. Use 0 for node-local storage (e.g. local-lvm) so HA restarts in place and never attempts a migration. | `number` | `3` | no |
+| <a name="input_max_restart"></a> [max\_restart](#input\_max\_restart) | HA max\_restart when ha\_enabled. | `number` | `3` | no |
 | <a name="input_memory_mb"></a> [memory\_mb](#input\_memory\_mb) | Dedicated (maximum ceiling) memory in MiB. | `number` | `2048` | no |
 | <a name="input_name"></a> [name](#input\_name) | n/a | `string` | n/a | yes |
 | <a name="input_node"></a> [node](#input\_node) | n/a | `string` | n/a | yes |
