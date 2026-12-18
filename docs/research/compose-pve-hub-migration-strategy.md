@@ -14,12 +14,12 @@ says.** The framework plan states "the hub repo only consumes the contract" and 
 applies infrastructure" (section 9). In practice every phase except P0 (framework release) and
 P2/P3/P4 app-repo edits lands here:
 
-| Phase | Hub work in this repo |
-|-------|----------------------|
-| P-1 | `cluster-facts` membership and HA facts; CT-RUNNER and CT-PG placement; backup stacks |
-| P1 | firewall groups, Compose guest profile, new stacks, registry, edge-gw, CT-HATCHET, IAM |
-| P2-P4 | one registry PR per app/env (data only), Caddy route flips, relay upstream flips |
-| P5 | destroy `k8s-ha`, `argocd-sync-runner`, Helm connectors, ESO IAM, Argo/Tailscale cleanup |
+| Phase | Hub work in this repo                                                                    |
+| ----- | ---------------------------------------------------------------------------------------- |
+| P-1   | `cluster-facts` membership and HA facts; CT-RUNNER and CT-PG placement; backup stacks    |
+| P1    | firewall groups, Compose guest profile, new stacks, registry, edge-gw, CT-HATCHET, IAM   |
+| P2-P4 | one registry PR per app/env (data only), Caddy route flips, relay upstream flips         |
+| P5    | destroy `k8s-ha`, `argocd-sync-runner`, Helm connectors, ESO IAM, Argo/Tailscale cleanup |
 
 "PVE groups" is read here as "PVE guests (LXC/VM) instead of Kubernetes workloads". PVE 9 HA
 groups no longer exist (they became HA rules), and `modules/lxc-guest` already says so.
@@ -28,21 +28,21 @@ groups no longer exist (they became HA rules), and `modules/lxc-guest` already s
 
 ### 2.1 What must change
 
-| # | Area | Today | Plan needs | Gap |
-|---|------|-------|-----------|-----|
-| 1 | `modules/cluster-facts` | 3 nodes (`node-1`, `node-3`, `node-4`); comment says the 2nd node left the cluster; `k8s` output with CP/worker specs; `unmanaged_guests` lists one CT | 4 nodes (node-2 rejoined 2026-12-16 and stays); a `compose_guests` fact set; G0 core pair | Membership is stale against the plan. Needs live confirmation before any edit (see D1) |
-| 2 | `modules/lxc-guest` | `nesting` only; HA assumes shared storage with a node-affinity rule; `max_restart=10`, no `max_relocate`; `start_on_boot=true`, no startup order; `firewall` is only the NIC flag; no SSH keys, no bootstrap | Docker-in-LXC (`nesting=1,keyctl=1`), `local-lvm` rootfs, restart-in-place HA, startup order and power class, firewall groups, Docker and reconcile bootstrap | New inputs (added, see H1): `keyctl`, `max_relocate`, `max_restart`, `startup`, `ssh_public_keys`; power class stays a tag. Bootstrap is the golden template (D3b) |
-| 3 | `modules/qemu-guest` | HA hardcodes `max_relocate=3`, `max_restart=3`; clone of template 9000 | `PIGGIES_PROD` as a QEMU VM on `local-lvm` (C5), single guest with optional second later (C2) | Make `max_relocate` and `max_restart` inputs (added, see H1); `max_relocate=0` for node-local disks, or the HA manager will loop on aborted migrations (the same failure already seen on the K8s CP) |
-| 4 | PVE firewall | None. `firewall=true` is a flag; the module comment says rules live on pfSense | Security groups `edge`, `app`, `stateful`, `runner`, `monitor` with negative tests | New module `modules/pve-firewall` (security groups, IP sets, per-guest rules). Cluster-level options stay owned by `papita-proxmox-lab` step 14 (see R3) |
-| 5 | Stacks | `misc-core`, `k8s-ha`, `k8s-monitor`, `argocd-sync-runner`, plus AWS stacks | `compose-guests`, `edge-gw`, `hatchet` | Each new stack needs an `atlantis.yaml` project, a `stacks.registry.yaml` entry, a `clients.registry.yaml` entry, a state key and a `.papita/iac.yaml` |
-| 6 | Registries | `helm.clients.registry.yaml` (Argo/Helm push model) and `clients.registry.yaml` (IaC) | `compose.clients.registry.yaml` plus `compose.schema.json` | New registry, generated from `papita hub-snippets --target compose-pve`; consumed with `yamldecode(file())` so onboarding is data only |
-| 7 | `stacks/aws-edge` relay | One `relay_backend_host` string rendered into `user_data`; instance has `ignore_changes = [ami, user_data]` and `user_data_replace_on_change = false` | Two upstreams with health checks (C6), flipped per phase | See R1: a normal apply will not change a running relay |
-| 8 | Tailscale ACL (`stacks/aws-edge/policy/*.hujson`) | Grants `tag:aws-edge` to `tag:k8s-public-gw:443`; k8s tags | Same tag name kept on edge-gw at cutover (C6); tailnet exposure for save-ma-money | Add edge-gw nodes to the existing tag; rename only after P5 |
-| 9 | `stacks/aws-bootstrap` | `eso` IAM user and policy, permission boundary allows `ssm:GetParameter*` | `papita-ssm-sync` credentials per guest; DNS-01 credentials for Caddy; S3 for TrueNAS Cloud Backup and Postgres WAL | New principals with least-privilege path scoping; retire `eso` at P5 |
-| 10 | `modules/misc-core` (CT-PG) | Postgres 18 OCI CT on shared storage, daily vzdump to the logs NFS export | Per-app role and database, WAL archive to S3, streaming replica on `local-lvm`, local PG18 for preprod | Verify where DB/role creation lives today (see D5); add archive and replica without recreating CT-PG |
-| 11 | Monitoring (`stacks/k8s-monitor`, `modules/k8s-monitor`) | Prometheus scrape jobs for K8s, Argo CD, kube-state-metrics | Scrape edge-gw, CT-HATCHET, app guests, `papita-lab-health`; drop K8s targets at P5 | The module is named for K8s; rename is cosmetic and risky (`moved.tf`), so defer to post-P5 |
-| 12 | CI | `reusable-helm.yml`, `client-helm-caller.workflow.yml`, `helm.schema.json`, Argo sync runner label, `ARGOCD_*` secrets | Keep until P5, then remove | `.github/workflows/` edits need explicit approval |
-| 13 | Docs | `docs/MIGRATION-STATE.md` tracks epic #127 (Argo CD, ESO, topology) as the active direction | The new direction supersedes Phases 1-3 of that epic | Update or mark superseded (see D2) |
+| #   | Area                                                     | Today                                                                                                                                                                                                        | Plan needs                                                                                                                                                    | Gap                                                                                                                                                                                                  |
+| --- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `modules/cluster-facts`                                  | 3 nodes (`node-1`, `node-3`, `node-4`); comment says the 2nd node left the cluster; `k8s` output with CP/worker specs; `unmanaged_guests` lists one CT                                                       | 4 nodes (node-2 rejoined 2026-12-16 and stays); a `compose_guests` fact set; G0 core pair                                                                     | Membership is stale against the plan. Needs live confirmation before any edit (see D1)                                                                                                               |
+| 2   | `modules/lxc-guest`                                      | `nesting` only; HA assumes shared storage with a node-affinity rule; `max_restart=10`, no `max_relocate`; `start_on_boot=true`, no startup order; `firewall` is only the NIC flag; no SSH keys, no bootstrap | Docker-in-LXC (`nesting=1,keyctl=1`), `local-lvm` rootfs, restart-in-place HA, startup order and power class, firewall groups, Docker and reconcile bootstrap | New inputs (added, see H1): `keyctl`, `max_relocate`, `max_restart`, `startup`, `ssh_public_keys`; power class stays a tag. Bootstrap is the golden template (D3b)                                   |
+| 3   | `modules/qemu-guest`                                     | HA hardcodes `max_relocate=3`, `max_restart=3`; clone of template 9000                                                                                                                                       | `PIGGIES_PROD` as a QEMU VM on `local-lvm` (C5), single guest with optional second later (C2)                                                                 | Make `max_relocate` and `max_restart` inputs (added, see H1); `max_relocate=0` for node-local disks, or the HA manager will loop on aborted migrations (the same failure already seen on the K8s CP) |
+| 4   | PVE firewall                                             | None. `firewall=true` is a flag; the module comment says rules live on pfSense                                                                                                                               | Security groups `edge`, `app`, `stateful`, `runner`, `monitor` with negative tests                                                                            | New module `modules/pve-firewall` (security groups, IP sets, per-guest rules). Cluster-level options stay owned by `papita-proxmox-lab` step 14 (see R3)                                             |
+| 5   | Stacks                                                   | `misc-core`, `k8s-ha`, `k8s-monitor`, `argocd-sync-runner`, plus AWS stacks                                                                                                                                  | `compose-guests`, `edge-gw`, `hatchet`                                                                                                                        | Each new stack needs an `atlantis.yaml` project, a `stacks.registry.yaml` entry, a `clients.registry.yaml` entry, a state key and a `.papita/iac.yaml`                                               |
+| 6   | Registries                                               | `helm.clients.registry.yaml` (Argo/Helm push model) and `clients.registry.yaml` (IaC)                                                                                                                        | `compose.clients.registry.yaml` plus `compose.schema.json`                                                                                                    | New registry, generated from `papita hub-snippets --target compose-pve`; consumed with `yamldecode(file())` so onboarding is data only                                                               |
+| 7   | `stacks/aws-edge` relay                                  | One `relay_backend_host` string rendered into `user_data`; instance has `ignore_changes = [ami, user_data]` and `user_data_replace_on_change = false`                                                        | Two upstreams with health checks (C6), flipped per phase                                                                                                      | See R1: a normal apply will not change a running relay                                                                                                                                               |
+| 8   | Tailscale ACL (`stacks/aws-edge/policy/*.hujson`)        | Grants `tag:aws-edge` to `tag:k8s-public-gw:443`; k8s tags                                                                                                                                                   | Same tag name kept on edge-gw at cutover (C6); tailnet exposure for save-ma-money                                                                             | Add edge-gw nodes to the existing tag; rename only after P5                                                                                                                                          |
+| 9   | `stacks/aws-bootstrap`                                   | `eso` IAM user and policy, permission boundary allows `ssm:GetParameter*`                                                                                                                                    | `papita-ssm-sync` credentials per guest; DNS-01 credentials for Caddy; S3 for TrueNAS Cloud Backup and Postgres WAL                                           | New principals with least-privilege path scoping; retire `eso` at P5                                                                                                                                 |
+| 10  | `modules/misc-core` (CT-PG)                              | Postgres 18 OCI CT on shared storage, daily vzdump to the logs NFS export                                                                                                                                    | Per-app role and database, WAL archive to S3, streaming replica on `local-lvm`, local PG18 for preprod                                                        | Verify where DB/role creation lives today (see D5); add archive and replica without recreating CT-PG                                                                                                 |
+| 11  | Monitoring (`stacks/k8s-monitor`, `modules/k8s-monitor`) | Prometheus scrape jobs for K8s, Argo CD, kube-state-metrics                                                                                                                                                  | Scrape edge-gw, CT-HATCHET, app guests, `papita-lab-health`; drop K8s targets at P5                                                                           | The module is named for K8s; rename is cosmetic and risky (`moved.tf`), so defer to post-P5                                                                                                          |
+| 12  | CI                                                       | `reusable-helm.yml`, `client-helm-caller.workflow.yml`, `helm.schema.json`, Argo sync runner label, `ARGOCD_*` secrets                                                                                       | Keep until P5, then remove                                                                                                                                    | `.github/workflows/` edits need explicit approval                                                                                                                                                    |
+| 13  | Docs                                                     | `docs/MIGRATION-STATE.md` tracks epic #127 (Argo CD, ESO, topology) as the active direction                                                                                                                  | The new direction supersedes Phases 1-3 of that epic                                                                                                          | Update or mark superseded (see D2)                                                                                                                                                                   |
 
 ### 2.2 What stays as it is
 
@@ -121,18 +121,22 @@ explicit approval, applies exactly that plan through Atlantis, then verifies. No
 without the previous exit gate.
 
 ### Phase H0: reconcile facts (edit done locally 2026-12-18, PR pending approval)
+
 Status: `modules/cluster-facts` and the four stack call sites are edited and validated; output
 diff against the previous facts is additive only. Still to do: `pvecm status` confirmation of the
 node-2 address, then a CI `plan-live` per stack to confirm zero guest diffs, then the PR.
+
 1. Confirm live membership, vote count, HA state and free RAM per node through the Proxmox MCP
    (read tools only).
 2. Decide D1 (node-2 in or out), then PR: `cluster-facts` nodes, HA nodes, NFS client hosts,
    `last_verified`; keep `contract_version` at 1 if the change is additive.
 3. Verify: `plan` of `hub-lab`, `misc-core`, `k8s-ha`, `k8s-monitor` shows **no guest changes**
    (facts only). Any diff on a guest stops the PR.
+
 - Rollback: revert the PR.
 
 ### Phase H1: module hardening (no live resources)
+
 1. **Done locally 2026-12-18.** `lxc-guest`: added `keyctl`, `ssh_public_keys`, `startup`,
    `max_restart`, `max_relocate`. Defaults leave the container config unchanged (no `startup` or
    `user_account` block, `keyctl` unset, `max_restart=10`, `max_relocate` unset). No separate
@@ -151,32 +155,38 @@ node-2 address, then a CI `plan-live` per stack to confirm zero guest diffs, the
 3. New `pve-firewall` and `compose-guest` modules; `manage=false` stubs first, like the existing
    pattern. `compose-guest` takes a pinned `guest_template` and sets `ignore_changes` on
    `operating_system` (section 7a).
-3b. **Template spike (one throwaway guest, sandbox VMID band):** build the golden template, create a
+   3b. **Template spike (one throwaway guest, sandbox VMID band):** build the golden template, create a
    guest from it, prove Docker-in-LXC (`nesting,keyctl`), ssm-sync ordering before Docker, and a
    reconcile dry run; destroy the guest. The real image is built only after this passes.
 4. Verify: `terraform validate`, `plan` on every existing stack shows **zero changes**; fixture plans
    for the new modules; `.github/scripts/tf_policy_gate.sh`; docs regenerated.
+
 - Rollback: revert the PR (no live resources yet).
 
 ### Phase H2: registry and CI
+
 1. Add `compose.clients.registry.yaml` and `compose.schema.json` with a collision check (VMID, IP,
    hostname). Mirror the VMID registry idea already listed in `ROADMAP-INTEGRATOR.md` (3.1).
 2. Wire new stacks into `atlantis.yaml`, `stacks.registry.yaml`, `clients.registry.yaml`
    (`manage=false`).
 3. Approval needed for any `.github/workflows/` change; prefer extending `resolve_stacks.py`
    inputs over new workflows.
+
 - Verify: CI green; Atlantis autoplan shows the new projects as no-ops.
 
 ### Phase H3: IAM and secrets plumbing (`aws-bootstrap`)
+
 1. New least-privilege principals: `ssm-sync` (path-scoped read per guest or per app/env), DNS-01
    (only `_acme-challenge` records in the lab zone), backup writer (S3 prefix for WAL/Cloud Backup,
    selected Region only).
 2. Keys are seeded out-of-band into the guests (no secrets in state outputs or Git).
 3. Verify: `plan` shows additions only; permission boundary still satisfied; negative test: the new
    principal cannot read another app's path.
+
 - Rollback: destroy only the new principals.
 
 ### Phase H4: P1 foundation (guests and edge, strangler order)
+
 1. **Firewall groups first**, attached to nothing, then to the first guest (R3).
 2. **edge-gw (P1b):** build CT-EDGE-A/B with routes pointing at the existing K8s ingress. Add the
    relay dual-upstream change (R1) in its own PR and its own window. Flip the relay upstream to
@@ -188,19 +198,25 @@ node-2 address, then a CI `plan-live` per stack to confirm zero guest diffs, the
 4. **compose-guests (per env):** apply `preprod` first, then `prod`, as separate Atlantis projects
    and state keys. Empty guests with Docker, reconcile and ssm-sync, restart in place (`max_relocate=0`, `ha_nodes=[its node]`),
    firewall negative tests.
+
 - Gate per step: shown plan, approval, Atlantis apply, verify.
 
 ### Phase H5: per-app cutovers (data only)
+
 For each of P2 (save-ma-money), P3 (Piggies preprod), P4 (Piggies prod), the hub change is one
 registry entry plus one Caddy route flip:
+
 1. Registry PR adds the app/env (guest, ingress, secrets, power class).
 2. Route flip PR changes the edge-gw upstream from K8s to the guest.
 3. K8s workers scaled to 0 in the same window where two writers would conflict (Gmail polling,
    Hatchet workers). That scale-down happens in the app/Helm path, not here.
+
 - Rollback: revert the route PR; K8s stays warm until P5.
 
 ### Phase H6: P5 retirement (each step its own plan and approval)
+
 Order, after the 7-14 day soak with K8s VMs off:
+
 1. Remove Helm connectors: `helm.clients.registry.yaml`, `helm.schema.json`,
    `client-helm-caller.workflow.yml`, `reusable-helm.yml` (workflow edit needs approval).
 2. `terraform destroy` for `stacks/k8s-ha` (separate plan, shown and approved). Remove
@@ -211,24 +227,25 @@ Order, after the 7-14 day soak with K8s VMs off:
 5. Tailscale: clean `tag:k8s*` entries; rename `tag:k8s-public-gw` last (needs relay and ACL in step).
 6. Drop K8s scrape jobs and `argocd` rules from `stacks/k8s-monitor/addons`.
 7. Snapshot then remove the K8s datasets via TrueNAS (outside this repo).
+
 - Never batch destroys; verify each with a fresh plan first.
 
 ## 6. PR breakdown
 
-| # | PR | Phase | Risk | Approval needed |
-|---|----|-------|------|-----------------|
-| 1 | This document, `MIGRATION-STATE.md` note | - | docs | commit |
-| 2 | `cluster-facts` reconcile | H0 | low (facts) | commit, push |
-| 3 | `lxc-guest` / `qemu-guest` inputs, zero-diff | H1 | medium | commit; plan evidence |
-| 4 | `pve-firewall`, `compose-guest` modules (stubs) | H1 | low | commit |
-| 5 | Registry, schema, CI wiring, `atlantis.yaml` | H2 | medium | commit; workflows approval |
-| 6 | IAM principals in `aws-bootstrap` | H3 | high (IAM) | commit; apply approval |
-| 7 | `edge-gw` stack | H4 | medium | apply approval |
-| 8 | Relay dual upstream | H4 | high (public path) | apply approval; window |
-| 9 | `hatchet` stack | H4 | high (shared engine) | apply approval; window |
-| 10 | `compose-guests` stack, applied per env (preprod, then prod) | H4 | medium | apply approval each |
-| 11 | Registry entries + route flips (3 per app) | H5 | medium | apply approval each |
-| 12-17 | Retirement steps | H6 | destructive | separate destroy approval each |
+| #     | PR                                                           | Phase | Risk                 | Approval needed                |
+| ----- | ------------------------------------------------------------ | ----- | -------------------- | ------------------------------ |
+| 1     | This document, `MIGRATION-STATE.md` note                     | -     | docs                 | commit                         |
+| 2     | `cluster-facts` reconcile                                    | H0    | low (facts)          | commit, push                   |
+| 3     | `lxc-guest` / `qemu-guest` inputs, zero-diff                 | H1    | medium               | commit; plan evidence          |
+| 4     | `pve-firewall`, `compose-guest` modules (stubs)              | H1    | low                  | commit                         |
+| 5     | Registry, schema, CI wiring, `atlantis.yaml`                 | H2    | medium               | commit; workflows approval     |
+| 6     | IAM principals in `aws-bootstrap`                            | H3    | high (IAM)           | commit; apply approval         |
+| 7     | `edge-gw` stack                                              | H4    | medium               | apply approval                 |
+| 8     | Relay dual upstream                                          | H4    | high (public path)   | apply approval; window         |
+| 9     | `hatchet` stack                                              | H4    | high (shared engine) | apply approval; window         |
+| 10    | `compose-guests` stack, applied per env (preprod, then prod) | H4    | medium               | apply approval each            |
+| 11    | Registry entries + route flips (3 per app)                   | H5    | medium               | apply approval each            |
+| 12-17 | Retirement steps                                             | H6    | destructive          | separate destroy approval each |
 
 Branch and title format follow the repo convention, for example
 `ops/<PREFIX>-NNN: [infra] ...`, with one `EPIC` label for the program (this repo's issue
@@ -278,6 +295,7 @@ the same mechanism the repo already uses for other container templates, so there
 template CT to clone and keep in sync (app guests are on node-local `local-lvm`).
 
 **Baked in (the same for every guest, no secrets):**
+
 - Docker Engine and containerd pinned by version, `userland-proxy: false`, log rotation.
 - The pinned `papita-compose-reconcile` script, the ForceCommand wrapper, `papita-ssm-sync`
   (systemd unit ordered before Docker, runs as root, writes `0400` files to `/run/papita-secrets`).
@@ -286,15 +304,17 @@ template CT to clone and keep in sync (app guests are on node-local `local-lvm`)
 - A `/etc/papita/guest.env` reader so one image serves every app (values come from outside).
 
 **Injected per guest (outside the image):**
-| Item | How | Where it lives |
-|------|-----|----------------|
-| Hostname, IP, tags, power class | Terraform (`lxc-guest` inputs from the registry) | state |
-| Deploy SSH public key (ForceCommand) | `ssh_public_keys` input | GitHub Environment secret holds the private key |
-| `papita-ssm-sync` AWS credentials | seeded once out of band into a `0400` file (same practice as the existing runner), never in state or Git | SSM-scoped IAM user from H3 |
-| App secrets | `papita-ssm-sync` at boot, from `/papita/lab/<app>/<env>/*` | SSM |
-| App images and Compose files | reconcile (push model) | `release/<env>` bundle |
+
+| Item                                 | How                                                                                                      | Where it lives                                  |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Hostname, IP, tags, power class      | Terraform (`lxc-guest` inputs from the registry)                                                         | state                                           |
+| Deploy SSH public key (ForceCommand) | `ssh_public_keys` input                                                                                  | GitHub Environment secret holds the private key |
+| `papita-ssm-sync` AWS credentials    | seeded once out of band into a `0400` file (same practice as the existing runner), never in state or Git | SSM-scoped IAM user from H3                     |
+| App secrets                          | `papita-ssm-sync` at boot, from `/papita/lab/<app>/<env>/*`                                              | SSM                                             |
+| App images and Compose files         | reconcile (push model)                                                                                   | `release/<env>` bundle                          |
 
 **Build and release.**
+
 1. A build script in `papita-proxmox-lab` (`deploy/` is approval-gated there) produces the
    archive from a Debian 13 base on CT-RUNNER, writes a SHA-256 file next to it, and a
    `MANIFEST` listing package and Docker versions.
@@ -310,6 +330,7 @@ template CT to clone and keep in sync (app guests are on node-local `local-lvm`)
    the same pinning and `ignore_changes` rules.
 
 **Why it fits this architecture.**
+
 - Guests are disposable and recoverable by replacement; the image makes replacement identical.
 - Nothing secret is in the image or in Terraform state; the ssm-sync bootstrap credential is the
   only manual seed, and its blast radius is one app/env path.
@@ -317,6 +338,7 @@ template CT to clone and keep in sync (app guests are on node-local `local-lvm`)
 - A bad template is caught in preprod first (preprod and prod pin versions independently).
 
 **Risks.**
+
 - Template drift between preprod and prod: CI check that both pins differ by at most one version
   at cutover time, and the pin is printed in the plan summary.
 - A compromised template reaches every guest: checksum verified at build and at first boot;
