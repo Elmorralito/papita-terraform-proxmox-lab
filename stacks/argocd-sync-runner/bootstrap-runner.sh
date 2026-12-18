@@ -21,6 +21,21 @@ fi
 apt-get update -qq
 apt-get install -y -qq curl ca-certificates tar git >/dev/null
 
+# Pin to lab Argo CD server version (piggies argo-prod-deploy sync job uses `argocd` on PATH).
+# Prefer a host-side install when the CT cannot resolve github.com (common with LAN DNS/firewall).
+ARGOCD_VERSION="${ARGOCD_VERSION:-v3.6.4}"
+if [ ! -x /usr/local/bin/argocd ]; then
+  if [ -x /tmp/argocd-linux-amd64 ]; then
+    install -m 0755 /tmp/argocd-linux-amd64 /usr/local/bin/argocd
+  else
+    curl -fsSL --retry 3 --retry-delay 2 -o /tmp/argocd-linux-amd64 \
+      "https://github.com/argoproj/argo-cd/releases/download/${ARGOCD_VERSION}/argocd-linux-amd64"
+    install -m 0755 /tmp/argocd-linux-amd64 /usr/local/bin/argocd
+    rm -f /tmp/argocd-linux-amd64
+  fi
+fi
+/usr/local/bin/argocd version --client --short
+
 if ! id -u "${RUNNER_USER}" >/dev/null 2>&1; then
   useradd --create-home --shell /bin/bash "${RUNNER_USER}"
 fi
