@@ -28,7 +28,7 @@ Reusable Proxmox LXC guest module (`bpg/proxmox` ~> 0.113). Mirrors `qemu-guest`
 
 | Name | Version |
 | ---- | ------- |
-| <a name="provider_proxmox"></a> [proxmox](#provider\_proxmox) | 0.125.1 |
+| <a name="provider_proxmox"></a> [proxmox](#provider\_proxmox) | 0.125.2 |
 
 ## Modules
 
