@@ -138,7 +138,8 @@ variable "max_relocate" {
   default     = null
 
   validation {
-    condition     = var.max_relocate == null || (var.max_relocate >= 0 && floor(var.max_relocate) == var.max_relocate)
+    # Ternary, not ||: Terraform < 1.12 does not short-circuit, so floor(null) would fail.
+    condition     = var.max_relocate == null ? true : (var.max_relocate >= 0 && floor(var.max_relocate) == var.max_relocate)
     error_message = "max_relocate must be null or a non-negative integer."
   }
 }
