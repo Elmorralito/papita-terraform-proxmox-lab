@@ -12,8 +12,9 @@ locals {
   lab        = module.cluster_facts
   guest_vmid = coalesce(var.sandbox_vmid, 850 + (var.sandbox_pr % 50))
   guest_name = "spike-compose-agents-${var.sandbox_pr}"
-  # Sandbox addresses follow the runner stack's convention (VMID - 700 in the apps /16).
-  guest_ipv4 = "172.16.20.${local.guest_vmid - 700}/16"
+  # Sandbox addresses follow the runner stack's convention: third octet 20, host = VMID - 700,
+  # derived from the LAN CIDR facts so no address is hardcoded here.
+  guest_ipv4 = "${cidrhost(local.lab.network.lan_cidr, 20 * 256 + local.guest_vmid - 700)}/${split("/", local.lab.network.lan_cidr)[1]}"
 }
 
 module "spike_ct" {
