@@ -1,8 +1,10 @@
-# Argo CD GitOps & `k8s-ha` Topology Migration State
+# Compose-on-PVE Migration State
 
-**Snapshot:** `2026-12-06 ~22:50 UTC` (`17:50 ET`)
-**Tracking epic:** [#127](https://github.com/Elmorralito/papita-terraform-proxmox-lab/issues/127)
-**Design & target plan:** [docs/research/argocd-gitops-and-topology-redesign.md](./research/argocd-gitops-and-topology-redesign.md)
+> **Superseded (2026-12-21).** Epic [#127](https://github.com/Elmorralito/papita-terraform-proxmox-lab/issues/127) is no longer the active direction. Argo CD Phases 1–3 are replaced by Compose-on-PVE. Keep only Phase 3 hygiene (revoke the push service account and kubeconfig). No new Argo CD or ESO work. **Decommission path:** do not expand `clients.registry` / `stacks.registry` for Argo; CT-SYNC (`argocd-sync-runner`), Argo apps, and ESO stay only until P5 destroy (separate approvals). Active plan: [docs/research/compose-pve-hub-migration-strategy.md](./research/compose-pve-hub-migration-strategy.md) (decision D2) and [docs/research/compose-pve-migration-guide.md](./research/compose-pve-migration-guide.md). Owner accepted Piggies prod disruption for the K8s decommission.
+
+**Archival snapshot:** `2026-12-06 ~22:50 UTC` (`17:50 ET`) — Argo CD / `k8s-ha` tracker below is historical.
+**Tracking epic:** [#127](https://github.com/Elmorralito/papita-terraform-proxmox-lab/issues/127) — **superseded**
+**Design & target plan (archival):** [docs/research/argocd-gitops-and-topology-redesign.md](./research/argocd-gitops-and-topology-redesign.md)
 **Companion state docs:**
 
 - PVE Ops & MCP (`papita-proxmox-lab`): `docs/MIGRATION-STATE.md`
