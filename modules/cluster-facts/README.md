@@ -42,6 +42,7 @@ No resources.
 | <a name="output_meta"></a> [meta](#output\_meta) | Provenance: architecture source, verify date, reconcile flag. |
 | <a name="output_network"></a> [network](#output\_network) | LAN/WAN/Tailscale CIDRs and bridge names. |
 | <a name="output_nodes"></a> [nodes](#output\_nodes) | Map of node name → ring0 address and role. |
+| <a name="output_placement_nodes"></a> [placement\_nodes](#output\_placement\_nodes) | Nodes that currently host live guests. Separate from HA membership. |
 | <a name="output_qdevice"></a> [qdevice](#output\_qdevice) | External QDevice host (not TrueNAS). |
 | <a name="output_spoke_contract"></a> [spoke\_contract](#output\_spoke\_contract) | Stable bundle spokes should prefer via remote state (contract v1). |
 | <a name="output_storage_ids"></a> [storage\_ids](#output\_storage\_ids) | Convenience map of shared PVE storage IDs from TrueNAS NFS. |

@@ -32,7 +32,7 @@ locals {
     }
     # Rejoined 2026-12-16 and stays as the 4th node (owner decision 2026-12-18).
     # Address follows the .10N convention; confirm with `pvecm status` (read-only).
-    # HA affinity member as last failover target; guest placement stays on the prior ring.
+    # Full HA member. Guest placement stays on the prior ring until a later move.
     "pve-002" = {
       ring0_addr = "172.16.0.102"
       role       = "member"
@@ -105,9 +105,9 @@ locals {
     }
   }
 
-  # HA affinity order is priority (first = highest). pve-002 is last so existing
-  # guests keep their current preferred nodes. Do not sort this list in stacks.
-  ha_member_nodes = ["pve-001", "pve-003", "pve-004", "pve-002"]
+  # All cluster members are HA members. Sorted names are affinity priority
+  # (first = highest): pve-001, pve-002, pve-003, pve-004.
+  ha_member_nodes = sort(keys(local.nodes))
 
   # Guest placement ring stays on the nodes that already host live guests.
   # Inserting pve-002 into this ring would re-slot k8s-worker-01/02.
