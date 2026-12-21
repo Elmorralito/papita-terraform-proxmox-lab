@@ -44,7 +44,7 @@ module "monitor" {
   node         = local.lab.entry_node
   bridge       = local.lab.default_bridge
   storage      = local.lab.ha_disk_storage
-  ha_nodes     = sort(keys(local.lab.nodes))
+  ha_nodes     = sort(local.lab.ha_nodes)
   lan_gateway  = local.lab.network.lan_gateway
   lan_cidr     = local.lab.network.lan_cidr
   ipv4_address = local.guest_ipv4

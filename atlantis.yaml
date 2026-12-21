@@ -80,6 +80,15 @@ projects:
     workflow: papita-spoke-live
     apply_requirements: [mergeable]
 
+  - name: spike-compose-agents
+    dir: stacks/spike-compose-agents/infra
+    terraform_version: v1.11.4
+    # On demand only: needs `-var sandbox_pr=<n>`; throwaway guest, destroyed after the spike.
+    autoplan:
+      enabled: false
+    workflow: papita-spoke-live
+    apply_requirements: [mergeable]
+
   - name: aws-bootstrap
     dir: stacks/aws-bootstrap/infra
     terraform_version: v1.11.4

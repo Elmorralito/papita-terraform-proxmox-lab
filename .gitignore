@@ -77,3 +77,7 @@ __pycache__/
 
 # Local build/cache artifacts
 **/.build/
+
+# Finder metadata
+.DS_Store
+**/.DS_Store
