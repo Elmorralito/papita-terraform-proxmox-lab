@@ -24,9 +24,10 @@ locals {
     : jsonencode(data.terraform_remote_state.papita_lab[0].outputs.spoke_contract)
   )
   lab = merge(local.contract, {
-    nodes      = module.cluster_facts.nodes
-    ha_nodes   = module.cluster_facts.ha.nodes
-    entry_node = module.cluster_facts.entry_node
+    nodes           = module.cluster_facts.nodes
+    ha_nodes        = module.cluster_facts.ha.nodes
+    placement_nodes = module.cluster_facts.placement_nodes
+    entry_node      = module.cluster_facts.entry_node
   })
 
   # Hub S3 spoke_contract often lags cutovers (hub-lab is Atlantis plan-only).
@@ -91,12 +92,13 @@ locals {
     }
   }
 
-  # Membership is the only placement input. Sorted names keep the ring stable
-  # until a node is added or removed. Workers omit entry_node (pve-001 hosts keepers + CP)
-  # and automatically slot a 4th PVE node as it joins lab.nodes.
-  cluster_nodes     = sort(local.lab.ha_nodes)
-  keeper_free_nodes = [for n in local.cluster_nodes : n if n != local.lab.entry_node]
-  worker_nodes      = length(local.keeper_free_nodes) > 0 ? local.keeper_free_nodes : local.cluster_nodes
+  # HA membership is every cluster node. Worker homes stay on placement_nodes
+  # so adding pve-002 to HA does not re-slot live workers. Workers omit entry_node.
+  cluster_nodes     = local.lab.ha_nodes
+  placement_nodes   = try(local.lab.placement_nodes, local.lab.ha_nodes)
+  keeper_free_nodes = [for n in local.placement_nodes : n if n != local.lab.entry_node]
+  worker_nodes      = length(local.keeper_free_nodes) > 0 ? local.keeper_free_nodes : local.placement_nodes
+  worker_ha_nodes   = [for n in local.cluster_nodes : n if n != local.lab.entry_node]
 
   workers_catalog = var.workers_override != null ? var.workers_override : local.k8s.workers
   worker_keys     = var.workers_override != null ? sort(keys(var.workers_override)) : local.sizing[var.sizing_profile].worker_keys
@@ -218,7 +220,7 @@ module "workers" {
   kubernetes_version   = var.kubernetes_version
   kubernetes_apt_minor = var.kubernetes_apt_minor
   max_relocate         = var.worker_max_relocate
-  ha_nodes             = local.worker_nodes
+  ha_nodes             = local.worker_ha_nodes
   workers              = local.workers
 
   depends_on = [module.control_plane]
