@@ -95,7 +95,7 @@ log "Converting to template (NFS may warn on chattr +i — non-fatal)"
 qm template "$VMID" || true
 
 # Ensure template flag stuck even if chattr warned
-if ! qm config "$VMID" | grep -q '^template: 1'; then
+if ! grep -q '^template: 1' < <(qm config "$VMID"); then
   log "WARN: template flag missing; setting via config"
   echo "template: 1" >> "/etc/pve/qemu-server/${VMID}.conf"
 fi

@@ -24,7 +24,7 @@ repos:
 
   # Markdown / YAML / JSON formatting
   - repo: https://github.com/rbubley/mirrors-prettier
-    rev: v3.10.2
+    rev: v3.10.3
     hooks:
       - id: prettier
         types_or: [markdown, yaml, json]
@@ -40,7 +40,7 @@ repos:
   # Shell scripts (stacks/**/scripts, .github/scripts, deploy helpers)
   # Binary wrapper — no Docker required (unlike koalaman/shellcheck-precommit).
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.11.0.1
+    rev: v0.12.0.1
     hooks:
       - id: shellcheck
         args: ["--severity=warning", "--external-sources"]

@@ -35,7 +35,7 @@ for _ in $(seq 1 60); do
   fi
   sleep 1
 done
-docker exec "$PG" psql -U hatchet -d hatchet -c "SHOW timezone;" | grep -qi utc
+grep -qi utc < <(docker exec "$PG" psql -U hatchet -d hatchet -c "SHOW timezone;")
 
 docker run -d --name "$LITE" --network "$NET" \
   -e DATABASE_URL="postgresql://hatchet:${PASS}@${PG}:5432/hatchet?sslmode=disable" \
