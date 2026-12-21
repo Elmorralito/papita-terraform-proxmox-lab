@@ -91,10 +91,9 @@ locals {
     }
   }
 
-  # Membership is the only placement input. Sorted names keep the ring stable
-  # until a node is added or removed. Workers omit entry_node (pve-001 hosts keepers + CP)
-  # and automatically slot a 4th PVE node as it joins lab.nodes.
-  cluster_nodes     = sort(local.lab.ha_nodes)
+  # ha_nodes order is affinity priority from cluster-facts. Do not sort: pve-002
+  # is last so worker homes stay pve-003 then pve-004. Workers omit entry_node.
+  cluster_nodes     = local.lab.ha_nodes
   keeper_free_nodes = [for n in local.cluster_nodes : n if n != local.lab.entry_node]
   worker_nodes      = length(local.keeper_free_nodes) > 0 ? local.keeper_free_nodes : local.cluster_nodes
 

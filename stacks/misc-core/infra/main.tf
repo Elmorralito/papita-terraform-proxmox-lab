@@ -51,7 +51,7 @@ module "postgres" {
   bridge                    = local.lab.default_bridge
   storage                   = local.lab.ha_disk_storage
   oci_datastore_id          = local.lab.storage_ids.media
-  ha_nodes                  = sort(local.lab.ha_nodes)
+  ha_nodes                  = local.lab.ha_nodes
   lan_gateway               = local.lab.network.lan_gateway
   lan_cidr                  = local.lab.network.lan_cidr
   ipv4_address              = local.guest_ipv4

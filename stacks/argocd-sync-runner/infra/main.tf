@@ -43,7 +43,7 @@ module "runner_ct" {
   bridge       = local.lab.default_bridge
   storage      = local.lab.ha_disk_storage
   ha_enabled   = !local.sandbox
-  ha_nodes     = sort(local.lab.ha_nodes)
+  ha_nodes     = local.lab.ha_nodes
   ipv4_address = local.guest_ipv4
   ipv4_gateway = local.lab.network.lan_gateway
   dns_servers  = [local.lab.network.lan_gateway]

@@ -56,7 +56,7 @@
     "note": "Not TrueNAS; external quorum only."
   },
   "ha_group": "papita-ha",
-  "ha_nodes": ["pve-001", "pve-003", "pve-004"],
+  "ha_nodes": ["pve-001", "pve-003", "pve-004", "pve-002"],
   "ha_disk_storage": "truenas-nfs-main",
   "default_bridge": "vmbr0",
   "vmid_bands": {

@@ -32,7 +32,7 @@ locals {
     }
     # Rejoined 2026-12-16 and stays as the 4th node (owner decision 2026-12-18).
     # Address follows the .10N convention; confirm with `pvecm status` (read-only).
-    # Not in ha_member_nodes until the P-1 rejoin items close (apt, WoL MAC, HA affinity).
+    # HA affinity member as last failover target; guest placement stays on the prior ring.
     "pve-002" = {
       ring0_addr = "172.16.0.102"
       role       = "member"
@@ -105,17 +105,17 @@ locals {
     }
   }
 
-  # Nodes eligible for HA affinity and guest placement. Membership (local.nodes) is
-  # wider on purpose: pve-002 is a member but is excluded here until its HA affinity
-  # is decided, so adding it to the facts does not move or re-rule any live guest.
-  ha_member_nodes = ["pve-001", "pve-003", "pve-004"]
+  # HA affinity order is priority (first = highest). pve-002 is last so existing
+  # guests keep their current preferred nodes. Do not sort this list in stacks.
+  ha_member_nodes = ["pve-001", "pve-003", "pve-004", "pve-002"]
 
-  # Sorted so HA affinity and VM placement follow the same ring.
-  placement_nodes = sort(local.ha_member_nodes)
+  # Guest placement ring stays on the nodes that already host live guests.
+  # Inserting pve-002 into this ring would re-slot k8s-worker-01/02.
+  placement_nodes = ["pve-001", "pve-003", "pve-004"]
 
   ha = {
     group_name             = "papita-ha"
-    nodes                  = local.placement_nodes
+    nodes                  = local.ha_member_nodes
     auto_enroll_nfs_guests = false
     shared_disk_storage_id = "truenas-nfs-main"
   }
