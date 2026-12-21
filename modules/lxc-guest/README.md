@@ -56,7 +56,10 @@ No modules.
 | <a name="input_ha_nodes"></a> [ha\_nodes](#input\_ha\_nodes) | PVE nodes for HA node-affinity when ha\_enabled (PVE 9+; replaces legacy ha\_group). | `list(string)` | `null` | no |
 | <a name="input_ipv4_address"></a> [ipv4\_address](#input\_ipv4\_address) | Static IPv4 CIDR on LAN (e.g. 172.16.20.10/16), or "dhcp". | `string` | `"dhcp"` | no |
 | <a name="input_ipv4_gateway"></a> [ipv4\_gateway](#input\_ipv4\_gateway) | IPv4 gateway; required when ipv4\_address is static. Omit for dhcp. | `string` | `null` | no |
+| <a name="input_keyctl"></a> [keyctl](#input\_keyctl) | Enable LXC keyctl (needed with nesting for Docker-in-LXC). Unset (null) when false to keep existing guests unchanged. | `bool` | `false` | no |
 | <a name="input_manage"></a> [manage](#input\_manage) | When true, create proxmox\_virtual\_environment\_container (requires ostemplate). | `bool` | `false` | no |
+| <a name="input_max_relocate"></a> [max\_relocate](#input\_max\_relocate) | HA max\_relocate when ha\_enabled. Use 0 for node-local storage (e.g. local-lvm) so HA restarts in place and never attempts a migration. null keeps the provider default. | `number` | `null` | no |
+| <a name="input_max_restart"></a> [max\_restart](#input\_max\_restart) | HA max\_restart when ha\_enabled. | `number` | `10` | no |
 | <a name="input_memory_mb"></a> [memory\_mb](#input\_memory\_mb) | n/a | `number` | `2048` | no |
 | <a name="input_name"></a> [name](#input\_name) | n/a | `string` | n/a | yes |
 | <a name="input_nesting"></a> [nesting](#input\_nesting) | Enable LXC nesting (required for Docker-in-LXC and many OCI runtimes). | `bool` | `false` | no |
@@ -64,7 +67,10 @@ No modules.
 | <a name="input_node"></a> [node](#input\_node) | n/a | `string` | n/a | yes |
 | <a name="input_os_type"></a> [os\_type](#input\_os\_type) | n/a | `string` | `"debian"` | no |
 | <a name="input_ostemplate"></a> [ostemplate](#input\_ostemplate) | LXC template volume id when manage=true (e.g. truenas-nfs-media:vztmpl/debian-13-standard\_13.6-1\_amd64.tar.zst). | `string` | `null` | no |
+| <a name="input_ssh_public_keys"></a> [ssh\_public\_keys](#input\_ssh\_public\_keys) | Public keys for the CT root account via cloud-init style user\_account. Empty keeps today's behaviour (no user\_account block). | `list(string)` | `[]` | no |
+| <a name="input_start_on_boot"></a> [start\_on\_boot](#input\_start\_on\_boot) | PVE start-on-boot flag. Keep true for production guests; set false for throwaway sandbox guests. | `bool` | `true` | no |
 | <a name="input_started"></a> [started](#input\_started) | n/a | `bool` | `true` | no |
+| <a name="input_startup"></a> [startup](#input\_startup) | PVE startup order and delays (power controller / boot ordering). null keeps today's behaviour (no startup block). | <pre>object({<br/>    order      = optional(number)<br/>    up_delay   = optional(number)<br/>    down_delay = optional(number)<br/>  })</pre> | `null` | no |
 | <a name="input_storage"></a> [storage](#input\_storage) | PVE storage for rootfs. Use HA-capable shared storage (e.g. truenas-nfs-main) when ha\_enabled. | `string` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | Proxmox guest tags (alphanumeric, '.', '\_', '-' only; no '='). | `list(string)` | `[]` | no |
 | <a name="input_timeout_delete"></a> [timeout\_delete](#input\_timeout\_delete) | Seconds allowed for CT destroy/replace. BPG always force-stops (ForceStop) before<br/>delete; this budget must exceed the PVE shutdown+force window (provider uses timeout-5). | `number` | `300` | no |
