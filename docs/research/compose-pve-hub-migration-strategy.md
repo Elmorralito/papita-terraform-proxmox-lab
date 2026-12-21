@@ -260,9 +260,8 @@ templates and `.github/PULL_REQUEST_TEMPLATE.md` apply).
 Decided 2026-12-18 unless marked open.
 
 - **D1. Node-2: decided, in the cluster (4 nodes).** `cluster-facts` lists it as a member
-  (membership and NFS client list). HA affinity may include `pve-002` as the last failover
-  target; guest placement stays on `pve-001`/`pve-003`/`pve-004` so workers do not re-slot.
-  Stacks must keep `local.lab.ha_nodes` order and must not sort it. Apply stays gated.
+  and as a full HA member (`ha_member_nodes` = all cluster nodes, sorted). Guest placement
+  stays on `pve-001`/`pve-003`/`pve-004` so workers do not re-slot. Apply stays gated.
 - **D2. Epic #127: decided, superseded.** Phases 1-3 are superseded by this plan. Keep only the
   Phase 3 hygiene (revoke the push SA and kubeconfig). No new Argo CD or ESO work.
 - **D3. Secret and key source: decided, "K8s vault or GitHub".** Deploy SSH keys live in GitHub

@@ -45,6 +45,11 @@ output "ha" {
   value       = local.ha
 }
 
+output "placement_nodes" {
+  description = "Nodes that currently host live guests. Separate from HA membership."
+  value       = local.placement_nodes
+}
+
 output "unmanaged_guests" {
   description = "Existing guests tracked as inventory only (MVP does not manage them)."
   value       = local.unmanaged_guests
