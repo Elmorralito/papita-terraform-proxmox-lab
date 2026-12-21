@@ -79,7 +79,8 @@ groups no longer exist (they became HA rules), and `modules/lxc-guest` already s
 - **R5. Membership versus placement (resolved in code 2026-12-18).** Facts were 3-node while the
   plan depends on a 4-node G0 (core pair plus QDevice). Adding the node naively would have moved
   `k8s-worker-01/02` and rewritten HA rules on three live containers, because stacks derived both
-  from the full node list. Membership (`nodes`) and placement (`ha_member_nodes`) are now separate.
+  from the full node list. Membership (`nodes`), HA affinity (`ha_member_nodes`), and guest
+  placement (`placement_nodes`) are now separate.
 - **R6. Two secret systems at once.** ESO (K8s) and `papita-ssm-sync` (guests) read the same
   `/papita/lab/*` paths during the overlap. That is fine for reads, but IAM must not be widened for
   the new principal beyond `/papita/lab/<app>/<env>/*`.
@@ -258,13 +259,9 @@ templates and `.github/PULL_REQUEST_TEMPLATE.md` apply).
 
 Decided 2026-12-18 unless marked open.
 
-- **D1. Node-2: decided, in the cluster (4 nodes).** `cluster-facts` now lists it as a member
-  (membership and NFS client list). It stays **out of `ha_member_nodes`** (HA affinity and guest
-  placement) until the P-1 rejoin items close (apt, WoL MAC, HA affinity), so no live guest or HA
-  rule moves. The four stacks that derived HA/placement from the full node list now read
-  `local.lab.ha_nodes`. Its ring0 address follows the `.10N` convention and needs one read-only
-  `pvecm status` confirmation. Adding it to HA later is a one-line facts change plus an approved
-  plan.
+- **D1. Node-2: decided, in the cluster (4 nodes).** `cluster-facts` lists it as a member
+  and as a full HA member (`ha_member_nodes` = all cluster nodes, sorted). Guest placement
+  stays on `pve-001`/`pve-003`/`pve-004` so workers do not re-slot. Apply stays gated.
 - **D2. Epic #127: decided, superseded.** Phases 1-3 are superseded by this plan. Keep only the
   Phase 3 hygiene (revoke the push SA and kubeconfig). No new Argo CD or ESO work.
 - **D3. Secret and key source: decided, "K8s vault or GitHub".** Deploy SSH keys live in GitHub
