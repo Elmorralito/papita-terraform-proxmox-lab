@@ -5,8 +5,11 @@
 > `compose-gitops-agent-spike.md` (app delivery spike). The cross-repo plan lives in
 > `docs/architecture/compose-pve-delivery-plan.md` in the framework repo (phases P-1 to P5).
 > Placeholders: `node-1`..`node-4`, `CT-PG`, `CT-MON`, `CT-RUNNER`, `CT-SYNC`, `CT-HATCHET`,
-> `CT-EDGE-A/B`, `CT-PREPROD`, `CT-SMM`, `PIGGIES_PROD`. Real addresses and IDs stay in
+> `CT-EDGE-A/B`, `CT-SMM`, `PIGGIES_PROD`. Real addresses and IDs stay in
 > `modules/cluster-facts` and live state.
+>
+> **Out of scope (2026-12-21):** Piggies preprod. Do not create `CT-PREPROD`. Ignore the existing
+> K8s preprod environment until P5.
 
 ## 1. The target in one picture
 
@@ -102,8 +105,9 @@ Run the plan in `compose-gitops-agent-spike.md`:
    Rollback: point the relay back at the K8s gateway.
 3. **CT-HATCHET:** same database and keysets, TLS in front, tokens re-issued per tenant.
    Rollback: stop CT-HATCHET, scale K8s Hatchet back up, keep old tokens until the soak ends.
-4. **Compose guests per environment:** preprod first, then prod, as separate Atlantis projects
-   and state keys. Empty guests with Docker, reconcile, secret sync, `restart_in_place` HA.
+4. **Compose guests per environment:** save-ma-money first, then prod, as separate Atlantis projects
+   and state keys. Empty guests with Docker, reconcile, secret sync, `restart_in_place` HA. Do not
+   create a preprod guest.
 5. Ansible baseline applied to every guest; check mode must report zero changes before use.
 6. CT-MON scrapes the new guests; dashboards and alerts exist before any cutover.
 
@@ -114,7 +118,7 @@ For each app, the hub change is data only: one registry entry plus one route fli
 | Phase | App             | Window                  |
 | ----- | --------------- | ----------------------- |
 | P2    | save-ma-money   | first, lowest risk      |
-| P3    | Piggies preprod | rehearse everything     |
+| P3    | Piggies preprod | skipped, out of scope   |
 | P4    | Piggies prod    | single announced window |
 
 Per app:

@@ -4,15 +4,18 @@
 > "separate hub plan" that section 9 and the `hub-handoff` item of the cross-repo plan
 > (`docs/architecture/compose-pve-delivery-plan.md` in papita-project-framework, PR #5) call for.
 > Placeholders follow that plan: `node-1`..`node-4`, `CT-PG`, `CT-MON`, `CT-RUNNER`, `CT-SYNC`,
-> `CT-HATCHET`, `CT-EDGE-A/B`, `CT-PREPROD`, `CT-SMM`, `PIGGIES_PROD`. Real IPs, VMIDs and
+> `CT-HATCHET`, `CT-EDGE-A/B`, `CT-SMM`, `PIGGIES_PROD`. Real IPs, VMIDs and
 > hostnames stay in `modules/cluster-facts` and the live state, not in this file.
+>
+> **Out of scope (2026-12-21):** Piggies preprod. Do not create `CT-PREPROD` or a preprod Compose
+> guest. Ignore the existing K8s preprod environment until P5 retires the cluster.
 
 ## 1. Verdict
 
 **Yes, this repository is affected, and it carries more of the migration than the framework plan
 says.** The framework plan states "the hub repo only consumes the contract" and "nothing here
 applies infrastructure" (section 9). In practice every phase except P0 (framework release) and
-P2/P3/P4 app-repo edits lands here:
+P2/P4 app-repo edits lands here (P3 preprod is skipped):
 
 | Phase | Hub work in this repo                                                                    |
 | ----- | ---------------------------------------------------------------------------------------- |
@@ -39,7 +42,7 @@ groups no longer exist (they became HA rules), and `modules/lxc-guest` already s
 | 7   | `stacks/aws-edge` relay                                  | One `relay_backend_host` string rendered into `user_data`; instance has `ignore_changes = [ami, user_data]` and `user_data_replace_on_change = false`                                                        | Two upstreams with health checks (C6), flipped per phase                                                                                                      | See R1: a normal apply will not change a running relay                                                                                                                                               |
 | 8   | Tailscale ACL (`stacks/aws-edge/policy/*.hujson`)        | Grants `tag:aws-edge` to `tag:k8s-public-gw:443`; k8s tags                                                                                                                                                   | Same tag name kept on edge-gw at cutover (C6); tailnet exposure for save-ma-money                                                                             | Add edge-gw nodes to the existing tag; rename only after P5                                                                                                                                          |
 | 9   | `stacks/aws-bootstrap`                                   | `eso` IAM user and policy, permission boundary allows `ssm:GetParameter*`                                                                                                                                    | `papita-ssm-sync` credentials per guest; DNS-01 credentials for Caddy; S3 for TrueNAS Cloud Backup and Postgres WAL                                           | New principals with least-privilege path scoping; retire `eso` at P5                                                                                                                                 |
-| 10  | `modules/misc-core` (CT-PG)                              | Postgres 18 OCI CT on shared storage, daily vzdump to the logs NFS export                                                                                                                                    | Per-app role and database, WAL archive to S3, streaming replica on `local-lvm`, local PG18 for preprod                                                        | Verify where DB/role creation lives today (see D5); add archive and replica without recreating CT-PG                                                                                                 |
+| 10  | `modules/misc-core` (CT-PG)                              | Postgres 18 OCI CT on shared storage, daily vzdump to the logs NFS export                                                                                                                                    | Per-app role and database, WAL archive to S3, streaming replica on `local-lvm`                                                                                | Verify where DB/role creation lives today (see D5); add archive and replica without recreating CT-PG                                                                                                 |
 | 11  | Monitoring (`stacks/k8s-monitor`, `modules/k8s-monitor`) | Prometheus scrape jobs for K8s, Argo CD, kube-state-metrics                                                                                                                                                  | Scrape edge-gw, CT-HATCHET, app guests, `papita-lab-health`; drop K8s targets at P5                                                                           | The module is named for K8s; rename is cosmetic and risky (`moved.tf`), so defer to post-P5                                                                                                          |
 | 12  | CI                                                       | `reusable-helm.yml`, `client-helm-caller.workflow.yml`, `helm.schema.json`, Argo sync runner label, `ARGOCD_*` secrets                                                                                       | Keep until P5, then remove                                                                                                                                    | `.github/workflows/` edits need explicit approval                                                                                                                                                    |
 | 13  | Docs                                                     | `docs/MIGRATION-STATE.md` tracks epic #127 (Argo CD, ESO, topology) as the active direction                                                                                                                  | The new direction supersedes Phases 1-3 of that epic                                                                                                          | Update or mark superseded (see D2)                                                                                                                                                                   |
@@ -71,8 +74,8 @@ groups no longer exist (they became HA rules), and `modules/lxc-guest` already s
   rules only. Enabling the cluster firewall and its default policy stay in `papita-proxmox-lab`
   (step 14). Every firewall apply is preceded by a console-reachable rollback path.
 - **R4. Atlantis blast radius.** `parallel_apply: false` helps, but a single state holding prod
-  and preprod guests lets a preprod plan touch prod. Mitigation (D6): one stack, one state key and
-  one Atlantis project per environment, each filtered to its own registry entries.
+  and prod guests lets one plan touch both. Mitigation (D6): one stack, one state key and
+  one Atlantis project per in-scope environment, each filtered to its own registry entries.
 - **R5. Membership versus placement (resolved in code 2026-12-18).** Facts were 3-node while the
   plan depends on a 4-node G0 (core pair plus QDevice). Adding the node naively would have moved
   `k8s-worker-01/02` and rewritten HA rules on three live containers, because stacks derived both
@@ -101,9 +104,9 @@ modules/
                        (Docker, reconcile, ssm-sync baked in, section 7a), firewall group, tags,
                        ForceCommand key; no provisioners
 stacks/
-  compose-guests/      NEW one stack for all app guests (CT-SMM, CT-PREPROD as LXC, PIGGIES_PROD
+  compose-guests/      NEW one stack for all app guests (CT-SMM as LXC, PIGGIES_PROD
                        as QEMU), parameterised by `env`; one state key and one Atlantis project
-                       per env (compose-guests-preprod, compose-guests-prod) (D6, R4)
+                       per env (compose-guests-prod, plus CT-SMM) (D6, R4). No preprod project.
   edge-gw/             NEW CT-EDGE-A/B (Caddy, Tailscale, Keepalived VIP), Caddy routes from registry
   hatchet/             NEW CT-HATCHET (digest-pinned Hatchet Lite, Caddy TLS)
 connectors/
@@ -195,15 +198,15 @@ node-2 address, then a CI `plan-live` per stack to confirm zero guest diffs, the
 3. **hatchet (P1c):** CT-HATCHET against the same `hatchet` database and keysets, Caddy TLS in
    front. Tokens are re-issued per tenant. Hub-side NetworkPolicy egress for K8s workers goes through
    the Helm path while Helm still exists.
-4. **compose-guests (per env):** apply `preprod` first, then `prod`, as separate Atlantis projects
+4. **compose-guests (per env):** apply save-ma-money, then prod, as separate Atlantis projects
    and state keys. Empty guests with Docker, reconcile and ssm-sync, restart in place (`max_relocate=0`, `ha_nodes=[its node]`),
-   firewall negative tests.
+   firewall negative tests. Do not apply a preprod guest.
 
 - Gate per step: shown plan, approval, Atlantis apply, verify.
 
 ### Phase H5: per-app cutovers (data only)
 
-For each of P2 (save-ma-money), P3 (Piggies preprod), P4 (Piggies prod), the hub change is one
+For each of P2 (save-ma-money) and P4 (Piggies prod), the hub change is one
 registry entry plus one Caddy route flip:
 
 1. Registry PR adds the app/env (guest, ingress, secrets, power class).
@@ -232,20 +235,20 @@ Order, after the 7-14 day soak with K8s VMs off:
 
 ## 6. PR breakdown
 
-| #     | PR                                                           | Phase | Risk                 | Approval needed                |
-| ----- | ------------------------------------------------------------ | ----- | -------------------- | ------------------------------ |
-| 1     | This document, `MIGRATION-STATE.md` note                     | -     | docs                 | commit                         |
-| 2     | `cluster-facts` reconcile                                    | H0    | low (facts)          | commit, push                   |
-| 3     | `lxc-guest` / `qemu-guest` inputs, zero-diff                 | H1    | medium               | commit; plan evidence          |
-| 4     | `pve-firewall`, `compose-guest` modules (stubs)              | H1    | low                  | commit                         |
-| 5     | Registry, schema, CI wiring, `atlantis.yaml`                 | H2    | medium               | commit; workflows approval     |
-| 6     | IAM principals in `aws-bootstrap`                            | H3    | high (IAM)           | commit; apply approval         |
-| 7     | `edge-gw` stack                                              | H4    | medium               | apply approval                 |
-| 8     | Relay dual upstream                                          | H4    | high (public path)   | apply approval; window         |
-| 9     | `hatchet` stack                                              | H4    | high (shared engine) | apply approval; window         |
-| 10    | `compose-guests` stack, applied per env (preprod, then prod) | H4    | medium               | apply approval each            |
-| 11    | Registry entries + route flips (3 per app)                   | H5    | medium               | apply approval each            |
-| 12-17 | Retirement steps                                             | H6    | destructive          | separate destroy approval each |
+| #     | PR                                                                 | Phase | Risk                 | Approval needed                |
+| ----- | ------------------------------------------------------------------ | ----- | -------------------- | ------------------------------ |
+| 1     | This document, `MIGRATION-STATE.md` note                           | -     | docs                 | commit                         |
+| 2     | `cluster-facts` reconcile                                          | H0    | low (facts)          | commit, push                   |
+| 3     | `lxc-guest` / `qemu-guest` inputs, zero-diff                       | H1    | medium               | commit; plan evidence          |
+| 4     | `pve-firewall`, `compose-guest` modules (stubs)                    | H1    | low                  | commit                         |
+| 5     | Registry, schema, CI wiring, `atlantis.yaml`                       | H2    | medium               | commit; workflows approval     |
+| 6     | IAM principals in `aws-bootstrap`                                  | H3    | high (IAM)           | commit; apply approval         |
+| 7     | `edge-gw` stack                                                    | H4    | medium               | apply approval                 |
+| 8     | Relay dual upstream                                                | H4    | high (public path)   | apply approval; window         |
+| 9     | `hatchet` stack                                                    | H4    | high (shared engine) | apply approval; window         |
+| 10    | `compose-guests` stack, applied per env (save-ma-money, then prod) | H4    | medium               | apply approval each            |
+| 11    | Registry entries + route flips (3 per app)                         | H5    | medium               | apply approval each            |
+| 12-17 | Retirement steps                                                   | H6    | destructive          | separate destroy approval each |
 
 Branch and title format follow the repo convention, for example
 `ops/<PREFIX>-NNN: [infra] ...`, with one `EPIC` label for the program (this repo's issue
@@ -281,9 +284,9 @@ Decided 2026-12-18 unless marked open.
   Confirm whether the existing roles were created by hand or by `modules/misc-core` scripts before
   writing the runbook.
 - **D6. Stack granularity: decided, one `compose-guests` stack, split by environment.** Same code
-  and one directory; each environment (`preprod`, `prod`) has its own state key and its own Atlantis
+  and one directory; each in-scope environment has its own state key and its own Atlantis
   project, and reads only its own entries from `compose.clients.registry.yaml` (filter on `env`).
-  That keeps R4 closed: a preprod plan never evaluates or touches the prod guest. Guest kind
+  Preprod is out of scope, so there is no preprod state key. Guest kind
   (LXC or QEMU) is a registry field, not a reason to split stacks.
 
 ## 7a. Guest bootstrap: golden template
@@ -335,11 +338,11 @@ template CT to clone and keep in sync (app guests are on node-local `local-lvm`)
 - Nothing secret is in the image or in Terraform state; the ssm-sync bootstrap credential is the
   only manual seed, and its blast radius is one app/env path.
 - Apply never needs to reach into a new guest, so Atlantis plans/applies stay pure PVE API calls.
-- A bad template is caught in preprod first (preprod and prod pin versions independently).
+- A bad template is caught on the spike guest or `CT-SMM` first (app guests pin versions independently).
 
 **Risks.**
 
-- Template drift between preprod and prod: CI check that both pins differ by at most one version
+- Template drift between app guests: CI check that pins differ by at most one version
   at cutover time, and the pin is printed in the plan summary.
 - A compromised template reaches every guest: checksum verified at build and at first boot;
   build runs on CT-RUNNER only, with the build log kept.
