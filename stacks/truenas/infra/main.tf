@@ -6,6 +6,7 @@
 #   child datasets: ct-templates, logs, oci-images, k8s-csi
 #   NFS shares 1-4, scrub tasks 1-2
 # First apply is forbidden until a human reviews a live plan and says yes.
+# Dataset import uses provider 1.6.2: 1.11 guid lookup fails on TrueNAS 25.04.
 
 locals {
   child_datasets = {
