@@ -4,6 +4,12 @@ Plan-only Terraform adoption of live TrueNAS SCALE objects. This stack imports
 child datasets, NFS shares, and scrub tasks. It does not create pools, apps, or
 PVE NFS storage IDs.
 
+Provider pin: `1.6.2`. Releases 1.7+ identify datasets by ZFS guid via
+`pool.dataset.query` `extra.properties=["guid"]`. On TrueNAS 25.04.2.6 that
+guid lookup fails with ENOENT after `pool.dataset.get_instance` succeeds, so
+dataset import cannot complete. 1.6.2 reads and imports datasets by name.
+Revisit the pin after the NAS is on 25.10 or later.
+
 Atlantis apply is disabled. A live plan needs `adopt=true`,
 `TF_VAR_truenas_endpoint`, and `TRUENAS_API_KEY`. Do not apply until a human
 reviews that plan and says yes.
@@ -32,13 +38,13 @@ endpoint from a variable, not from facts.
 | Name | Version |
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.11.0 |
-| <a name="requirement_truenas"></a> [truenas](#requirement\_truenas) | ~> 1.11 |
+| <a name="requirement_truenas"></a> [truenas](#requirement\_truenas) | 1.6.2 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
-| <a name="provider_truenas"></a> [truenas](#provider\_truenas) | 1.11.1 |
+| <a name="provider_truenas"></a> [truenas](#provider\_truenas) | 1.6.2 |
 
 ## Modules
 
@@ -48,12 +54,12 @@ No modules.
 
 | Name | Type |
 | ---- | ---- |
-| [truenas_dataset.child](https://registry.terraform.io/providers/truenas/truenas/latest/docs/resources/dataset) | resource |
-| [truenas_nfs_share.share](https://registry.terraform.io/providers/truenas/truenas/latest/docs/resources/nfs_share) | resource |
-| [truenas_scrub_task.pool](https://registry.terraform.io/providers/truenas/truenas/latest/docs/resources/scrub_task) | resource |
-| [truenas_dataset.main_root](https://registry.terraform.io/providers/truenas/truenas/latest/docs/data-sources/dataset) | data source |
-| [truenas_pool.core](https://registry.terraform.io/providers/truenas/truenas/latest/docs/data-sources/pool) | data source |
-| [truenas_pool.main](https://registry.terraform.io/providers/truenas/truenas/latest/docs/data-sources/pool) | data source |
+| [truenas_dataset.child](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
+| [truenas_nfs_share.share](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/nfs_share) | resource |
+| [truenas_scrub_task.pool](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/scrub_task) | resource |
+| [truenas_dataset.main_root](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/data-sources/dataset) | data source |
+| [truenas_pool.core](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/data-sources/pool) | data source |
+| [truenas_pool.main](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/data-sources/pool) | data source |
 
 ## Inputs
 
