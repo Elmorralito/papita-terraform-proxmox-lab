@@ -122,6 +122,15 @@ projects:
     workflow: papita-aws-app-object-storage
     apply_requirements: [mergeable]
 
+  - name: truenas
+    dir: stacks/truenas/infra
+    terraform_version: v1.11.4
+    # On demand until Atlantis has TRUENAS_API_KEY. Plan-only; apply is refused.
+    autoplan:
+      enabled: false
+    workflow: papita-truenas
+    apply_requirements: [mergeable]
+
 workflows:
   papita-hub:
     plan:
@@ -169,6 +178,18 @@ workflows:
     apply:
       steps:
         - run: 'echo "app-object-storage is owner-applied only (Free plan; no OIDC apply)."'
+        - run: exit 1
+
+  papita-truenas:
+    plan:
+      steps:
+        - run: cp -f backend.hcl.example backend.hcl
+        - init
+        - plan:
+            extra_args: ["-input=false", "-no-color", "-var=adopt=true"]
+    apply:
+      steps:
+        - run: 'echo "truenas is plan-only until a human reviews the import plan and applies locally."'
         - run: exit 1
 
   papita-spoke-live:

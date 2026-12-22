@@ -105,3 +105,15 @@ stacks:
     sandbox_apply_on_pr: false
     paths:
       - stacks/app-object-storage/
+
+  # TrueNAS object adoption. Plan-only; live plan needs TRUENAS_API_KEY out of band.
+  truenas:
+    working_directory: stacks/truenas/infra
+    kind: hub
+    fixture: false
+    live: false
+    hub_plan: false
+    apply_on_main: false
+    sandbox_apply_on_pr: false
+    paths:
+      - stacks/truenas/
