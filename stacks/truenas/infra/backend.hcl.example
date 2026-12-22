@@ -1,0 +1,11 @@
+# Copy to backend.hcl (gitignored). Never put access keys or TrueNAS API keys here.
+#
+#   export AWS_PROFILE=Proxmox-AWS-Agent
+#   cp backend.hcl.example backend.hcl
+#   terraform init -reconfigure -backend-config=backend.hcl
+
+bucket       = "papita-project-tfstate-946033678981-us-east-2-an"
+key          = "proxmox-lab/truenas/lab/terraform.tfstate"
+region       = "us-east-2"
+encrypt      = true
+use_lockfile = true

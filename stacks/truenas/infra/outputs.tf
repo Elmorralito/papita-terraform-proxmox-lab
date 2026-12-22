@@ -1,0 +1,26 @@
+output "adopted" {
+  description = "Whether this stack is declaring live TrueNAS objects."
+  value       = var.adopt
+}
+
+output "child_datasets" {
+  description = "Imported child dataset names."
+  value       = var.adopt ? { for k, ds in truenas_dataset.child : k => ds.name } : {}
+}
+
+output "nfs_share_ids" {
+  description = "Imported NFS share IDs keyed by role."
+  value       = var.adopt ? { for k, share in truenas_nfs_share.share : k => share.id } : {}
+}
+
+output "unmanaged" {
+  description = "TrueNAS and PVE surfaces this stack deliberately does not own."
+  value = [
+    "pools (data sources only)",
+    "pool root datasets",
+    "apps scrutiny and tailscale",
+    "disks and USB topology",
+    "periodic snapshot tasks (none live)",
+    "PVE NFS storage IDs",
+  ]
+}
