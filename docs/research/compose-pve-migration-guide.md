@@ -52,15 +52,16 @@ document (H) and the delivery plan (P).
 
 ### P-1 / H0: Foundation and facts
 
-| #   | Task                                                                                     | Repo      | Gate                    |
-| --- | ---------------------------------------------------------------------------------------- | --------- | ----------------------- |
-| 1   | Confirm 4-node membership, votes, HA state, capacity (read-only MCP)                     | hub       | none (read-only)        |
-| 2   | Merge the H0 facts change; live plan shows zero guest diffs                              | hub       | Atlantis plan, approval |
-| 3   | Move CT-RUNNER and other core guest roots to node-local `local-lvm` (NAS tier 0)         | hub       | approved plan           |
-| 4   | Verify backups: fresh CT-PG backup, WAL archive plan, restore drill                      | hub, ops  | human sign-off          |
-| 5   | Capture a 7-day baseline (latency, error rate, resource use) for later comparison        | ops       | none                    |
-| 6   | Inventory every K8s Secret the apps use; copy each to SSM or GitHub before P5            | hub, apps | checklist signed        |
-| 7   | Close the node-2 rejoin items (apt, WoL MAC, HA affinity) before adding it to `ha_nodes` | ops       | approved plan           |
+| #   | Task                                                                                                                                                                                                                   | Repo      | Gate                    |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ----------------------- |
+| 1   | Confirm 4-node membership, votes, HA state, capacity (read-only MCP)                                                                                                                                                   | hub       | none (read-only)        |
+| 2   | Merge the H0 facts change; live plan shows zero guest diffs                                                                                                                                                            | hub       | Atlantis plan, approval |
+| 3   | Move CT-RUNNER and other core guest roots to node-local `local-lvm` (NAS tier 0)                                                                                                                                       | hub       | approved plan           |
+| 3b  | NAS pool roles: keep HA NFS off `core-components`. Optional gated split of `main_data_storage` so SATA `mirror-1` is HA NFS and USB `mirror-0` is complementary (rebuild, after off-box copy; does not replace tier 1) | lab, ops  | NAS-write yes           |
+| 4   | Verify backups: fresh CT-PG backup, WAL archive plan, restore drill                                                                                                                                                    | hub, ops  | human sign-off          |
+| 5   | Capture a 7-day baseline (latency, error rate, resource use) for later comparison                                                                                                                                      | ops       | none                    |
+| 6   | Inventory every K8s Secret the apps use; copy each to SSM or GitHub before P5                                                                                                                                          | hub, apps | checklist signed        |
+| 7   | Close the node-2 rejoin items (apt, WoL MAC, HA affinity) before adding it to `ha_nodes`                                                                                                                               | ops       | approved plan           |
 
 Rollback: revert the PR. No live resources change in this phase.
 
