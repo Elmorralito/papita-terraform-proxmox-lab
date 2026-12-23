@@ -75,8 +75,8 @@ terraform plan -var=adopt=true \
 
 Pass the live NFS host allow-lists. The defaults are documentation addresses and will show as drift against the NAS.
 
-Leave `cluster-facts` TrueNAS host drift unresolved here: this stack takes the
-endpoint from a variable, not from facts.
+CI uses `TRUENAS_ENDPOINT` when set; otherwise it builds the WebSocket URL from
+the TrueNAS host in `modules/cluster-facts`.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
