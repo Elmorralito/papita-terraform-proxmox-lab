@@ -71,7 +71,8 @@ or a follow-up PR (the failure comment links the Actions run).
    Note: `atlantis-apply.yml` runs from **`main`** — gate-policy fixes only apply after that file is on `main`.
 
 Hub project (`hub-lab`) is **plan-only** (no live guest apply). Live spokes today:
-`misc-core`, `k8s-ha`, `k8s-monitor`.
+`misc-core`, `k8s-ha`, `k8s-monitor`. TrueNAS (`truenas`) is also applyable via
+`atlantis apply` on `papita-lab`.
 Cross-repo clients still use `dispatch-apply.yml`.
 
 For `k8s-ha`, migrate any local `terraform.tfstate` into the S3 state bucket
@@ -88,7 +89,7 @@ python3 .github/scripts/atlantis_resolve.py --all --applyable-only --json
 
 ## Secrets
 
-Same as live plan/apply: `AWS_TF_STATE_*` (GitHub Environment `papita-tf-state`), `PROXMOX_VE_*` on the self-hosted runner jobs.
+Same as live plan/apply: `AWS_TF_STATE_*` (GitHub Environment `papita-tf-state`), `PROXMOX_VE_*` on the self-hosted runner jobs. TrueNAS PR plans use `papita-tf-state` so they receive the existing S3 keys. `TRUENAS_API_KEY` is a repository secret. Optional overrides: `TRUENAS_ENDPOINT` and `TRUENAS_NFS_NETWORKS`; otherwise CI reads the TrueNAS host and LAN CIDR from `modules/cluster-facts`.
 
 For **snippet upload** (`proxmox_virtual_environment_file` / cloud-init on shared NFS),
 `bpg/proxmox` needs SSH to the upload node (`root@172.16.0.101`). Live apply fails closed

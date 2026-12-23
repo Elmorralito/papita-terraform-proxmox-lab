@@ -1,12 +1,15 @@
-# Plan-only adoption of live TrueNAS objects. Pools stay data sources so this
-# stack cannot recreate or destroy them. Apps, disks, snapshot tasks, and PVE
-# NFS storage IDs stay out of this stack.
+# Adoption of live TrueNAS objects, applied through GitHub Atlantis. Pools stay
+# data sources so this stack cannot recreate or destroy them. Apps, disks,
+# snapshot tasks, and PVE NFS storage IDs stay out of this stack.
 #
-# Live inventory 2026-12-21:
+# Live inventory 2026-12-22 after destroy/recreate:
+#   main_data_storage: internal 1.8 TiB mirror (HA NFS)
+#   usb_snapshots: USB 3.6 TiB mirror (on-box snapshot/replication target)
 #   child datasets: ct-templates, logs, oci-images, k8s-csi
-#   NFS shares 1-4, scrub tasks 1-2
-# First apply is forbidden until a human reviews a live plan and says yes.
+#   NFS shares 5-8, scrub tasks 1, 3, 4
+# Apply only after a human reviews the Atlantis PR plan and comments apply.
 # Dataset import uses provider 1.6.2: 1.11 guid lookup fails on TrueNAS 25.04.
+# Re-import is required after the 2026-12-22 recreate: share and scrub IDs changed.
 
 locals {
   child_datasets = {
@@ -18,22 +21,22 @@ locals {
 
   nfs_shares = {
     main = {
-      import_id = "1"
+      import_id = "5"
       dataset   = "main"
       comment   = "papita lab PVE NFS (restored)"
     }
     media = {
-      import_id = "2"
+      import_id = "6"
       dataset   = "ct_templates"
       comment   = "papita lab PVE NFS (restored)"
     }
     oci = {
-      import_id = "3"
+      import_id = "7"
       dataset   = "oci_images"
       comment   = "papita lab PVE NFS (restored)"
     }
     logs = {
-      import_id = "4"
+      import_id = "8"
       dataset   = "logs"
       comment   = "papita lab PVE NFS (restored)"
     }
@@ -45,8 +48,12 @@ locals {
       pool      = "core"
     }
     main = {
-      import_id = "2"
+      import_id = "3"
       pool      = "main"
+    }
+    usb = {
+      import_id = "4"
+      pool      = "usb"
     }
   }
 }
@@ -61,9 +68,22 @@ data "truenas_pool" "main" {
   name  = "main_data_storage"
 }
 
+data "truenas_pool" "usb" {
+  count = var.adopt ? 1 : 0
+  name  = "usb_snapshots"
+}
+
 data "truenas_dataset" "main_root" {
   count = var.adopt ? 1 : 0
   name  = "main_data_storage"
+}
+
+locals {
+  pool_ids = var.adopt ? {
+    core = data.truenas_pool.core[0].id
+    main = data.truenas_pool.main[0].id
+    usb  = data.truenas_pool.usb[0].id
+  } : {}
 }
 
 resource "truenas_dataset" "child" {
@@ -98,7 +118,7 @@ resource "truenas_nfs_share" "share" {
 resource "truenas_scrub_task" "pool" {
   for_each = var.adopt ? local.scrub_tasks : {}
 
-  pool      = each.value.pool == "core" ? data.truenas_pool.core[0].id : data.truenas_pool.main[0].id
+  pool      = local.pool_ids[each.value.pool]
   threshold = 35
   enabled   = true
 

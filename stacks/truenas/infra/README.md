@@ -1,25 +1,35 @@
 # stacks/truenas/infra
 
-Plan-only Terraform adoption of live TrueNAS SCALE objects. This stack imports
-child datasets, NFS shares, and scrub tasks. It does not create pools, apps, or
-PVE NFS storage IDs.
+Terraform adoption of live TrueNAS SCALE objects, maintained through GitHub
+Atlantis. This stack imports child datasets, NFS shares, and scrub tasks. It
+does not create pools, apps, or PVE NFS storage IDs.
+
+Live pool roles after the 2026-12-22 recreate: `main_data_storage` is the
+internal 1.8 TiB mirror and keeps HA NFS; `usb_snapshots` is the USB 3.6 TiB
+mirror reserved as the on-box snapshot/replication target; `core-components`
+stays the apps pool. Pools remain data sources. After that recreate the NFS
+share IDs are 5-8 and the scrub task IDs are 1 (`core-components`), 3
+(`main_data_storage`), and 4 (`usb_snapshots`). Periodic snapshot tasks and
+replication onto `usb_snapshots` are still unmanaged.
 
 Provider pin: `1.6.2`. Releases 1.7+ identify datasets by ZFS guid via
 `pool.dataset.query` `extra.properties=["guid"]`. On TrueNAS 25.04.2.6 that
 guid lookup fails with ENOENT after `pool.dataset.get_instance` succeeds, so
 dataset import cannot complete. 1.6.2 reads and imports datasets by name.
-Revisit the pin after the NAS is on 25.10 or later.
+Revisit the pin after a live import plan on 25.10 succeeds.
 
-Atlantis apply is disabled. A live plan needs `adopt=true`,
-`TF_VAR_truenas_endpoint`, and `TRUENAS_API_KEY`. Do not apply until a human
-reviews that plan and says yes.
+Atlantis plans this stack on a PR and applies after a human comments
+`atlantis apply`. Live plan/apply needs `adopt=true` and the repository secret
+`TRUENAS_API_KEY`. Endpoint and NFS allow-list come from optional
+`TRUENAS_ENDPOINT` / `TRUENAS_NFS_NETWORKS`, otherwise from cluster-facts.
+Review the PR plan before commenting apply.
 
 ```bash
 # Offline validate (no NAS calls)
 terraform init -backend=false
 terraform validate
 
-# Live plan only
+# Local live plan (CI/Atlantis is the apply path)
 export TRUENAS_API_KEY=...   # never commit
 terraform init -backend=false
 terraform plan -var=adopt=true \
@@ -60,12 +70,13 @@ No modules.
 | [truenas_dataset.main_root](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/data-sources/dataset) | data source |
 | [truenas_pool.core](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/data-sources/pool) | data source |
 | [truenas_pool.main](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/data-sources/pool) | data source |
+| [truenas_pool.usb](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/data-sources/pool) | data source |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_adopt"></a> [adopt](#input\_adopt) | When true, declare and import live TrueNAS datasets, NFS shares, and scrub tasks. Default false keeps validate/plan offline. | `bool` | `false` | no |
+| <a name="input_adopt"></a> [adopt](#input\_adopt) | When true, declare and import live TrueNAS datasets, NFS shares, and scrub tasks for core-components, main\_data\_storage, and usb\_snapshots. Default false keeps validate/plan offline. | `bool` | `false` | no |
 | <a name="input_nfs_networks"></a> [nfs\_networks](#input\_nfs\_networks) | NFS allow-list currently on the live shares. Pass the live CIDR at plan time; the default is a documentation range so this file stays free of lab addresses. | `list(string)` | <pre>[<br/>  "192.0.2.0/24"<br/>]</pre> | no |
 | <a name="input_truenas_api_key"></a> [truenas\_api\_key](#input\_truenas\_api\_key) | TrueNAS API key. Prefer TRUENAS\_API\_KEY in the environment. Never commit this value. | `string` | `null` | no |
 | <a name="input_truenas_endpoint"></a> [truenas\_endpoint](#input\_truenas\_endpoint) | TrueNAS WebSocket endpoint, for example wss://nas.example.internal/api/current. Empty uses a documentation placeholder so validate does not call the NAS. | `string` | `null` | no |

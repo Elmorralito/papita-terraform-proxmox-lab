@@ -8,6 +8,7 @@ Reads atlantis.yaml and prints GitHub Actions outputs:
 mode is derived from workflow name:
   papita-hub / papita-aws-* → hub (AWS S3 state; needs AWS creds, no use_fixture vars)
   papita-spoke-live         → live (AWS S3 state + Proxmox, self-hosted)
+  papita-truenas            → truenas (AWS S3 state + TrueNAS API, self-hosted)
   anything else             → fixture (ubuntu; Proxmox spoke fixture vars)
 
 Usage:
@@ -54,6 +55,8 @@ def mode_for_workflow(workflow: str) -> str:
         return "hub"
     if workflow == "papita-spoke-live":
         return "live"
+    if workflow == "papita-truenas":
+        return "truenas"
     return "fixture"
 
 
@@ -131,7 +134,7 @@ def main() -> int:
     ap.add_argument(
         "--applyable-only",
         action="store_true",
-        help="Only include live spoke projects (papita-spoke-live) suitable for atlantis apply",
+        help="Only include applyable projects (live spokes and TrueNAS) suitable for atlantis apply",
     )
     ap.add_argument(
         "--require-no-terraform",
@@ -163,7 +166,7 @@ def main() -> int:
             continue
         workflow = p.get("workflow") or "default"
         mode = mode_for_workflow(workflow)
-        if args.applyable_only and mode != "live":
+        if args.applyable_only and mode not in ("live", "truenas"):
             continue
         matrix.append(
             {
