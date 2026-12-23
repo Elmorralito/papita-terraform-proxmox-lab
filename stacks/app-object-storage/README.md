@@ -29,8 +29,9 @@ requires an on-prem endpoint.
 - Terraform outputs for bucket name/ARN/region/endpoint and IAM user ARN
 - Private lab backup bucket `papita-lab-backups-<account_id>-<region>` and IAM user
   `papita-lab-backup-writer` for TrueNAS Cloud Backup of the CT 230 Postgres base
-  backups under `pg-basebackup/`. The writer can prune current objects but cannot
-  delete object versions. Restic `keep_last` owns current-object retention.
+  backups under `pg-basebackup/`. The writer can list bucket names, because TrueNAS
+  Cloud Backup calls `s3:ListAllMyBuckets`, and it can prune current objects but
+  cannot delete object versions. Restic `keep_last` owns current-object retention.
 
 Tenant isolation under `ri/*` / `po/*` is **application-enforced** (one workload IAM identity).
 Rotate `papita-piggies-docs` keys ≤ 90 d; treat Secret compromise as full-prefix exposure.
