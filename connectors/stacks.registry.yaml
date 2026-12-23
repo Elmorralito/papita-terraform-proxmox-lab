@@ -8,7 +8,7 @@
 #   fixture     — offline plan on ubuntu-latest (no AWS state/Proxmox)
 #   live        — AWS S3 state + Proxmox plan via reusable-iac (papita-lab)
 #   hub         — envs/lab S3 remote-state plan (papita-lab)
-#   apply_on_main — DEPRECATED (false). Deploy via PR comment `atlantis apply` (docs/ATLANTIS.md)
+#   apply_on_main — DEPRECATED (false). Deploy via PR comment `terraformer apply` (alias `atlantis apply`) (docs/ATLANTIS.md)
 
 stacks:
   hub-lab:

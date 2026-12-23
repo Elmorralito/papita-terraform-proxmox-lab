@@ -15,7 +15,7 @@ Kubernetes virtual infrastructure on `pvecm-oldtimers`: kube-vip API VIP, single
 | Event | Action |
 |-------|--------|
 | PR → main (k8s-ha paths) | validate + fixture plan + live plan |
-| Deploy | PR comment `atlantis apply` — merges, then live apply on `main` |
+| Deploy | PR comment `terraformer apply` (alias `atlantis apply`) — merges, then live apply on `main` |
 | Break-glass | `gh workflow run dispatch-apply.yml -f client_id=k8s-ha -f command=apply` |
 
 Secrets (repo): `AWS_TF_STATE_ACCESS_KEY_ID`, `AWS_TF_STATE_SECRET_ACCESS_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`, and for snippet SSH either `PROXMOX_SSH_PRIVATE_KEY` + `PROXMOX_SSH_PUBLIC_KEY` **or** a runner-owned `~/.ssh/id_ed25519` (+ `.pub`). Do not leave the private key `root:root` mode 600 under the runner user's home.

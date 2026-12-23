@@ -1,5 +1,5 @@
 # Orchestrator: detect changed stacks → generic validate / plan / policy / atlantis-plan.
-# Production deploy: PR comment `atlantis apply` (atlantis-apply.yml) — not push-to-main.
+# Production deploy: PR comment `terraformer apply` (or `atlantis apply`) (atlantis-apply.yml) — not push-to-main.
 #   Flow: apply live stacks → merge PR → delete branch (docs/ATLANTIS.md).
 #
 # Dependency contract (docs/CI.md):
@@ -236,7 +236,7 @@ jobs:
     secrets: inherit
 
   # Aggregator only — must run even when upstreams fail so branch protection gets a verdict.
-  # Deploy/merge is NOT here: PR comments `atlantis apply` | `merge no apply` (atlantis-apply.yml).
+  # Deploy/merge is NOT here: PR comments `terraformer apply` | `atlantis apply` | `merge no apply` (atlantis-apply.yml).
   terraform-gate:
     name: terraform-gate
     needs:
@@ -324,15 +324,19 @@ jobs:
             if [[ "$AGG_OUTCOME" != "success" ]]; then
               echo "## ⛔ Next: fix CI before merge"
               echo
-              echo "\`terraform-gate\` did not pass — do **not** comment \`atlantis apply\` or \`merge no apply\` yet."
+              echo "\`terraform-gate\` did not pass — do **not** comment \`terraformer apply\`, \`atlantis apply\`, or \`merge no apply\` yet."
               echo
               echo "- **Run:** [Actions](${RUN_URL})"
             elif [[ "$TF" == "true" ]]; then
-              echo "## ✅ Next: \`atlantis apply\`"
+              echo "## ✅ Next: \`terraformer apply\`"
               echo
               echo "Plans finished and \`terraform-gate\` is green (stacks: \`${STACKS:-n/a}\`)."
               echo
-              echo "Comment on this PR (exact, start of line):"
+              echo "Comment on this PR (exact, start of line). Use \`atlantis apply\` until \`atlantis-apply.yml\` on \`main\` accepts \`terraformer apply\`:"
+              echo
+              echo '```text'
+              echo 'terraformer apply'
+              echo '```'
               echo
               echo '```text'
               echo 'atlantis apply'
@@ -342,15 +346,19 @@ jobs:
               echo
               echo "Do **not** use the GitHub Merge button. Do **not** use \`merge no apply\` while this PR has Terraform/IaC."
             elif [[ "$RAW_IAC" == "true" ]]; then
-              echo "## ✅ Next: \`atlantis apply\` (merge only)"
+              echo "## ✅ Next: \`terraformer apply\` (merge only)"
               echo
               echo "\`terraform-gate\` is green. This diff touches Terraform templates or other raw IaC paths, and no \`.tf\` or lockfile changed, so **no stack was planned**."
               echo
-              echo "Atlantis \`when_modified\` still matches \`*.tf\` only. \`atlantis apply\` merges this PR and applies no live project, so k8s guests, piggies, and Cognito stay as they are."
+              echo "Atlantis \`when_modified\` still matches \`*.tf\` only. \`terraformer apply\` (or \`atlantis apply\`) merges this PR and applies no live project, so k8s guests, piggies, and Cognito stay as they are."
               echo
               echo "\`merge no apply\` refuses these paths (\`modules/\`, \`stacks/*/infra\`, and similar)."
               echo
-              echo "Comment on this PR (exact, start of line):"
+              echo "Comment on this PR (exact, start of line). Use \`atlantis apply\` until \`atlantis-apply.yml\` on \`main\` accepts \`terraformer apply\`:"
+              echo
+              echo '```text'
+              echo 'terraformer apply'
+              echo '```'
               echo
               echo '```text'
               echo 'atlantis apply'
@@ -372,7 +380,7 @@ jobs:
               echo
               echo "→ merge → delete branch (no deploy)."
               echo
-              echo "Do **not** use the GitHub Merge button. If you later add Terraform, use \`atlantis apply\` instead."
+              echo "Do **not** use the GitHub Merge button. If you later add Terraform, use \`terraformer apply\` (or \`atlantis apply\`) instead."
             fi
             echo
             echo "_Details: [docs/ATLANTIS.md](${{ github.server_url }}/${{ github.repository }}/blob/main/docs/ATLANTIS.md)_"
