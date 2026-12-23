@@ -263,6 +263,15 @@ removed {
   }
 }
 
+# Staging copy from the 2026-12-22 NAS recreate. Adopt it with force_destroy
+# recorded in state; a later change removes this resource and destroys it.
+resource "truenas_dataset" "retired_nas_recreate" {
+  count = var.adopt ? 1 : 0
+
+  name          = "core-components/nas-recreate-20261222"
+  force_destroy = true
+}
+
 resource "truenas_dataset" "usb_child" {
   for_each = var.adopt ? local.usb_datasets : {}
   name     = each.value
@@ -437,6 +446,12 @@ resource "truenas_scrub_task" "pool" {
   lifecycle {
     prevent_destroy = true
   }
+}
+
+import {
+  for_each = var.adopt ? { retired = "core-components/nas-recreate-20261222" } : {}
+  to       = truenas_dataset.retired_nas_recreate[0]
+  id       = each.value
 }
 
 import {
