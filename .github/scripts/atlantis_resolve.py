@@ -134,7 +134,7 @@ def main() -> int:
     ap.add_argument(
         "--applyable-only",
         action="store_true",
-        help="Only include applyable projects (live spokes and TrueNAS) suitable for atlantis apply",
+        help="Only include applyable projects (live spokes and TrueNAS) suitable for terraformer apply",
     )
     ap.add_argument(
         "--require-no-terraform",
@@ -192,7 +192,7 @@ def main() -> int:
             names = ",".join(all_projects) if all_projects else "(none)"
             raw = ",".join(raw_hits[:20]) if raw_hits else "(none)"
             print(
-                "::error::Terraform/IaC changes detected — use `atlantis apply`, "
+                "::error::Terraform/IaC changes detected — use `terraformer apply` (or `atlantis apply`), "
                 f"not `merge no apply`. projects={names} raw={raw}",
                 file=sys.stderr,
             )

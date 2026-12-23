@@ -107,7 +107,7 @@ Hub dispatch-apply.yml
 - **QEMU spokes:** apply clones a Proxmox **template** (`clone_vmid`, registry default **9000**).
 - **LXC / OCI spokes (misc-core):** either registry `ostemplate` **or** `oci_self_pull: true` (module pulls official postgres OCI into `truenas-nfs-media`).
 
-In-hub stacks deploy via PR comment **`atlantis apply`** ([docs/ATLANTIS.md](./ATLANTIS.md)), not push-to-main. Cross-repo clients still use `dispatch-apply.yml`.
+In-hub stacks deploy via PR comment **`terraformer apply`** (alias **`atlantis apply`**) ([docs/ATLANTIS.md](./ATLANTIS.md)), not push-to-main. Cross-repo clients still use `dispatch-apply.yml`.
 
 ### PR merge gate (plan only)
 
