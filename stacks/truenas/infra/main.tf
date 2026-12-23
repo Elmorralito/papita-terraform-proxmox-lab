@@ -19,8 +19,9 @@
 #   k8s-csi is not replicated; Kubernetes is being decommissioned
 # Apply only after a human reviews the Terraformer PR plan and comments apply.
 # Shares 6-7 are deleted. The old main CT and OCI datasets remain because the
-# provider refuses to delete non-empty datasets. This change records
-# force_destroy on those two datasets. A later change removes them.
+# provider refuses to delete non-empty datasets. This change moves the
+# unindexed retired dataset addresses onto the counted resources and records
+# force_destroy. A later change removes those datasets.
 # Dataset import uses provider 1.6.2: 1.11 guid lookup fails on TrueNAS 25.04.
 # Re-import is required after the 2026-12-22 recreate: share and scrub IDs changed.
 # PVE media and ISO now mount the USB export paths. This stack retires the
@@ -250,8 +251,8 @@ removed {
 }
 
 moved {
-  from = truenas_dataset.child["ct_templates"]
-  to   = truenas_dataset.retired_main_ct_templates
+  from = truenas_dataset.retired_main_ct_templates
+  to   = truenas_dataset.retired_main_ct_templates[0]
 }
 
 # The provider refuses to delete a non-empty dataset unless force_destroy is
@@ -264,8 +265,8 @@ resource "truenas_dataset" "retired_main_ct_templates" {
 }
 
 moved {
-  from = truenas_dataset.child["oci_images"]
-  to   = truenas_dataset.retired_main_oci_images
+  from = truenas_dataset.retired_main_oci_images
+  to   = truenas_dataset.retired_main_oci_images[0]
 }
 
 resource "truenas_dataset" "retired_main_oci_images" {
