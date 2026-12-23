@@ -33,7 +33,7 @@ variable "manage" {
 
 variable "ostemplate" {
   type        = string
-  description = "LXC template volume id when manage=true. Default matches connectors/clients.registry.yaml so atlantis apply can manage the CT without a separate TF_VAR."
+  description = "LXC template volume id when manage=true. Default matches connectors/clients.registry.yaml so terraformer apply can manage the CT without a separate TF_VAR."
   default     = "truenas-nfs-media:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst"
 }
 

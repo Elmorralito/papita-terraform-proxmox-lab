@@ -54,7 +54,7 @@ dataset import cannot complete. 1.6.2 reads and imports datasets by name.
 Revisit the pin after a live import plan on 25.10 succeeds.
 
 Atlantis plans this stack on a PR and applies after a human comments
-`atlantis apply`. Live plan/apply needs `adopt=true` and the repository secret
+`terraformer apply` (or the `atlantis apply` alias). Live plan/apply needs `adopt=true` and the repository secret
 `TRUENAS_API_KEY`. Endpoint and NFS allow-list come from optional
 `TRUENAS_ENDPOINT` / `TRUENAS_NFS_HOSTS` / `TRUENAS_NFS_DIRECT_HOSTS`,
 otherwise from cluster-facts.

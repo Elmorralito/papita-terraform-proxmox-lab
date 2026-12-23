@@ -38,7 +38,7 @@
 | <a name="input_ipv4_address"></a> [ipv4\_address](#input\_ipv4\_address) | Static LAN CIDR for the monitoring CT. | `string` | `"172.16.20.11/16"` | no |
 | <a name="input_manage"></a> [manage](#input\_manage) | When true, create the Debian LXC on Proxmox (requires ostemplate). | `bool` | `false` | no |
 | <a name="input_memory_mb"></a> [memory\_mb](#input\_memory\_mb) | n/a | `number` | `8192` | no |
-| <a name="input_ostemplate"></a> [ostemplate](#input\_ostemplate) | LXC template volume id when manage=true. Default matches connectors/clients.registry.yaml so atlantis apply can manage the CT without a separate TF\_VAR. | `string` | `"truenas-nfs-media:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst"` | no |
+| <a name="input_ostemplate"></a> [ostemplate](#input\_ostemplate) | LXC template volume id when manage=true. Default matches connectors/clients.registry.yaml so terraformer apply can manage the CT without a separate TF\_VAR. | `string` | `"truenas-nfs-media:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst"` | no |
 | <a name="input_proxmox_api_token"></a> [proxmox\_api\_token](#input\_proxmox\_api\_token) | n/a | `string` | `null` | no |
 | <a name="input_proxmox_endpoint"></a> [proxmox\_endpoint](#input\_proxmox\_endpoint) | n/a | `string` | `null` | no |
 | <a name="input_sandbox_pr"></a> [sandbox\_pr](#input\_sandbox\_pr) | When set (CI PR sandbox), isolate guests from production: unique name/VMID/IP<br/>and smaller disk. Null means production defaults (VMID 231, 64G).<br/>Sandbox VMIDs use band 850–899; never overlap production 231. | `number` | `null` | no |
