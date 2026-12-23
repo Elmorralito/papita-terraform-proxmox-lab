@@ -1,16 +1,12 @@
-# Off-box copies of the TrueNAS config export and critical main_data_storage
-# snapshots, written by TrueNAS Cloud Backup (restic). Separate from the
-# application document bucket and from Terraform state. The Postgres
-# base-backup prefix is omitted so that task cannot write here.
+# Off-box copy of the TrueNAS config export, written by TrueNAS Cloud Backup
+# (restic). Separate from the application document bucket and from Terraform
+# state. Dataset snapshot prefixes are omitted so those tasks cannot write here.
 
 locals {
   backup_bucket_name = "papita-lab-backups-${local.account_id}-${var.aws_region}"
   backup_bucket_arn  = aws_s3_bucket.backups.arn
   backup_prefixes = [
     "truenas-config/",
-    "main-data-storage/",
-    "main-data-storage-logs/",
-    "main-data-storage-pve/",
   ]
 }
 
@@ -191,11 +187,11 @@ resource "aws_iam_user_policy" "backup_writer" {
 }
 
 output "backup_bucket_name" {
-  description = "Private S3 bucket for TrueNAS config export and critical snapshot copies."
+  description = "Private S3 bucket for the TrueNAS config export."
   value       = aws_s3_bucket.backups.id
 }
 
 output "backup_writer_arn" {
-  description = "IAM user for TrueNAS Cloud Backup of config export and critical snapshots. Keys are created out of band."
+  description = "IAM user for TrueNAS Cloud Backup of the config export. Keys are created out of band."
   value       = aws_iam_user.backup_writer.arn
 }
