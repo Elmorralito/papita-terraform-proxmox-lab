@@ -27,7 +27,7 @@ variable "bridge" {
 
 variable "storage" {
   type        = string
-  description = "HA-capable shared storage for rootfs (truenas-nfs-main)."
+  description = "HA-capable shared storage for rootfs (truenas-nfs-pve)."
 }
 
 variable "ha_nodes" {

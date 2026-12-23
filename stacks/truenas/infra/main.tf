@@ -18,9 +18,9 @@
 #   NFS shares 9-11 export the USB CT, OCI, and ISO datasets
 #   k8s-csi is not replicated; Kubernetes is being decommissioned
 # Apply only after a human reviews the Terraformer PR plan and comments apply.
-# PR 156 merged this HCL, but apply used the pre-merge resolver and skipped
-# the TrueNAS stack. This re-apply PR plans the same intended live changes:
-# import USB objects, create main_data_storage/pve, ISO split cron, host ACLs.
+# PR 160 merged the retirement of the old main media datasets, but that apply
+# stopped on misc-core before the TrueNAS stack ran. This follow-up replans
+# that retirement after guest storage facts match truenas-nfs-pve.
 # Dataset import uses provider 1.6.2: 1.11 guid lookup fails on TrueNAS 25.04.
 # Re-import is required after the 2026-12-22 recreate: share and scrub IDs changed.
 # PVE media and ISO now mount the USB export paths. This stack retires the
