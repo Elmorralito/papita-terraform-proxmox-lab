@@ -34,8 +34,7 @@ The config export runs Sunday 02:40 UTC and the Cloud Backup task keeps 8
 copies. Dataset snapshots, logs, Postgres base-backup archives, USB media,
 `k8s-csi`, and `core-components` stay out of S3. Local ZFS snapshots and USB
 replication are unchanged. The task is created only when `cloud_backup_enabled`
-is true. `main_data_storage/cloud-snapshot-main` stays declared with
-`force_destroy` until a later apply can delete that leftover staging dataset.
+is true.
 `.github/scripts/papita_export_truenas.sh` turns that on when the Terraformer
 job can read `/papita/lab/cloud-backup/*` from AWS SSM Parameter Store.
 The S3 key and restic password are SecureString parameters and write-only
@@ -122,7 +121,6 @@ No modules.
 | [truenas_cronjob.config_export](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/cronjob) | resource |
 | [truenas_cronjob.iso_split](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/cronjob) | resource |
 | [truenas_dataset.child](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
-| [truenas_dataset.cloud_snapshot_main](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
 | [truenas_dataset.config_export](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
 | [truenas_dataset.pve](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
 | [truenas_dataset.usb_child](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
