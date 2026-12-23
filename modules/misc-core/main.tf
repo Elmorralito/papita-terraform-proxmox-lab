@@ -28,7 +28,7 @@ variable "bridge" {
 
 variable "storage" {
   type        = string
-  description = "HA-capable shared storage for rootfs + PGDATA mount (truenas-nfs-main)."
+  description = "HA-capable shared storage for rootfs + PGDATA mount (truenas-nfs-pve)."
 }
 
 variable "oci_datastore_id" {

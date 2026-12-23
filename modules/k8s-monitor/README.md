@@ -60,7 +60,7 @@ No resources.
 | <a name="input_name"></a> [name](#input\_name) | n/a | `string` | `"k8s-monitor"` | no |
 | <a name="input_node"></a> [node](#input\_node) | n/a | `string` | n/a | yes |
 | <a name="input_ostemplate"></a> [ostemplate](#input\_ostemplate) | LXC template volume id when manage=true (e.g. truenas-nfs-media:vztmpl/debian-13-standard\_….tar.zst). | `string` | `null` | no |
-| <a name="input_storage"></a> [storage](#input\_storage) | HA-capable shared storage for rootfs (truenas-nfs-main). | `string` | n/a | yes |
+| <a name="input_storage"></a> [storage](#input\_storage) | HA-capable shared storage for rootfs (truenas-nfs-pve). | `string` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | n/a | `list(string)` | <pre>[<br/>  "project-k8s-monitor",<br/>  "role-observability",<br/>  "env-lab"<br/>]</pre> | no |
 | <a name="input_timeout_delete"></a> [timeout\_delete](#input\_timeout\_delete) | n/a | `number` | `300` | no |
 | <a name="input_vmid"></a> [vmid](#input\_vmid) | n/a | `number` | `231` | no |
