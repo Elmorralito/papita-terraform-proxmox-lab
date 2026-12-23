@@ -83,13 +83,16 @@ misconfigurations:
     paths:
       - "stacks/aws-bootstrap/infra/main.tf"
       - "stacks/app-object-storage/infra/main.tf"
+      - "stacks/app-object-storage/infra/backup.tf"
     statement: >-
-      State + Piggies document/access-log buckets use SSE-S3 (AES256) by design;
-      customer-managed KMS is out of scope for this lab (cost and Free-plan ops).
+      State, Piggies document/access-log, and lab backup buckets use SSE-S3
+      (AES256) by design; customer-managed KMS is out of scope for this lab
+      (cost and Free-plan ops). TrueNAS Cloud Backup also encrypts with restic.
   - id: AVD-AWS-0132
     paths:
       - "stacks/aws-bootstrap/infra/main.tf"
       - "stacks/app-object-storage/infra/main.tf"
+      - "stacks/app-object-storage/infra/backup.tf"
     statement: Same exception as AWS-0132 (AVD alias).
 
   # Permission boundary documents allowlisted service wildcards (scoped by boundary attachment).
