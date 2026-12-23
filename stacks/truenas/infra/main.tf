@@ -1,15 +1,19 @@
 # Adoption of live TrueNAS objects, applied through GitHub Atlantis. Pools stay
 # data sources so this stack cannot recreate or destroy them. Apps, disks,
-# snapshot tasks, and PVE NFS storage IDs stay out of this stack.
+# periodic snapshot tasks, and PVE NFS storage IDs stay out of this stack.
 #
 # Live inventory 2026-12-22 after destroy/recreate:
-#   main_data_storage: internal 1.8 TiB mirror (HA NFS)
-#   usb_snapshots: USB 3.6 TiB mirror (on-box snapshot/replication target)
-#   child datasets: ct-templates, logs, oci-images, k8s-csi
+#   main_data_storage: internal 1.8 TiB mirror (HA NFS + k8s-csi)
+#   usb_snapshots: USB 3.6 TiB mirror
+#   source child datasets still on main: ct-templates (ISO + CT + snippets),
+#     logs, oci-images, k8s-csi
+#   destination datasets on usb_snapshots: iso, ct-templates, oci-images, logs
 #   NFS shares 5-8, scrub tasks 1, 3, 4
 # Apply only after a human reviews the Atlantis PR plan and comments apply.
 # Dataset import uses provider 1.6.2: 1.11 guid lookup fails on TrueNAS 25.04.
 # Re-import is required after the 2026-12-22 recreate: share and scrub IDs changed.
+# NFS paths stay on the source datasets until a reviewed cutover: PVE still
+# mounts those exports, and the ISO/CT split needs a directory copy.
 
 locals {
   child_datasets = {
@@ -17,6 +21,28 @@ locals {
     logs         = "main_data_storage/logs"
     oci_images   = "main_data_storage/oci-images"
     k8s_csi      = "main_data_storage/k8s-csi"
+  }
+
+  usb_datasets = {
+    iso          = "usb_snapshots/iso"
+    ct_templates = "usb_snapshots/ct-templates"
+    oci_images   = "usb_snapshots/oci-images"
+    logs         = "usb_snapshots/logs"
+  }
+
+  usb_replicas = {
+    ct_templates = {
+      source = "ct_templates"
+      target = "ct_templates"
+    }
+    oci_images = {
+      source = "oci_images"
+      target = "oci_images"
+    }
+    logs = {
+      source = "logs"
+      target = "logs"
+    }
   }
 
   nfs_shares = {
@@ -89,6 +115,35 @@ locals {
 resource "truenas_dataset" "child" {
   for_each = var.adopt ? local.child_datasets : {}
   name     = each.value
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "truenas_dataset" "usb_child" {
+  for_each = var.adopt ? local.usb_datasets : {}
+  name     = each.value
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "truenas_replication_task" "usb" {
+  for_each = var.adopt ? local.usb_replicas : {}
+
+  name               = "usb-${replace(each.key, "_", "-")}"
+  direction          = "PUSH"
+  transport          = "LOCAL"
+  source_datasets    = [truenas_dataset.child[each.value.source].name]
+  target_dataset     = truenas_dataset.usb_child[each.value.target].name
+  recursive          = false
+  auto               = false
+  enabled            = true
+  allow_from_scratch = true
+  retention_policy   = "NONE"
+  readonly           = "SET"
 
   lifecycle {
     prevent_destroy = true
