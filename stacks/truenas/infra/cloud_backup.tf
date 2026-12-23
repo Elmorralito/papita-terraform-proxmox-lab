@@ -82,14 +82,12 @@ resource "truenas_dataset" "config_export" {
   }
 }
 
-# PR 174 apply destroyed the snapshot tasks and staging cron, then TrueNAS
-# refused to delete this non-empty dataset. Record force_destroy first.
-# A later change removes the resource.
-resource "truenas_dataset" "cloud_snapshot_main" {
-  count = var.adopt ? 1 : 0
-
-  name          = "main_data_storage/cloud-snapshot-main"
-  force_destroy = true
+# force_destroy is already in state for the leftover staging dataset.
+removed {
+  from = truenas_dataset.cloud_snapshot_main
+  lifecycle {
+    destroy = true
+  }
 }
 
 resource "truenas_cronjob" "config_export" {
