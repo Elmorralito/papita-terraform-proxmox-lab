@@ -129,33 +129,37 @@ locals {
     lifetime_unit  = "HOUR"
     lifetime_value = 48
     naming_schema  = "auto-8hourly-%Y-%m-%d_%H-%M"
-    minute         = "00"
-    hour           = "0,8,16"
+    minute         = "0"
+    hour           = "*/8"
     dow            = "*"
+    allow_empty    = true
   }
   snapshot_daily_0115 = {
     lifetime_unit  = "DAY"
     lifetime_value = 14
     naming_schema  = "auto-daily-%Y-%m-%d_%H-%M"
     minute         = "15"
-    hour           = "01"
+    hour           = "1"
     dow            = "*"
+    allow_empty    = true
   }
   snapshot_weekly_0115 = {
     lifetime_unit  = "WEEK"
     lifetime_value = 8
     naming_schema  = "auto-weekly-%Y-%m-%d_%H-%M"
     minute         = "15"
-    hour           = "01"
-    dow            = "7"
+    hour           = "1"
+    dow            = "sun"
+    allow_empty    = true
   }
   snapshot_weekly_1w = {
     lifetime_unit  = "WEEK"
     lifetime_value = 1
     naming_schema  = "auto-core-components-%Y-%m-%d_%H-%M"
-    minute         = "00"
-    hour           = "00"
-    dow            = "7"
+    minute         = "0"
+    hour           = "0"
+    dow            = "sun"
+    allow_empty    = false
   }
   snapshot_tasks = {
     core_weekly  = merge(local.snapshot_weekly_1w, { dataset = "core", recursive = true, import_id = "1" })
@@ -368,7 +372,7 @@ resource "truenas_periodic_snapshot_task" "task" {
   naming_schema  = each.value.naming_schema
   recursive      = each.value.recursive
   enabled        = true
-  allow_empty    = true
+  allow_empty    = each.value.allow_empty
 
   schedule = {
     minute = each.value.minute

@@ -37,11 +37,12 @@ allows the K8s worker hosts that mount `k8s-csi` through that export.
 `maproot` stays root/root so PVE can write disk images; the host allow-list
 is what scopes that mapping.
 
-Periodic snapshot tasks: `core-components` weekly keep 1 week, recursive on;
-`main_data_storage` every 8 hours at 00:00, 08:00, and 16:00 UTC keep 48
-hours, daily 01:15 UTC keep 14 days, weekly Sunday 01:15 UTC keep 8 weeks;
-`main_data_storage/logs` daily 01:15 UTC keep 14 days and weekly Sunday 01:15
-UTC keep 8 weeks. Snapshot copies land on the USB replica datasets.
+Periodic snapshot tasks: `core-components` weekly keep 1 week, recursive on,
+and `allow_empty=false` to match the live task; `main_data_storage` every 8
+hours (`*/8`) keep 48 hours, daily 01:15 UTC keep 14 days, weekly Sunday
+01:15 UTC keep 8 weeks; `main_data_storage/logs` daily 01:15 UTC keep 14 days
+and weekly Sunday 01:15 UTC keep 8 weeks. Snapshot copies land on the USB
+replica datasets.
 `main_data_storage/pve` uses the same 8-hour, daily, and weekly schedules as
 `main_data_storage`. `k8s-csi`, `ct-templates`, `oci-images`, and the USB
 ISO/CT/OCI datasets have no periodic snapshot tasks.
