@@ -19,8 +19,10 @@
 #   k8s-csi is not replicated; Kubernetes is being decommissioned
 # Apply only after a human reviews the Terraformer PR plan and comments apply.
 # PR 160 merged the retirement of the old main media datasets, but that apply
-# stopped on misc-core before the TrueNAS stack ran. This follow-up replans
-# that retirement after guest storage facts match truenas-nfs-pve.
+# stopped on misc-core before the TrueNAS stack ran. PR 161 updated
+# cluster-facts, but spokes still read ha_disk_storage from stale hub state.
+# This follow-up replans that retirement after spokes take ha_disk_storage
+# from modules/cluster-facts.
 # Dataset import uses provider 1.6.2: 1.11 guid lookup fails on TrueNAS 25.04.
 # Re-import is required after the 2026-12-22 recreate: share and scrub IDs changed.
 # PVE media and ISO now mount the USB export paths. This stack retires the
