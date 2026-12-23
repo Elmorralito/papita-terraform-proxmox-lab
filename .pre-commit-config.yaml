@@ -69,3 +69,12 @@ repos:
     rev: v1.7.12
     hooks:
       - id: actionlint
+
+  - repo: local
+    hooks:
+      - id: atlantis-apply-parse-test
+        name: Atlantis apply comment parser
+        entry: bash .github/scripts/atlantis_apply_parse_test.sh
+        language: system
+        pass_filenames: false
+        files: ^(\.github/scripts/atlantis_apply_parse_test\.sh|\.github/workflows/atlantis-apply\.yml)$

@@ -5,11 +5,11 @@
 This lab uses **GitHub Actions** to emulate Atlantis plan/apply — no long-running
 Atlantis server required. Config lives in root [`atlantis.yaml`](../atlantis.yaml).
 
-| Piece                | Role                                                                      |
-| -------------------- | ------------------------------------------------------------------------- |
-| `atlantis-plan.yml`  | Automatic plan on PR / TF path changes                                    |
-| `atlantis-apply.yml` | Comment-driven **merge authority** (`atlantis apply` or `merge no apply`) |
-| `terraform.yml`      | Validate / plan / policy gate only (no apply on main)                     |
+| Piece                | Role                                                                                                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------- |
+| `atlantis-plan.yml`  | Automatic plan on PR / TF path changes                                                                |
+| `atlantis-apply.yml` | Comment-driven **merge authority** (`terraformer apply`, `atlantis apply` alias, or `merge no apply`) |
+| `terraform.yml`      | Validate / plan / policy gate only (no apply on main)                                                 |
 
 ## Merge policy (required)
 
@@ -17,17 +17,22 @@ Atlantis server required. Config lives in root [`atlantis.yaml`](../atlantis.yam
 
 | Comment (exact, start of line) | When to use                                   | What happens                                          |
 | ------------------------------ | --------------------------------------------- | ----------------------------------------------------- |
-| `atlantis apply`               | PR touches Terraform / deployable stacks      | Merge → apply live projects on `main` → delete branch |
+| `terraformer apply`            | PR touches Terraform / deployable stacks      | Merge → apply live projects on `main` → delete branch |
+| `atlantis apply`               | Temporary alias of `terraformer apply`        | Same as `terraformer apply` (drop later)              |
 | `merge no apply`               | Docs / CI / policy / tooling only (no TF/IaC) | Merge → delete branch (refuses if TF/IaC touched)     |
+
+The apply workflow filename stays `atlantis-apply.yml` during this transition.
+`issue_comment` runs only from `main`, so `terraformer apply` is accepted only
+after this change is on `main`.
 
 `merge no apply` is **blocked** when the PR diff matches any Atlantis project (hub or live)
 or raw Terraform/IaC paths (`*.tf`, `modules/`, `envs/`, `stacks/*/infra`, `.papita/iac.yaml`, …).
-Use `atlantis apply` for those PRs instead.
+Use `terraformer apply` (or the `atlantis apply` alias) for those PRs instead.
 
 `*.tftpl` files (cloud-init and other `templatefile` inputs) are in that raw set when they
 live under `modules/` or `stacks/*/infra`. They also trigger `terraform.yml`, but they do
 **not** set `tf=true` and they do **not** match Atlantis `when_modified` (`*.tf` only).
-`terraform-gate` goes green with no plan, and `atlantis apply` merges without selecting
+`terraform-gate` goes green with no plan, and `terraformer apply` merges without selecting
 `k8s-ha`, `k8s-monitor`, `misc-core`, or `aws-edge`. Running guests, piggies, and Cognito
 are left in place. A later PR that changes `.tf` is what plans and applies those stacks.
 
@@ -36,7 +41,12 @@ Configure branch protection / rulesets so humans cannot merge to `main` (see bel
 ## Deploy a stack (operators)
 
 1. Open a PR; wait for **`terraform-gate`** (and friends) to go green.
-2. Comment on the PR:
+2. Comment on the PR (exact, start of line). Use `atlantis apply` until
+   `atlantis-apply.yml` on `main` accepts `terraformer apply`:
+
+   ```text
+   terraformer apply
+   ```
 
    ```text
    atlantis apply
@@ -46,7 +56,7 @@ Configure branch protection / rulesets so humans cannot merge to `main` (see bel
    - Ack immediately (🚀 on the comment + reply with the Actions run URL)
    - Authorize commenter (`OWNER` / `MEMBER` / `COLLABORATOR` only; no forks)
    - **Wait until all PR CI checks finish green** (excludes `atlantis-apply` itself;
-     `atlantis apply` hard-requires `terraform-gate` success; `merge no apply`
+     `terraformer apply` hard-requires `terraform-gate` success; `merge no apply`
      requires it only when the terraform workflow ran — docs/CI/Helm-only PRs may
      omit the gate when path filters skip `terraform.yml`; up to 30m)
    - Merge the PR into `main`/`master` and delete the head branch
@@ -72,11 +82,11 @@ or a follow-up PR (the failure comment links the Actions run).
 
 Hub project (`hub-lab`) is **plan-only** (no live guest apply). Live spokes today:
 `misc-core`, `k8s-ha`, `k8s-monitor`. TrueNAS (`truenas`) is also applyable via
-`atlantis apply` on `papita-lab`.
+`terraformer apply` on `papita-lab`.
 Cross-repo clients still use `dispatch-apply.yml`.
 
 For `k8s-ha`, migrate any local `terraform.tfstate` into the S3 state bucket
-(`clients/k8s-ha/lab/terraform.tfstate`) before the first `atlantis apply` if guests
+(`clients/k8s-ha/lab/terraform.tfstate`) before the first `terraformer apply` if guests
 already exist — see `stacks/k8s-ha/README.md`.
 
 ## Local check
@@ -92,7 +102,7 @@ python3 .github/scripts/atlantis_resolve.py --all --applyable-only --json
 Same as live plan/apply: `AWS_TF_STATE_*` (GitHub Environment `papita-tf-state`), `PROXMOX_VE_*` on the self-hosted runner jobs. TrueNAS PR plans use `papita-tf-state` so they receive the existing S3 keys. `TRUENAS_API_KEY` is a repository secret. Optional overrides: `TRUENAS_ENDPOINT`, `TRUENAS_NFS_HOSTS`, and `TRUENAS_NFS_DIRECT_HOSTS`; otherwise CI reads the TrueNAS host, PVE NFS client IPs, and K8s worker direct-mount IPs from `modules/cluster-facts`.
 
 For **snippet upload** (`proxmox_virtual_environment_file` / cloud-init on shared NFS),
-`bpg/proxmox` needs SSH to the upload node (`root@172.16.0.101`). Live apply fails closed
+`bpg/proxmox` needs SSH to the upload node (`root@192.0.2.10`). Live apply fails closed
 unless one of these is available to the runner user:
 
 | Source                          | How                                                                                    |
@@ -117,7 +127,7 @@ repositories. This lab is private on Free — the REST APIs return 403
 (`Upgrade to GitHub Pro or make this repository public`). Until Pro/public:
 
 - Treat comment-only merge as **policy** (docs + PR template).
-- Prefer not clicking Merge in the UI; use `atlantis apply` / `merge no apply`.
+- Prefer not clicking Merge in the UI; use `terraformer apply` / `atlantis apply` / `merge no apply`.
 - Optional break-glass: repo admin still can merge from the UI.
 
 ### When Pro / public is available

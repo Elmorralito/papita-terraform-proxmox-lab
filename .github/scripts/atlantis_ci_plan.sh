@@ -118,5 +118,5 @@ fi
 
 /bin/bash "${ROOT}/.github/scripts/tfplan_apply_dry_run.sh" tfplan.atlantis
 echo
-echo "Plan exit ${code} (0=no-diff, 2=diff). Next: comment \`atlantis apply\` (or \`merge no apply\` if no TF/IaC)."
+echo "Plan exit ${code} (0=no-diff, 2=diff). Next: comment \`terraformer apply\` or \`atlantis apply\` (use \`atlantis apply\` until the apply parser is on main; or \`merge no apply\` if no TF/IaC)."
 exit 0

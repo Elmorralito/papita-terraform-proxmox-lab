@@ -1,7 +1,8 @@
 # GHA-native Atlantis merge authority — PR comments only (docs/ATLANTIS.md).
 # Commands (exact, start of line):
-#   atlantis apply   → authorize → merge → apply live on main → delete branch
-#   merge no apply   → authorize → refuse if Terraform/IaC touched → merge → delete
+#   terraformer apply  → authorize → merge → apply live on main → delete branch
+#   atlantis apply     → temporary alias of terraformer apply (drop later)
+#   merge no apply     → authorize → refuse if Terraform/IaC touched → merge → delete
 # IMPORTANT: issue_comment workflows only run from the default branch.
 # This file must exist on main for comments to trigger.
 name: atlantis-apply
@@ -95,14 +96,17 @@ jobs:
 
           COMMAND=""
           LABEL=""
-          if printf '%s\n' "$COMMENT_BODY" | grep -qiE '^[[:space:]]*atlantis[[:space:]]+apply([[:space:]]|$)'; then
+          if printf '%s\n' "$COMMENT_BODY" | grep -qiE '^[[:space:]]*terraformer[[:space:]]+apply([[:space:]]|$)'; then
+            COMMAND="apply"
+            LABEL="Terraformer apply"
+          elif printf '%s\n' "$COMMENT_BODY" | grep -qiE '^[[:space:]]*atlantis[[:space:]]+apply([[:space:]]|$)'; then
             COMMAND="apply"
             LABEL="Atlantis apply"
           elif printf '%s\n' "$COMMENT_BODY" | grep -qiE '^[[:space:]]*merge[[:space:]]+no[[:space:]]+apply([[:space:]]|$)'; then
             COMMAND="merge-no-apply"
             LABEL="Merge no apply"
           else
-            echo "Comment is not an atlantis apply / merge no apply command — skipping"
+            echo "Comment is not a terraformer/atlantis apply / merge no apply command — skipping"
             exit 0
           fi
 
@@ -252,7 +256,7 @@ jobs:
             if [[ "$COMMAND" == "apply" ]]; then
               # Live deploy always requires an explicit green terraform-gate.
               if [[ "$gate_ok" -lt 1 ]]; then
-                comment_fail "$LABEL" "\`terraform-gate\` did not succeed on \`${HEAD_SHA:0:7}\` (required for \`atlantis apply\`)."
+                comment_fail "$LABEL" "\`terraform-gate\` did not succeed on \`${HEAD_SHA:0:7}\` (required for \`terraformer apply\` / \`atlantis apply\`)."
               fi
             else
               # merge no apply: if terraform.yml ran, gate must be green; if it never
@@ -356,7 +360,7 @@ jobs:
             {
               echo "❌ **Merge no apply** blocked: this PR touches Terraform/IaC (planned or deployable)."
               echo
-              echo "Use \`atlantis apply\` instead (or remove Terraform changes)."
+              echo "Use \`terraformer apply\` (or the \`atlantis apply\` alias) instead (or remove Terraform changes)."
               echo
               echo "Run: ${RUN_URL}"
             } >"$f"

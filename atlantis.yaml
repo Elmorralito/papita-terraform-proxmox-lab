@@ -1,7 +1,7 @@
 # Atlantis project map for papita-terraform-proxmox-lab.
 # Used by GHA-native workflows:
 #   - atlantis-plan.yml  — autoplan on PR / TF changes
-#   - atlantis-apply.yml — comment `atlantis apply` | `merge no apply` → merge → delete branch
+#   - atlantis-apply.yml — comment `terraformer apply` | `atlantis apply` | `merge no apply` → merge → delete branch
 version: 3
 
 parallel_plan: true

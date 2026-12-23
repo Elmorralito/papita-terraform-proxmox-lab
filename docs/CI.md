@@ -5,24 +5,24 @@
 One orchestrator workflow drives **generic** actions over **changed stacks**
 (not one-off jobs per spoke):
 
-| Layer          | File                                   | Role                                                             |
-| -------------- | -------------------------------------- | ---------------------------------------------------------------- |
-| Catalog        | `connectors/stacks.registry.yaml`      | Which roots exist, path triggers, fixture/live/apply flags       |
-| Resolver       | `.github/scripts/resolve_stacks.py`    | Diff → JSON matrices                                             |
-| Orchestrator   | `.github/workflows/terraform.yml`      | Wire detect → validate → plan → policy → atlantis-plan → gate    |
-| Validate       | `.github/workflows/tf-validate.yml`    | `fmt` + schema + `terraform validate` (matrix)                   |
-| Plan           | `.github/workflows/tf-plan.yml`        | Fixture (ubuntu) + hub S3 state (papita-lab)                     |
-| Live plan      | `.github/workflows/reusable-iac.yml`   | S3 state + Proxmox spoke plan (matrix)                           |
-| Policy         | `.github/workflows/tf-policy.yml`      | OPA/Conftest + Checkov + Trivy (FOSS)                            |
-| Atlantis plan  | `.github/workflows/atlantis-plan.yml`  | GHA-native autoplan from `atlantis.yaml`                         |
-| Atlantis apply | `.github/workflows/atlantis-apply.yml` | Comment `atlantis apply` → merge → apply on main → delete branch |
-| Merge no apply | same workflow                          | Comment `merge no apply` → merge only if no Terraform/IaC        |
+| Layer          | File                                   | Role                                                                                         |
+| -------------- | -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Catalog        | `connectors/stacks.registry.yaml`      | Which roots exist, path triggers, fixture/live/apply flags                                   |
+| Resolver       | `.github/scripts/resolve_stacks.py`    | Diff → JSON matrices                                                                         |
+| Orchestrator   | `.github/workflows/terraform.yml`      | Wire detect → validate → plan → policy → atlantis-plan → gate                                |
+| Validate       | `.github/workflows/tf-validate.yml`    | `fmt` + schema + `terraform validate` (matrix)                                               |
+| Plan           | `.github/workflows/tf-plan.yml`        | Fixture (ubuntu) + hub S3 state (papita-lab)                                                 |
+| Live plan      | `.github/workflows/reusable-iac.yml`   | S3 state + Proxmox spoke plan (matrix)                                                       |
+| Policy         | `.github/workflows/tf-policy.yml`      | OPA/Conftest + Checkov + Trivy (FOSS)                                                        |
+| Atlantis plan  | `.github/workflows/atlantis-plan.yml`  | GHA-native autoplan from `atlantis.yaml`                                                     |
+| Atlantis apply | `.github/workflows/atlantis-apply.yml` | Comment `terraformer apply` (alias `atlantis apply`) → merge → apply on main → delete branch |
+| Merge no apply | same workflow                          | Comment `merge no apply` → merge only if no Terraform/IaC                                    |
 
 Cross-repo clients still use `connectors/clients.registry.yaml` + `dispatch-apply.yml`.
 
 **Production deploy / merge is not the GitHub Merge button.** After CI is green:
 
-- Terraform / stacks: comment **`atlantis apply`** ([ATLANTIS.md](./ATLANTIS.md))
+- Terraform / stacks: comment **`terraformer apply`** or **`atlantis apply`** (use `atlantis apply` until the apply parser is on `main`) ([ATLANTIS.md](./ATLANTIS.md))
 - Docs / CI / policy only: comment **`merge no apply`** (refuses if TF/IaC touched)
 
 Plan exit code `2` (diff) is allowed; only errors fail the gate.
@@ -42,17 +42,18 @@ detect-stacks
 terraform-gate  ← always() aggregator (branch-protection check)
 
 # Separate workflow (issue_comment on main):
-atlantis apply     → authorize → merge PR → apply live on main → delete branch
+terraformer apply  → authorize → merge PR → apply live on main → delete branch
+atlantis apply     → temporary alias of terraformer apply
 merge no apply     → authorize → refuse if TF/IaC → merge PR → delete branch
 ```
 
-| Downstream       | Runs when upstream…                            | Blocked when…                                 |
-| ---------------- | ---------------------------------------------- | --------------------------------------------- |
-| `plan-*`         | `validate` succeeded                           | `validate` failed/cancelled/skip              |
-| `policy`         | `validate` succeeded                           | `validate` failed                             |
-| `atlantis-plan`  | `validate` succeeded (not Dependabot)          | `validate` failed / Dependabot                |
-| `terraform-gate` | always (reports verdict)                       | —                                             |
-| `atlantis-apply` | PR comment `atlantis apply` / `merge no apply` | unauthorized / TF on no-apply / not mergeable |
+| Downstream       | Runs when upstream…                                                  | Blocked when…                                 |
+| ---------------- | -------------------------------------------------------------------- | --------------------------------------------- |
+| `plan-*`         | `validate` succeeded                                                 | `validate` failed/cancelled/skip              |
+| `policy`         | `validate` succeeded                                                 | `validate` failed                             |
+| `atlantis-plan`  | `validate` succeeded (not Dependabot)                                | `validate` failed / Dependabot                |
+| `terraform-gate` | always (reports verdict)                                             | —                                             |
+| `atlantis-apply` | PR comment `terraformer apply` / `atlantis apply` / `merge no apply` | unauthorized / TF on no-apply / not mergeable |
 
 Empty plan matrices → job `skipped` (OK). That is distinct from skip-after-upstream-failure.
 
@@ -87,7 +88,12 @@ Private Free repos cannot enable rulesets; treat comment-only merge as policy un
 ## Deploy / merge
 
 1. PR CI green (`terraform-gate`)
-2. Comment on the PR:
+2. Comment on the PR (exact, start of line). Use `atlantis apply` until
+   `atlantis-apply.yml` on `main` accepts `terraformer apply`:
+
+   ```text
+   terraformer apply
+   ```
 
    ```text
    atlantis apply
