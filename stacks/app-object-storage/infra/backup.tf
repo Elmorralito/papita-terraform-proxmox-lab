@@ -1,11 +1,17 @@
-# Off-box copies of the CT 230 Postgres base backups, written by TrueNAS Cloud
-# Backup (restic). Separate from the application document bucket and from
-# Terraform state.
+# Off-box copies of the TrueNAS config export and critical main_data_storage
+# snapshots, written by TrueNAS Cloud Backup (restic). Separate from the
+# application document bucket and from Terraform state. The Postgres
+# base-backup prefix is omitted so that task cannot write here.
 
 locals {
   backup_bucket_name = "papita-lab-backups-${local.account_id}-${var.aws_region}"
   backup_bucket_arn  = aws_s3_bucket.backups.arn
-  backup_prefix      = "pg-basebackup/"
+  backup_prefixes = [
+    "truenas-config/",
+    "main-data-storage/",
+    "main-data-storage-logs/",
+    "main-data-storage-pve/",
+  ]
 }
 
 resource "aws_s3_bucket" "backups" {
@@ -57,20 +63,24 @@ resource "aws_s3_bucket_lifecycle_configuration" "backups" {
 
   # Current objects are retained by restic keep_last. Expiring current objects
   # by age would delete restic packs that newer snapshots still reference.
-  rule {
-    id     = "pg-basebackup-noncurrent"
-    status = "Enabled"
+  dynamic "rule" {
+    for_each = toset(local.backup_prefixes)
 
-    filter {
-      prefix = local.backup_prefix
-    }
+    content {
+      id     = "${trimsuffix(rule.value, "/")}-noncurrent"
+      status = "Enabled"
 
-    noncurrent_version_expiration {
-      noncurrent_days = 30
-    }
+      filter {
+        prefix = rule.value
+      }
 
-    abort_incomplete_multipart_upload {
-      days_after_initiation = 7
+      noncurrent_version_expiration {
+        noncurrent_days = 30
+      }
+
+      abort_incomplete_multipart_upload {
+        days_after_initiation = 7
+      }
     }
   }
 
@@ -170,7 +180,7 @@ data "aws_iam_policy_document" "backup_writer" {
       "s3:AbortMultipartUpload",
       "s3:ListMultipartUploadParts",
     ]
-    resources = ["${local.backup_bucket_arn}/${local.backup_prefix}*"]
+    resources = [for prefix in local.backup_prefixes : "${local.backup_bucket_arn}/${prefix}*"]
   }
 }
 
@@ -181,11 +191,11 @@ resource "aws_iam_user_policy" "backup_writer" {
 }
 
 output "backup_bucket_name" {
-  description = "Private S3 bucket for off-box Postgres base backups."
+  description = "Private S3 bucket for TrueNAS config export and critical snapshot copies."
   value       = aws_s3_bucket.backups.id
 }
 
 output "backup_writer_arn" {
-  description = "IAM user for TrueNAS Cloud Backup of Postgres base backups. Keys are created out of band."
+  description = "IAM user for TrueNAS Cloud Backup of config export and critical snapshots. Keys are created out of band."
   value       = aws_iam_user.backup_writer.arn
 }
