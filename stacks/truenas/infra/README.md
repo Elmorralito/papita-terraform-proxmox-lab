@@ -9,9 +9,9 @@ Live pool roles after the 2026-12-22 recreate: `main_data_storage` is the
 internal 1.8 TiB mirror and keeps HA NFS, logs, plus `k8s-csi`;
 `usb_snapshots` is the USB 3.6 TiB mirror that holds the ISO store, CT
 templates, OCI images, and snapshot replicas; `core-components` stays the
-apps pool. Pools remain data sources. NFS share IDs are 5-11 and the scrub
+apps pool. Pools remain data sources. The scrub
 task IDs are 1 (`core-components`), 3 (`main_data_storage`), and 4
-(`usb_snapshots`). Shares 5-8 still export the `main_data_storage` paths.
+(`usb_snapshots`). Shares 5, 8, and 12 export the `main_data_storage` paths.
 Shares 9-11 export the USB CT template, OCI image, and ISO datasets.
 
 This stack adopts `usb_snapshots/iso`, `usb_snapshots/ct-templates`,
@@ -22,9 +22,9 @@ This stack adopts `usb_snapshots/iso`, `usb_snapshots/ct-templates`,
 matching periodic snapshots onto those replica datasets (`auto=true`,
 retention SOURCE). `k8s-csi` is not replicated. CT templates, OCI images,
 and ISO live on USB and have no snapshot tasks. Logs stay exported from
-`main_data_storage/logs`. Shares 6-7 remain on the old main paths until PVE
-remounts media and OCI onto shares 9-10; share 8 keeps exporting logs from
-main. A TrueNAS cron job copies ISO files from the USB CT template dataset
+`main_data_storage/logs`. PVE media and ISO now mount USB. This stack retires
+`main_data_storage/ct-templates`, `main_data_storage/oci-images`, and shares
+6-7; share 8 keeps exporting logs from main. A TrueNAS cron job copies ISO files from the USB CT template dataset
 onto `usb_snapshots/iso/template/iso`. Live cron jobs are the boot-pool
 snapshot and SMART tests, so apply creates the ISO split job.
 
