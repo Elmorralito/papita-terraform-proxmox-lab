@@ -71,6 +71,26 @@ groups:
           summary: "PVE {{ $labels.instance }} root filesystem > 85% full"
           description: "Used ratio is {{ $value | humanizePercentage }}."
 
+      - alert: PVENodeNFSMountsMissing
+        expr: count by (instance) (node_filesystem_size_bytes{job="pve-nodes",fstype="nfs4"}) < 5
+        for: 5m
+        labels:
+          severity: critical
+          cluster: pvecm-oldtimers
+        annotations:
+          summary: "PVE {{ $labels.instance }} is missing an NFS storage mount"
+          description: "Fewer than five NFS storage mounts are visible on this node."
+
+      - alert: PVENodeNFSRetransmissions
+        expr: rate(node_nfs_rpc_retransmissions_total{job="pve-nodes"}[10m]) > 0
+        for: 10m
+        labels:
+          severity: warning
+          cluster: pvecm-oldtimers
+        annotations:
+          summary: "PVE {{ $labels.instance }} NFS RPC retransmissions"
+          description: "NFS client retransmissions are above zero for 10m."
+
       - alert: PVENodeLoadHigh
         expr: |
           node_load5{job="pve-nodes"}
