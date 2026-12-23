@@ -4,8 +4,13 @@ output "adopted" {
 }
 
 output "child_datasets" {
-  description = "Imported child dataset names."
+  description = "Imported child dataset names on main_data_storage."
   value       = var.adopt ? { for k, ds in truenas_dataset.child : k => ds.name } : {}
+}
+
+output "usb_datasets" {
+  description = "USB destination dataset names for ISO, CT templates, OCI images, and logs."
+  value       = var.adopt ? { for k, ds in truenas_dataset.usb_child : k => ds.name } : {}
 }
 
 output "nfs_share_ids" {
@@ -21,7 +26,8 @@ output "unmanaged" {
     "apps scrutiny and tailscale",
     "disks and USB topology",
     "periodic snapshot tasks (none live after the 2026-12-22 recreate)",
-    "replication from main_data_storage to usb_snapshots",
-    "PVE NFS storage IDs",
+    "k8s-csi replication onto usb_snapshots",
+    "ISO directory split from ct-templates onto usb_snapshots/iso",
+    "NFS path cutover and PVE NFS storage IDs",
   ]
 }

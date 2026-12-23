@@ -1,6 +1,6 @@
 variable "adopt" {
   type        = bool
-  description = "When true, declare and import live TrueNAS datasets, NFS shares, and scrub tasks for core-components, main_data_storage, and usb_snapshots. Default false keeps validate/plan offline."
+  description = "When true, declare and import live TrueNAS datasets, NFS shares, and scrub tasks, and create usb_snapshots datasets for iso, ct-templates, oci-images, and logs. Default false keeps validate/plan offline."
   default     = false
 }
 
