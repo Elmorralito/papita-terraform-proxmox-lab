@@ -263,7 +263,7 @@ jobs:
         if: ${{ inputs.use_fixture == false && github.event_name == 'pull_request' }}
         run: |
           echo "skip=true" >> "$GITHUB_OUTPUT"
-          echo "::notice::Pull requests do not receive the S3 state key. Remote Terraform runs from terraformer apply (atlantis apply alias)."
+          echo "::notice::Pull requests do not receive the S3 state key. Remote Terraform runs from terraformer apply."
 
       - name: Terraform init
         if: steps.state_gate.outputs.skip != 'true'
@@ -426,20 +426,16 @@ jobs:
             if [[ "${VALIDATE_OUTCOME}" == "success" && "${PLAN_OUTCOME}" == "success" ]]; then
               echo "### Next"
               echo
-              echo "When CI is green (\`terraform-gate\`), comment on this PR. Use \`atlantis apply\` until \`atlantis-apply.yml\` on \`main\` accepts \`terraformer apply\`:"
+              echo "When CI is green (\`terraform-gate\`), comment on this PR:"
               echo
               echo '```text'
               echo 'terraformer apply'
               echo '```'
               echo
-              echo '```text'
-              echo 'atlantis apply'
-              echo '```'
-              echo
               echo "→ deploy (if live) → merge → delete branch. Docs/CI-only PRs use \`merge no apply\` instead."
               echo "Do **not** use the GitHub Merge button."
             else
-              echo "_Fix validate/plan before commenting \`terraformer apply\` / \`atlantis apply\` / \`merge no apply\`._"
+              echo "_Fix validate/plan before commenting \`terraformer apply\` / \`merge no apply\`._"
             fi
           } > "$GITHUB_WORKSPACE/${CLIENT_ID}.pr-comment.md"
 

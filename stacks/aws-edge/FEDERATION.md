@@ -52,7 +52,7 @@ Cognito Hosted UI callback (not the Piggies BFF):
 - **GitHub OAuth App** → Authorization callback URL = that **same** Cognito URL
   (the shim forwards Cognito’s `redirect_uri` to GitHub).
 
-Apply via Atlantis. Terraform attaches PreSignUp, creates configured IdPs, and adds
+Apply via Terraformer. Terraform attaches PreSignUp, creates configured IdPs, and adds
 them to the Envoy app client `supported_identity_providers` together.
 
 GitHub path also creates:

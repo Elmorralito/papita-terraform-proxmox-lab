@@ -24,7 +24,7 @@
 ## 1. The target in one picture
 
 ```
-Git ──► Terraform/OpenTofu (Atlantis) ──► guests, ISOs, pools, ACLs, firewall, HA rules,
+Git ──► Terraform/OpenTofu (Terraformer) ──► guests, ISOs, pools, ACLs, firewall, HA rules,
                                            shared services (CT-PG, CT-HATCHET, edge-gw),
                                            AWS edge (CloudFront, relay, Cognito, IAM, SSM)
 Git ──► Ansible (check mode on a schedule) ─► guest OS baseline (Docker pin, packages, users)
@@ -52,7 +52,7 @@ Live 2026-12-23 01:05 UTC. Use this table before the first-week list.
 | Guests             | Seven core/K8s guests running; Compose / edge / Hatchet absent                                                                                                                                                                        | Move `CT-RUNNER` and other NFS rootfs guests to `local-lvm` after an approved plan                                                                              |
 | NAS pools          | `core-components` ONLINE stripe; `main_data_storage` ONLINE internal 1.8 TiB mirror; `usb_snapshots` ONLINE USB 3.6 TiB mirror with ISO/CT/OCI children and snapshot replicas                                                         | HA capacity is now ~1.8 TiB; leftover main CT/OCI datasets remain until PVE remount                                                                             |
 | NFS                | Shares 5-8 export `/mnt/main_data_storage` and children; PVE still mounts those paths. USB shares 9-11 exist. Guest disks remain on the pool root at 128K. Shares still allow the lab `/16` with `maproot` root/root                  | Terraform now declares `main_data_storage/pve` plus host ACLs. Live apply, `truenas-nfs-pve`, disk moves, and root-export retirement still need a reviewed plan |
-| Terraform          | `stacks/truenas/infra` HCL adopts live IDs and declares USB datasets, replication, ISO share/cron, snapshot tasks                                                                                                                     | Uncommitted; Atlantis plan/apply of this TrueNAS stack has not been reviewed                                                                                    |
+| Terraform          | `stacks/truenas/infra` HCL adopts live IDs and declares USB datasets, replication, ISO share/cron, snapshot tasks                                                                                                                     | Uncommitted; Terraformer plan/apply of this TrueNAS stack has not been reviewed                                                                                 |
 | Snapshots / copies | Weekly scrubs 1/3/4 exist; staging dataset `core-components/nas-recreate-20261222` remains; live snapshot tasks restored for core weekly, main 8-hour/daily/weekly, logs daily/weekly; USB snapshot replicas finished their first run | Off-box/S3 copies and restore drill still open                                                                                                                  |
 | Later phases       | Direction locked: Compose on PVE, preprod skipped                                                                                                                                                                                     | Spike, P0 framework release, P1 guests, P2/P4 cutovers, P5 retire                                                                                               |
 
@@ -67,7 +67,7 @@ Do these in order. None of them changes a live guest.
    inputs. Merge with `merge no apply`.
 2. **Confirm cluster facts, read-only.** `pvecm status`, HA status, free RAM per node. Confirm
    the node-2 address that H0 assumed. Record the date in `last_verified`.
-3. **Let Atlantis plan the existing stacks** on the PR and confirm zero guest changes. This is the
+3. **Let Terraformer plan the existing stacks** on the PR and confirm zero guest changes. This is the
    live zero-diff check that the offline comparison cannot replace.
 4. **Close the P-1 items that block everything else** (section 3, step P-1).
 5. **Run the spike** (section 4) before building any app guest.
@@ -79,18 +79,18 @@ document (H) and the delivery plan (P).
 
 ### P-1 / H0: Foundation and facts
 
-| #   | Task                                                                                                                                                                                                                                                                                                                                                                            | Repo      | Gate                                                           |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------- |
-| 1   | Confirm 4-node membership, votes, HA state, capacity (read-only MCP)                                                                                                                                                                                                                                                                                                            | hub       | none (read-only)                                               |
-| 2   | Merge the H0 facts change; live plan shows zero guest diffs                                                                                                                                                                                                                                                                                                                     | hub       | Atlantis plan, approval                                        |
-| 3   | Move CT-RUNNER and other core guest roots to node-local `local-lvm` (NAS tier 0)                                                                                                                                                                                                                                                                                                | hub       | approved plan                                                  |
-| 3b  | NAS pool roles (done live 2026-12-22): HA NFS stays off `core-components`. `main_data_storage` is the internal 1.8 TiB mirror and still holds HA NFS plus `k8s-csi`. `usb_snapshots` is the USB 3.6 TiB pool with ISO/CT/OCI children and shares 9-11. Does not replace tier 1                                                                                                  | lab, ops  | done (destroy/recreate after NAS-write yes)                    |
-| 3c  | USB landing zone: `stacks/truenas/infra` adopts USB ISO/CT/OCI datasets, snapshot replica datasets, local snapshot replication, USB shares 9-11, the ISO split cron, and periodic snapshot tasks. Logs stay on `main_data_storage`. Shares 6-7 stay on the old main paths until PVE remounts onto USB; share 8 keeps exporting logs from main. Apply only after a reviewed plan | lab, ops  | Atlantis plan/apply after human review                         |
-| 3d  | Dedicated `main_data_storage/pve` dataset (64K) and NFS host ACLs are declared in `stacks/truenas/infra`. Live guest disks still sit on the pool root export. After apply: add PVE storage `truenas-nfs-pve`, move disks one guest at a time, then retire the root export once `k8s-csi` no longer depends on it                                                                | lab, ops  | Atlantis plan/apply after human review; disk moves in a window |
-| 4   | Verify backups: fresh CT-PG backup, WAL archive plan, restore drill                                                                                                                                                                                                                                                                                                             | hub, ops  | human sign-off                                                 |
-| 5   | Capture a 7-day baseline (latency, error rate, resource use) for later comparison                                                                                                                                                                                                                                                                                               | ops       | none                                                           |
-| 6   | Inventory every K8s Secret the apps use; copy each to SSM or GitHub before P5                                                                                                                                                                                                                                                                                                   | hub, apps | checklist signed                                               |
-| 7   | Node-2 rejoin (done): apt, WoL MAC, HA affinity, facts PR #154. Node-2 is in `ha_nodes`                                                                                                                                                                                                                                                                                         | ops       | done                                                           |
+| #   | Task                                                                                                                                                                                                                                                                                                                                                                            | Repo      | Gate                                                              |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------- |
+| 1   | Confirm 4-node membership, votes, HA state, capacity (read-only MCP)                                                                                                                                                                                                                                                                                                            | hub       | none (read-only)                                                  |
+| 2   | Merge the H0 facts change; live plan shows zero guest diffs                                                                                                                                                                                                                                                                                                                     | hub       | Terraformer plan, approval                                        |
+| 3   | Move CT-RUNNER and other core guest roots to node-local `local-lvm` (NAS tier 0)                                                                                                                                                                                                                                                                                                | hub       | approved plan                                                     |
+| 3b  | NAS pool roles (done live 2026-12-22): HA NFS stays off `core-components`. `main_data_storage` is the internal 1.8 TiB mirror and still holds HA NFS plus `k8s-csi`. `usb_snapshots` is the USB 3.6 TiB pool with ISO/CT/OCI children and shares 9-11. Does not replace tier 1                                                                                                  | lab, ops  | done (destroy/recreate after NAS-write yes)                       |
+| 3c  | USB landing zone: `stacks/truenas/infra` adopts USB ISO/CT/OCI datasets, snapshot replica datasets, local snapshot replication, USB shares 9-11, the ISO split cron, and periodic snapshot tasks. Logs stay on `main_data_storage`. Shares 6-7 stay on the old main paths until PVE remounts onto USB; share 8 keeps exporting logs from main. Apply only after a reviewed plan | lab, ops  | Terraformer plan/apply after human review                         |
+| 3d  | Dedicated `main_data_storage/pve` dataset (64K) and NFS host ACLs are declared in `stacks/truenas/infra`. Live guest disks still sit on the pool root export. After apply: add PVE storage `truenas-nfs-pve`, move disks one guest at a time, then retire the root export once `k8s-csi` no longer depends on it                                                                | lab, ops  | Terraformer plan/apply after human review; disk moves in a window |
+| 4   | Verify backups: fresh CT-PG backup, WAL archive plan, restore drill                                                                                                                                                                                                                                                                                                             | hub, ops  | human sign-off                                                    |
+| 5   | Capture a 7-day baseline (latency, error rate, resource use) for later comparison                                                                                                                                                                                                                                                                                               | ops       | none                                                              |
+| 6   | Inventory every K8s Secret the apps use; copy each to SSM or GitHub before P5                                                                                                                                                                                                                                                                                                   | hub, apps | checklist signed                                                  |
+| 7   | Node-2 rejoin (done): apt, WoL MAC, HA affinity, facts PR #154. Node-2 is in `ha_nodes`                                                                                                                                                                                                                                                                                         | ops       | done                                                              |
 
 Rollback: revert the PR. No live resources change in this phase.
 
@@ -99,7 +99,7 @@ Rollback: revert the PR. No live resources change in this phase.
 | #   | Task                                                                                       | Gate                     |
 | --- | ------------------------------------------------------------------------------------------ | ------------------------ |
 | 1   | `lxc-guest` and `qemu-guest` inputs (`keyctl`, `max_relocate`, `startup`, keys, HA values) | done, offline tests pass |
-| 2   | Live plans for every existing stack show zero changes                                      | Atlantis                 |
+| 2   | Live plans for every existing stack show zero changes                                      | Terraformer              |
 | 3   | New `pve-firewall` module (security groups, IP sets), as `manage=false` stubs first        | PR, plan                 |
 | 4   | New `pve-access` module: pools, groups, roles, ACLs, one scoped token per environment      | PR, plan                 |
 | 5   | New `compose-guest` profile over the guest modules, pinned golden template                 | PR, plan                 |
@@ -108,7 +108,7 @@ Rollback: revert the PR. No live resources change in this phase.
 
 Run the plan in `compose-gitops-agent-spike.md`:
 
-1. Plan the throwaway guest from `stacks/spike-compose-agents` through Atlantis (sandbox number,
+1. Plan the throwaway guest from `stacks/spike-compose-agents` through Terraformer (sandbox number,
    `manage=true`). Show the plan, get approval, apply.
 2. Build the golden template, prove Docker-in-LXC (`nesting=1,keyctl=1`), secret fetch before
    Docker, and a reconcile dry run.
@@ -119,7 +119,7 @@ Run the plan in `compose-gitops-agent-spike.md`:
 ### H2 / H3: Registry, CI and secrets plumbing
 
 1. Add `compose.clients.registry.yaml` and its schema with collision checks (VMID, IP, host).
-2. Wire new stacks into `atlantis.yaml`, the stack registry and the client registry
+2. Wire new stacks into `terraformer.yaml`, the stack registry and the client registry
    (workflow edits need your approval).
 3. Add least-privilege IAM principals in `aws-bootstrap`: secret sync, DNS-01, backup writer.
    Seed their keys out of band; never in state or Git.
@@ -135,7 +135,7 @@ Run the plan in `compose-gitops-agent-spike.md`:
    Rollback: point the relay back at the K8s gateway.
 3. **CT-HATCHET:** same database and keysets, TLS in front, tokens re-issued per tenant.
    Rollback: stop CT-HATCHET, scale K8s Hatchet back up, keep old tokens until the soak ends.
-4. **Compose guests per environment:** save-ma-money first, then prod, as separate Atlantis projects
+4. **Compose guests per environment:** save-ma-money first, then prod, as separate Terraformer projects
    and state keys. Empty guests with Docker, reconcile, secret sync, `restart_in_place` HA. Do not
    create a preprod guest.
 5. Ansible baseline applied to every guest; check mode must report zero changes before use.
@@ -192,7 +192,7 @@ Rollback until P5: flip the upstream back, scale K8s workers up, stop the Compos
 ## 5. Open decisions
 
 - doco-cd or the push reconcile for app delivery (decided by the spike).
-- Whether Atlantis alpha drift remediation is ever enabled (default: no).
+- Whether Terraformer alpha drift remediation is ever enabled (default: no).
 - Where `papita_transactions` and other shared databases are created (a human-approved change on
   CT-PG, not Terraform).
 - When to revisit native OCI containers (watch the Proxmox Compose roadmap item).

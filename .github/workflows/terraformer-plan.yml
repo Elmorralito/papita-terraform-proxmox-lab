@@ -1,8 +1,8 @@
-# GHA-native Atlantis autoplan (equivalent of automatic `atlantis plan` on PR open/sync).
-# Reads atlantis.yaml; does not require a long-running Atlantis server.
+# GHA-native Terraformer autoplan (equivalent of automatic `terraformer plan` on PR open/sync).
+# Reads terraformer.yaml; does not require a long-running Terraformer server.
 # Apply remains blocked here — production merge/deploy via PR comment:
-#   terraformer apply | atlantis apply | merge no apply  (docs/ATLANTIS.md)
-name: atlantis-plan
+#   terraformer apply | merge no apply  (docs/TERRAFORMER.md)
+name: terraformer-plan
 
 on:
   workflow_call:
@@ -40,7 +40,7 @@ permissions:
 
 jobs:
   resolve:
-    name: atlantis-resolve
+    name: terraformer-resolve
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -54,35 +54,35 @@ jobs:
       - name: Install PyYAML
         run: python3 -m pip install --user pyyaml
 
-      - name: Resolve Atlantis projects
+      - name: Resolve Terraformer projects
         id: resolve
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
           export PATH="$HOME/.local/bin:$PATH"
-          chmod +x .github/scripts/atlantis_resolve.py
+          chmod +x .github/scripts/terraformer_resolve.py
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            python3 .github/scripts/atlantis_resolve.py --all
+            python3 .github/scripts/terraformer_resolve.py --all
           elif [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            python3 .github/scripts/atlantis_resolve.py \
+            python3 .github/scripts/terraformer_resolve.py \
               --base "${{ github.event.pull_request.base.sha }}" \
               --head "${{ github.event.pull_request.head.sha }}"
           else
-            python3 .github/scripts/atlantis_resolve.py \
+            python3 .github/scripts/terraformer_resolve.py \
               --base "${{ github.event.before }}" \
               --head "${{ github.sha }}"
           fi
 
   plan:
-    name: atlantis plan (${{ matrix.name }})
+    name: terraformer plan (${{ matrix.name }})
     needs: [resolve]
     if: needs.resolve.outputs.count != '0'
     environment: ${{ (github.event_name == 'pull_request' && matrix.mode != 'truenas') && 'papita-ci-open' || 'papita-tf-state' }}
     runs-on: ${{ matrix.mode == 'fixture' && 'ubuntu-latest' || fromJSON('["self-hosted","papita-lab"]') }}
     timeout-minutes: 30
     concurrency:
-      group: ${{ matrix.mode == 'fixture' && format('atlantis-fixture-{0}-{1}', github.ref, matrix.name) || 'papita-lab-tf' }}
+      group: ${{ matrix.mode == 'fixture' && format('terraformer-fixture-{0}-{1}', github.ref, matrix.name) || 'papita-lab-tf' }}
       cancel-in-progress: false
     strategy:
       fail-fast: false
@@ -105,7 +105,7 @@ jobs:
           terraform_version: ${{ matrix.terraform_version || inputs.terraform_version }}
           terraform_wrapper: false
 
-      - name: Atlantis plan
+      - name: Terraformer plan
         id: plan
         working-directory: ${{ github.workspace }}
         env:
@@ -125,46 +125,46 @@ jobs:
           PROJECT_NAME: ${{ matrix.name }}
           PROJECT_DIR: ${{ matrix.dir }}
           MODE: ${{ matrix.mode }}
-          TF_DATA_DIR: ${{ runner.temp }}/atlantis-${{ matrix.name }}
+          TF_DATA_DIR: ${{ runner.temp }}/terraformer-${{ matrix.name }}
         run: |
           set -euo pipefail
           if [[ "$MODE" != "fixture" ]]; then
             if [[ -z "${AWS_ACCESS_KEY_ID:-}" || -z "${AWS_SECRET_ACCESS_KEY:-}" ]]; then
               # TrueNAS import/apply needs a visible PR plan; do not skip it.
               if [[ "${GITHUB_EVENT_NAME}" == "pull_request" && "$MODE" != "truenas" ]]; then
-                echo "::notice::Pull requests do not receive the S3 state key. Remote Atlantis plan for ${PROJECT_NAME} is skipped."
-                echo "skipped: pull_request has no S3 state credentials" > "$GITHUB_WORKSPACE/${PROJECT_NAME}.atlantis-plan.txt"
+                echo "::notice::Pull requests do not receive the S3 state key. Remote Terraformer plan for ${PROJECT_NAME} is skipped."
+                echo "skipped: pull_request has no S3 state credentials" > "$GITHUB_WORKSPACE/${PROJECT_NAME}.terraformer-plan.txt"
                 exit 0
               fi
-              echo "::error::AWS state credentials required for Atlantis ${MODE} plan (${PROJECT_NAME})"
+              echo "::error::AWS state credentials required for Terraformer ${MODE} plan (${PROJECT_NAME})"
               exit 1
             fi
           fi
           if [[ "$MODE" == "live" ]]; then
             if [[ -z "${PROXMOX_VE_API_TOKEN:-}" || -z "${PROXMOX_VE_ENDPOINT:-}" ]]; then
-              echo "::error::Proxmox credentials required for Atlantis live plan (${PROJECT_NAME})"
+              echo "::error::Proxmox credentials required for Terraformer live plan (${PROJECT_NAME})"
               exit 1
             fi
           fi
           if [[ "$MODE" == "truenas" ]]; then
             if [[ -z "${TRUENAS_API_KEY:-}" ]]; then
-              echo "::error::TrueNAS API key required for Atlantis truenas plan (${PROJECT_NAME})"
+              echo "::error::TrueNAS API key required for Terraformer truenas plan (${PROJECT_NAME})"
               exit 1
             fi
           fi
-          chmod +x .github/scripts/atlantis_ci_plan.sh
-          .github/scripts/atlantis_ci_plan.sh
+          chmod +x .github/scripts/terraformer_ci_plan.sh
+          .github/scripts/terraformer_ci_plan.sh
 
-      - name: Upload Atlantis plan log
+      - name: Upload Terraformer plan log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           retention-days: 3
-          name: atlantis-plan-${{ matrix.name }}
-          path: ${{ matrix.name }}.atlantis-plan.txt
+          name: terraformer-plan-${{ matrix.name }}
+          path: ${{ matrix.name }}.terraformer-plan.txt
           if-no-files-found: warn
 
-      - name: Comment Atlantis plan on PR
+      - name: Comment Terraformer plan on PR
         if: always() && !cancelled() && github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -177,13 +177,13 @@ jobs:
         run: |
           set -euo pipefail
           if ! command -v gh >/dev/null 2>&1; then
-            echo "::warning::gh is not on PATH; Atlantis plan result stands and the PR comment was skipped"
+            echo "::warning::gh is not on PATH; Terraformer plan result stands and the PR comment was skipped"
             exit 0
           fi
-          MARKER="<!-- papita-atlantis-plan:${PROJECT_NAME} -->"
+          MARKER="<!-- papita-terraformer-plan:${PROJECT_NAME} -->"
           EMOJI="✅"
           [[ "$PLAN_OUTCOME" == "success" ]] || EMOJI="❌"
-          PFILE="$GITHUB_WORKSPACE/${PROJECT_NAME}.atlantis-plan.txt"
+          PFILE="$GITHUB_WORKSPACE/${PROJECT_NAME}.terraformer-plan.txt"
           truncate() {
             local f="$1" max=200
             if [[ ! -f "$f" ]]; then
@@ -201,10 +201,10 @@ jobs:
           }
           {
             echo "$MARKER"
-            echo "## ${EMOJI} Atlantis Plan \`${PROJECT_NAME}\`"
+            echo "## ${EMOJI} Terraformer Plan \`${PROJECT_NAME}\`"
             echo
             echo "- **Dir:** \`${PROJECT_DIR}\`"
-            echo "- **Mode:** \`${MODE}\` (GHA-native autoplan from \`atlantis.yaml\`)"
+            echo "- **Mode:** \`${MODE}\` (GHA-native autoplan from \`terraformer.yaml\`)"
             echo "- **Result:** \`${PLAN_OUTCOME}\`"
             echo "- **Run:** [Actions](${RUN_URL})"
             echo
@@ -220,30 +220,26 @@ jobs:
               echo "### Next"
               echo
               if [[ "$MODE" == "live" || "$MODE" == "truenas" ]]; then
-                echo "When CI is green (\`terraform-gate\`), comment on this PR. Use \`atlantis apply\` until \`atlantis-apply.yml\` on \`main\` accepts \`terraformer apply\`:"
+                echo "When CI is green (\`terraform-gate\`), comment on this PR:"
                 echo
                 echo '```text'
                 echo 'terraformer apply'
-                echo '```'
-                echo
-                echo '```text'
-                echo 'atlantis apply'
                 echo '```'
                 echo
                 echo "→ deploy live stacks → merge → delete branch. Do **not** use the GitHub Merge button."
               else
                 echo "This project is plan-only (\`${MODE}\`). When the whole PR is green:"
                 echo
-                echo "- Terraform/stack changes elsewhere → \`terraformer apply\` (or \`atlantis apply\` until that parser is on \`main\`)"
+                echo "- Terraform/stack changes elsewhere → \`terraformer apply\`"
                 echo "- Docs/CI/policy only (no TF/IaC) → \`merge no apply\`"
                 echo
-                echo "Do **not** use the GitHub Merge button. See [docs/ATLANTIS.md](${{ github.server_url }}/${{ github.repository }}/blob/main/docs/ATLANTIS.md)."
+                echo "Do **not** use the GitHub Merge button. See [docs/TERRAFORMER.md](${{ github.server_url }}/${{ github.repository }}/blob/main/docs/TERRAFORMER.md)."
               fi
             else
-              echo "_Fix the plan failure before commenting \`terraformer apply\` / \`atlantis apply\` / \`merge no apply\`._"
+              echo "_Fix the plan failure before commenting \`terraformer apply\` / \`merge no apply\`._"
             fi
-          } > "$GITHUB_WORKSPACE/${PROJECT_NAME}.atlantis-pr-comment.md"
-          BODY=$(cat "$GITHUB_WORKSPACE/${PROJECT_NAME}.atlantis-pr-comment.md")
+          } > "$GITHUB_WORKSPACE/${PROJECT_NAME}.terraformer-pr-comment.md"
+          BODY=$(cat "$GITHUB_WORKSPACE/${PROJECT_NAME}.terraformer-pr-comment.md")
           EXISTING=$(gh api "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
             --paginate \
             --jq ".[] | select(.body | contains(\"${MARKER}\")) | .id" | head -n1 || true)
