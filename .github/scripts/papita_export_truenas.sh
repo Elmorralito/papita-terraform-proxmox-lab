@@ -137,6 +137,7 @@ PY
       export TF_VAR_cloud_backup_enabled=false
     fi
   fi
+  echo "cloud_backup_enabled=${TF_VAR_cloud_backup_enabled}"
 
   local facts="${ROOT:-}/modules/cluster-facts/main.tf"
   if [[ -f "$facts" ]]; then
