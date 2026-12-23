@@ -470,6 +470,9 @@ jobs:
           # unreadable (e.g. root-owned 600). Falls back to ~/.ssh/id_ed25519.
           PROXMOX_SSH_PRIVATE_KEY: ${{ secrets.PROXMOX_SSH_PRIVATE_KEY }}
           PROXMOX_SSH_PUBLIC_KEY: ${{ secrets.PROXMOX_SSH_PUBLIC_KEY }}
+          TRUENAS_API_KEY: ${{ secrets.TRUENAS_API_KEY }}
+          TRUENAS_ENDPOINT: ${{ secrets.TRUENAS_ENDPOINT || vars.TRUENAS_ENDPOINT }}
+          TRUENAS_NFS_NETWORKS: ${{ secrets.TRUENAS_NFS_NETWORKS || vars.TRUENAS_NFS_NETWORKS }}
           TF_VAR_manage: "true"
           PROJECT_NAME: ${{ matrix.name }}
           PROJECT_DIR: ${{ matrix.dir }}
@@ -479,8 +482,16 @@ jobs:
           set -euo pipefail
           test -n "${AWS_ACCESS_KEY_ID}"
           test -n "${AWS_SECRET_ACCESS_KEY}"
-          test -n "${PROXMOX_VE_API_TOKEN}"
-          test -n "${PROXMOX_VE_ENDPOINT}"
+          if [[ "$MODE" == "live" ]]; then
+            test -n "${PROXMOX_VE_API_TOKEN}"
+            test -n "${PROXMOX_VE_ENDPOINT}"
+          fi
+          if [[ "$MODE" == "truenas" ]]; then
+            if [[ -z "${TRUENAS_API_KEY:-}" ]]; then
+              echo "::error::TrueNAS API key required for Atlantis truenas apply (${PROJECT_NAME})"
+              exit 1
+            fi
+          fi
           # Prefer apply helper from the workflow revision (default branch). Fall
           # back to the checked-out main tree so applies work once the helper lands.
           git fetch --no-tags --depth=1 origin "${{ github.sha }}"
@@ -490,8 +501,14 @@ jobs:
           if git cat-file -e "${{ github.sha }}:.github/scripts/papita_export_lab_ssh.sh" 2>/dev/null; then
             git checkout "${{ github.sha }}" -- .github/scripts/papita_export_lab_ssh.sh
           fi
+          if git cat-file -e "${{ github.sha }}:.github/scripts/papita_export_truenas.sh" 2>/dev/null; then
+            git checkout "${{ github.sha }}" -- .github/scripts/papita_export_truenas.sh
+          fi
           test -f .github/scripts/atlantis_ci_apply.sh
           test -f .github/scripts/papita_export_lab_ssh.sh
+          if [[ "$MODE" == "truenas" ]]; then
+            test -f .github/scripts/papita_export_truenas.sh
+          fi
           chmod +x .github/scripts/atlantis_ci_apply.sh
           .github/scripts/atlantis_ci_apply.sh
 

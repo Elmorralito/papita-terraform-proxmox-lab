@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GHA-native Atlantis autoplan for one project (see atlantis.yaml).
-# Modes: MODE=fixture|hub|live
+# Modes: MODE=fixture|hub|live|truenas
 #
 # Env: PROJECT_NAME, PROJECT_DIR, MODE, CLIENT_ID (optional for live)
 set -euo pipefail
@@ -85,6 +85,21 @@ case "$MODE" in
     # shellcheck disable=SC2046
     terraform plan -input=false -no-color -detailed-exitcode \
       $(tf_parallelism_args) \
+      -out=tfplan.atlantis 2>&1 | tee "$OUT"
+    code=${PIPESTATUS[0]}
+    set -e
+    ;;
+  truenas)
+    # shellcheck source=.github/scripts/papita_export_truenas.sh
+    source "${ROOT}/.github/scripts/papita_export_truenas.sh"
+    papita_export_truenas --require
+    cp -f backend.hcl.example backend.hcl
+    /bin/bash "${ROOT}/.github/scripts/papita_prefer_reachable_minio.sh" backend.hcl
+    use_chosen_minio_endpoint
+    terraform init -input=false -reconfigure -backend-config=backend.hcl
+    set +e
+    terraform plan -input=false -no-color -detailed-exitcode \
+      -var=adopt=true \
       -out=tfplan.atlantis 2>&1 | tee "$OUT"
     code=${PIPESTATUS[0]}
     set -e

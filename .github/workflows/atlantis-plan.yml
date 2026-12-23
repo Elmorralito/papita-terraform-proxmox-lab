@@ -24,6 +24,12 @@ on:
         required: false
       PROXMOX_SSH_PUBLIC_KEY:
         required: false
+      TRUENAS_API_KEY:
+        required: false
+      TRUENAS_ENDPOINT:
+        required: false
+      TRUENAS_NFS_NETWORKS:
+        required: false
 
 permissions:
   contents: read
@@ -70,7 +76,7 @@ jobs:
     name: atlantis plan (${{ matrix.name }})
     needs: [resolve]
     if: needs.resolve.outputs.count != '0'
-    environment: ${{ github.event_name == 'pull_request' && 'papita-ci-open' || 'papita-tf-state' }}
+    environment: ${{ (github.event_name == 'pull_request' && matrix.mode != 'truenas') && 'papita-ci-open' || 'papita-tf-state' }}
     runs-on: ${{ matrix.mode == 'fixture' && 'ubuntu-latest' || fromJSON('["self-hosted","papita-lab"]') }}
     timeout-minutes: 30
     concurrency:
@@ -110,6 +116,9 @@ jobs:
           TF_VAR_proxmox_endpoint: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
           PROXMOX_SSH_PRIVATE_KEY: ${{ secrets.PROXMOX_SSH_PRIVATE_KEY }}
           PROXMOX_SSH_PUBLIC_KEY: ${{ secrets.PROXMOX_SSH_PUBLIC_KEY }}
+          TRUENAS_API_KEY: ${{ secrets.TRUENAS_API_KEY }}
+          TRUENAS_ENDPOINT: ${{ secrets.TRUENAS_ENDPOINT || vars.TRUENAS_ENDPOINT }}
+          TRUENAS_NFS_NETWORKS: ${{ secrets.TRUENAS_NFS_NETWORKS || vars.TRUENAS_NFS_NETWORKS }}
           PROJECT_NAME: ${{ matrix.name }}
           PROJECT_DIR: ${{ matrix.dir }}
           MODE: ${{ matrix.mode }}
@@ -118,7 +127,8 @@ jobs:
           set -euo pipefail
           if [[ "$MODE" != "fixture" ]]; then
             if [[ -z "${AWS_ACCESS_KEY_ID:-}" || -z "${AWS_SECRET_ACCESS_KEY:-}" ]]; then
-              if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+              # TrueNAS import/apply needs a visible PR plan; do not skip it.
+              if [[ "${GITHUB_EVENT_NAME}" == "pull_request" && "$MODE" != "truenas" ]]; then
                 echo "::notice::Pull requests do not receive the S3 state key. Remote Atlantis plan for ${PROJECT_NAME} is skipped."
                 echo "skipped: pull_request has no S3 state credentials" > "$GITHUB_WORKSPACE/${PROJECT_NAME}.atlantis-plan.txt"
                 exit 0
@@ -130,6 +140,12 @@ jobs:
           if [[ "$MODE" == "live" ]]; then
             if [[ -z "${PROXMOX_VE_API_TOKEN:-}" || -z "${PROXMOX_VE_ENDPOINT:-}" ]]; then
               echo "::error::Proxmox credentials required for Atlantis live plan (${PROJECT_NAME})"
+              exit 1
+            fi
+          fi
+          if [[ "$MODE" == "truenas" ]]; then
+            if [[ -z "${TRUENAS_API_KEY:-}" ]]; then
+              echo "::error::TrueNAS API key required for Atlantis truenas plan (${PROJECT_NAME})"
               exit 1
             fi
           fi
@@ -200,7 +216,7 @@ jobs:
             if [[ "$PLAN_OUTCOME" == "success" ]]; then
               echo "### Next"
               echo
-              if [[ "$MODE" == "live" ]]; then
+              if [[ "$MODE" == "live" || "$MODE" == "truenas" ]]; then
                 echo "When CI is green (\`terraform-gate\`), comment on this PR:"
                 echo
                 echo '```text'

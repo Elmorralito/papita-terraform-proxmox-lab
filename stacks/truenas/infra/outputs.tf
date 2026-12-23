@@ -16,11 +16,12 @@ output "nfs_share_ids" {
 output "unmanaged" {
   description = "TrueNAS and PVE surfaces this stack deliberately does not own."
   value = [
-    "pools (data sources only)",
+    "pools (data sources only: core-components, main_data_storage, usb_snapshots)",
     "pool root datasets",
     "apps scrutiny and tailscale",
     "disks and USB topology",
-    "periodic snapshot tasks (none live)",
+    "periodic snapshot tasks (none live after the 2026-12-22 recreate)",
+    "replication from main_data_storage to usb_snapshots",
     "PVE NFS storage IDs",
   ]
 }

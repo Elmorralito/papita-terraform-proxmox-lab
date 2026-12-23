@@ -125,9 +125,11 @@ projects:
   - name: truenas
     dir: stacks/truenas/infra
     terraform_version: v1.11.4
-    # On demand until Atlantis has TRUENAS_API_KEY. Plan-only; apply is refused.
     autoplan:
-      enabled: false
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
     workflow: papita-truenas
     apply_requirements: [mergeable]
 
@@ -189,8 +191,10 @@ workflows:
             extra_args: ["-input=false", "-no-color", "-var=adopt=true"]
     apply:
       steps:
-        - run: 'echo "truenas is plan-only until a human reviews the import plan and applies locally."'
-        - run: exit 1
+        - run: cp -f backend.hcl.example backend.hcl
+        - init
+        - apply:
+            extra_args: ["-input=false", "-auto-approve", "-var=adopt=true"]
 
   papita-spoke-live:
     plan:
