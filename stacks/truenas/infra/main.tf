@@ -18,10 +18,8 @@
 #   NFS shares 9-11 export the USB CT, OCI, and ISO datasets
 #   k8s-csi is not replicated; Kubernetes is being decommissioned
 # Apply only after a human reviews the Terraformer PR plan and comments apply.
-# Shares 6-7 are deleted. The old main CT and OCI datasets remain because the
-# provider refuses to delete non-empty datasets. This change moves the
-# unindexed retired dataset addresses onto the counted resources and records
-# force_destroy. A later change removes those datasets.
+# Shares 6-7 are deleted. force_destroy is recorded on the old main CT and
+# OCI datasets, so this change destroys those two datasets.
 # Dataset import uses provider 1.6.2: 1.11 guid lookup fails on TrueNAS 25.04.
 # Re-import is required after the 2026-12-22 recreate: share and scrub IDs changed.
 # PVE media and ISO now mount the USB export paths. This stack retires the
@@ -250,30 +248,19 @@ removed {
   }
 }
 
-moved {
+# force_destroy is already in state for both retired datasets.
+removed {
   from = truenas_dataset.retired_main_ct_templates
-  to   = truenas_dataset.retired_main_ct_templates[0]
+  lifecycle {
+    destroy = true
+  }
 }
 
-# The provider refuses to delete a non-empty dataset unless force_destroy is
-# already in state. Apply this flag first; a later change removes the resource.
-resource "truenas_dataset" "retired_main_ct_templates" {
-  count = var.adopt ? 1 : 0
-
-  name          = "main_data_storage/ct-templates"
-  force_destroy = true
-}
-
-moved {
+removed {
   from = truenas_dataset.retired_main_oci_images
-  to   = truenas_dataset.retired_main_oci_images[0]
-}
-
-resource "truenas_dataset" "retired_main_oci_images" {
-  count = var.adopt ? 1 : 0
-
-  name          = "main_data_storage/oci-images"
-  force_destroy = true
+  lifecycle {
+    destroy = true
+  }
 }
 
 resource "truenas_dataset" "usb_child" {
