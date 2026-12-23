@@ -2,7 +2,7 @@
 
 > **Status: in progress** (drafted 2026-12-18; live read 2026-12-23 01:05 UTC). H0 facts and
 > node-2 HA membership are applied (PR #154). P-1 NAS pool recreate and USB landing are live;
-> TrueNAS Terraform that tracks that landing is drafted and not applied. H1 module inputs
+> TrueNAS Terraform that tracks that landing merged in PR #156; apply skipped that stack, so the `pve` dataset and host ACLs are not live. H1 module inputs
 > landed in PR #148 and still need live zero-diff proof. H2–H6 have not started. It is the
 > "separate hub plan" that section 9 and the `hub-handoff` item of the cross-repo plan
 > (`docs/architecture/compose-pve-delivery-plan.md` in papita-project-framework, PR #5) call for.

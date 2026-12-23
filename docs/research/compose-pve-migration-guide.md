@@ -11,14 +11,15 @@
 > **Out of scope (2026-12-21):** Piggies preprod. Do not create `CT-PREPROD`. Ignore the existing
 > K8s preprod environment until P5.
 >
-> **Current state (live read 2026-12-23 01:05 UTC):** P-1 is open. The cluster is 4/4, quorate,
+> **Current state (live read 2026-12-23 03:00 UTC):** P-1 is open. The cluster is 4/4, quorate,
 > QDevice connected, HA `shutdown_policy=freeze`. Guests `CT-PG`, `CT-MON`, `CT-RUNNER`, `CT-SYNC`
 > and the three K8s VMs are running. No Compose app, edge, or Hatchet guest exists. Node-2 is a
 > full HA member. HA NFS still sits on `main_data_storage`. That pool is now the internal 1.8 TiB
 > mirror; `usb_snapshots` is the USB 3.6 TiB mirror with ISO/CT/OCI children, snapshot replica
 > datasets, and USB shares 9-11. Logs stay on `main_data_storage/logs`. Snapshot replication tasks
-> `usb-core-components`, `usb-main-data-storage`, and `usb-logs` are live. PVE still mounts shares
-> 6-8. P0 through P5 have not started.
+> `usb-core-components`, `usb-main-data-storage`, and `usb-logs` are live. PR #156 merged the
+> TrueNAS HCL; apply skipped that stack, so `main_data_storage/pve` and host ACLs are not live.
+> PVE still mounts shares 6-8. P0 through P5 have not started.
 > Operator checklist: `docs/compose-pve-stabilize.md` in `papita-proxmox-lab`.
 
 ## 1. The target in one picture
@@ -44,7 +45,7 @@ Rules that never change:
 
 ## 2. Where we are, and what is left in P-1
 
-Live 2026-12-23 01:05 UTC. Use this table before the first-week list.
+Live 2026-12-23 03:00 UTC. Use this table before the first-week list.
 
 | Area               | Done                                                                                                                                                                                                                                  | Still open                                                                                                                                                      |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -52,7 +53,7 @@ Live 2026-12-23 01:05 UTC. Use this table before the first-week list.
 | Guests             | Seven core/K8s guests running; Compose / edge / Hatchet absent                                                                                                                                                                        | Move `CT-RUNNER` and other NFS rootfs guests to `local-lvm` after an approved plan                                                                              |
 | NAS pools          | `core-components` ONLINE stripe; `main_data_storage` ONLINE internal 1.8 TiB mirror; `usb_snapshots` ONLINE USB 3.6 TiB mirror with ISO/CT/OCI children and snapshot replicas                                                         | HA capacity is now ~1.8 TiB; leftover main CT/OCI datasets remain until PVE remount                                                                             |
 | NFS                | Shares 5-8 export `/mnt/main_data_storage` and children; PVE still mounts those paths. USB shares 9-11 exist. Guest disks remain on the pool root at 128K. Shares still allow the lab `/16` with `maproot` root/root                  | Terraform now declares `main_data_storage/pve` plus host ACLs. Live apply, `truenas-nfs-pve`, disk moves, and root-export retirement still need a reviewed plan |
-| Terraform          | `stacks/truenas/infra` HCL adopts live IDs and declares USB datasets, replication, ISO share/cron, snapshot tasks                                                                                                                     | Uncommitted; Terraformer plan/apply of this TrueNAS stack has not been reviewed                                                                                 |
+| Terraform          | PR #156 merged `stacks/truenas/infra` HCL that adopts USB datasets, replication, ISO share/cron, snapshot tasks, `pve` dataset, and host ACLs                                                                                         | Atlantis apply of PR #156 skipped TrueNAS; this stack still needs a reviewed plan and apply                                                                     |
 | Snapshots / copies | Weekly scrubs 1/3/4 exist; staging dataset `core-components/nas-recreate-20261222` remains; live snapshot tasks restored for core weekly, main 8-hour/daily/weekly, logs daily/weekly; USB snapshot replicas finished their first run | Off-box/S3 copies and restore drill still open                                                                                                                  |
 | Later phases       | Direction locked: Compose on PVE, preprod skipped                                                                                                                                                                                     | Spike, P0 framework release, P1 guests, P2/P4 cutovers, P5 retire                                                                                               |
 
