@@ -45,6 +45,12 @@ locals {
       ring0_addr = "172.16.0.104"
       role       = "member"
     }
+    # Joined 2026-12-23. Full HA member. Guest placement stays on the prior ring
+    # so live K8s workers do not re-slot.
+    "pve-005" = {
+      ring0_addr = "172.16.0.105"
+      role       = "member"
+    }
   }
 
   qdevice = {
@@ -107,12 +113,13 @@ locals {
         ha_capable_disks = true
       }
     }
-    # All four cluster members (pve-002 rejoined 2026-12-16).
+    # All five cluster members (pve-005 joined 2026-12-23).
     nfs_client_hosts_documented = [
       "172.16.0.101",
       "172.16.0.102",
       "172.16.0.103",
       "172.16.0.104",
+      "172.16.0.105",
     ]
     nfs_client_hosts_missing = []
     # K8s workers mount k8s-csi through the pool root export until that dataset
@@ -138,7 +145,7 @@ locals {
   }
 
   # All cluster members are HA members. Sorted names are affinity priority
-  # (first = highest): pve-001, pve-002, pve-003, pve-004.
+  # (first = highest): pve-001, pve-002, pve-003, pve-004, pve-005.
   ha_member_nodes = sort(keys(local.nodes))
 
   # Guest placement ring stays on the nodes that already host live guests.
