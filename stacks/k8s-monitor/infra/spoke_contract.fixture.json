@@ -57,7 +57,7 @@
   },
   "ha_group": "papita-ha",
   "ha_nodes": ["pve-001", "pve-002", "pve-003", "pve-004"],
-  "ha_disk_storage": "truenas-nfs-main",
+  "ha_disk_storage": "truenas-nfs-pve",
   "default_bridge": "vmbr0",
   "vmid_bands": {
     "infra": {
