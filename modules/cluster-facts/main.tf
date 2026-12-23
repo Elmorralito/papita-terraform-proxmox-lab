@@ -54,7 +54,7 @@ locals {
   }
 
   truenas = {
-    host      = "172.16.0.100"
+    host      = "172.16.0.236"
     pool_main = "main_data_storage"
     # Overlay: papita-proxmox-lab/deploy/setup/misc/cluster/default.truenas.nfs.env
     nfs_exports = {
@@ -66,10 +66,28 @@ locals {
         ha_capable_disks = true
       }
       media = {
-        export_path    = "/mnt/main_data_storage/ct-templates"
+        # Remount target after TrueNAS apply. Live PVE still mounts
+        # /mnt/main_data_storage/ct-templates (share 6) until that cutover.
+        export_path    = "/mnt/usb_snapshots/ct-templates"
         pve_storage_id = "truenas-nfs-media"
         # vztmpl also receives OCI registry pulls (PVE 9.1+ / proxmox_oci_image).
-        content          = "iso,vztmpl,import"
+        content          = "vztmpl,import,snippets"
+        mount_options    = "vers=4.1,hard,nconnect=4"
+        ha_capable_disks = false
+      }
+      iso = {
+        # Remount target. Live PVE still serves ISO from truenas-nfs-media.
+        export_path      = "/mnt/usb_snapshots/iso"
+        pve_storage_id   = "truenas-nfs-iso"
+        content          = "iso"
+        mount_options    = "vers=4.1,hard,nconnect=4"
+        ha_capable_disks = false
+      }
+      oci = {
+        # Remount target. Live PVE still mounts /mnt/main_data_storage/oci-images.
+        export_path      = "/mnt/usb_snapshots/oci-images"
+        pve_storage_id   = "truenas-nfs-oci"
+        content          = "vztmpl,import"
         mount_options    = "vers=4.1,hard,nconnect=4"
         ha_capable_disks = false
       }
@@ -80,6 +98,14 @@ locals {
         mount_options    = "vers=4.1,hard,nconnect=4"
         ha_capable_disks = false
       }
+      pve = {
+        # Created on TrueNAS apply; PVE storage is added after that apply.
+        export_path      = "/mnt/main_data_storage/pve"
+        pve_storage_id   = "truenas-nfs-pve"
+        content          = "images,rootdir"
+        mount_options    = "vers=4.1,hard,nconnect=4"
+        ha_capable_disks = true
+      }
     }
     # All four cluster members (pve-002 rejoined 2026-12-16).
     nfs_client_hosts_documented = [
@@ -89,6 +115,12 @@ locals {
       "172.16.0.104",
     ]
     nfs_client_hosts_missing = []
+    # K8s workers mount k8s-csi through the pool root export until that dataset
+    # has its own share. Keep these IPs on the root share only.
+    nfs_direct_hosts = [
+      "172.16.30.31",
+      "172.16.30.32",
+    ]
   }
 
   storage_local = {

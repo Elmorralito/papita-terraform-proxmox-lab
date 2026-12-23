@@ -1,6 +1,6 @@
 variable "adopt" {
   type        = bool
-  description = "When true, declare and import live TrueNAS datasets, NFS shares, and scrub tasks. Default false keeps validate/plan offline."
+  description = "When true, declare and import live TrueNAS datasets, NFS shares, scrub tasks, USB ISO/CT/OCI datasets, USB snapshot-replica datasets, local snapshot replication tasks, USB NFS shares 9-11, main_data_storage/pve, the ISO split cron job, host NFS ACLs, and periodic snapshot tasks. Default false keeps validate/plan offline."
   default     = false
 }
 
@@ -23,8 +23,24 @@ variable "truenas_insecure" {
   default     = true
 }
 
-variable "nfs_networks" {
+variable "nfs_hosts" {
   type        = list(string)
-  description = "NFS allow-list currently on the live shares. Pass the live CIDR at plan time; the default is a documentation range so this file stays free of lab addresses."
-  default     = ["192.0.2.0/24"]
+  description = "PVE node IPs allowed to mount lab NFS shares. Pass the live addresses at plan time; the default is a documentation range so this file stays free of lab addresses."
+  default     = ["192.0.2.11", "192.0.2.12", "192.0.2.13", "192.0.2.14"]
+
+  validation {
+    condition     = length(var.nfs_hosts) > 0
+    error_message = "nfs_hosts must list at least one PVE client; an empty hosts list with empty networks opens the share."
+  }
+}
+
+variable "nfs_direct_hosts" {
+  type        = list(string)
+  description = "Guest IPs that mount NFS directly, currently the K8s workers that reach k8s-csi through the pool root export. Added only to that root share."
+  default     = ["192.0.2.31", "192.0.2.32"]
+
+  validation {
+    condition     = length(var.nfs_direct_hosts) > 0
+    error_message = "nfs_direct_hosts must list the K8s workers that mount k8s-csi through the pool root export."
+  }
 }

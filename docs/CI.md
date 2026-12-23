@@ -71,11 +71,12 @@ Empty plan matrices → job `skipped` (OK). That is distinct from skip-after-ups
 
 ### Required secrets
 
-| Secret                                                          | Used by                                                             |
-| --------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `AWS_TF_STATE_ACCESS_KEY_ID` / `AWS_TF_STATE_SECRET_ACCESS_KEY` | Environment `papita-tf-state` only. Not injected on `pull_request`. |
-| `PROXMOX_VE_API_TOKEN` / `PROXMOX_VE_ENDPOINT`                  | Live plan/apply (`TF_VAR_*`)                                        |
-| `PAPITA_CLIENT_READ_TOKEN`                                      | `dispatch-apply` for private client repos                           |
+| Secret                                                          | Used by                                                                               |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `AWS_TF_STATE_ACCESS_KEY_ID` / `AWS_TF_STATE_SECRET_ACCESS_KEY` | `papita-tf-state`. Spoke/hub PR plans skip if missing; TrueNAS PR plans use this env. |
+| `PROXMOX_VE_API_TOKEN` / `PROXMOX_VE_ENDPOINT`                  | Live plan/apply (`TF_VAR_*`)                                                          |
+| `TRUENAS_API_KEY`                                               | Repo secret. Endpoint/NFS allow-list default from cluster-facts unless overridden.    |
+| `PAPITA_CLIENT_READ_TOKEN`                                      | `dispatch-apply` for private client repos                                             |
 
 ### Branch protection
 
