@@ -1,6 +1,6 @@
 # Migration guide: Kubernetes and Argo CD to Compose on Proxmox guests
 
-> **Status: proposed.** Reading order for people who are new to this program. It summarises
+> **Status: in progress (P-1 / H0).** Reading order for people who are new to this program. It summarises
 > `compose-pve-hub-migration-strategy.md` (hub work, phases H0 to H6) and
 > `compose-gitops-agent-spike.md` (app delivery spike). The cross-repo plan lives in
 > `docs/architecture/compose-pve-delivery-plan.md` in the framework repo (phases P-1 to P5).
@@ -10,6 +10,16 @@
 >
 > **Out of scope (2026-12-21):** Piggies preprod. Do not create `CT-PREPROD`. Ignore the existing
 > K8s preprod environment until P5.
+>
+> **Current state (live read 2026-12-23 01:05 UTC):** P-1 is open. The cluster is 4/4, quorate,
+> QDevice connected, HA `shutdown_policy=freeze`. Guests `CT-PG`, `CT-MON`, `CT-RUNNER`, `CT-SYNC`
+> and the three K8s VMs are running. No Compose app, edge, or Hatchet guest exists. Node-2 is a
+> full HA member. HA NFS still sits on `main_data_storage`. That pool is now the internal 1.8 TiB
+> mirror; `usb_snapshots` is the USB 3.6 TiB mirror with ISO/CT/OCI children, snapshot replica
+> datasets, and USB shares 9-11. Logs stay on `main_data_storage/logs`. Snapshot replication tasks
+> `usb-core-components`, `usb-main-data-storage`, and `usb-logs` are live. PVE still mounts shares
+> 6-8. P0 through P5 have not started.
+> Operator checklist: `docs/compose-pve-stabilize.md` in `papita-proxmox-lab`.
 
 ## 1. The target in one picture
 
@@ -32,7 +42,24 @@ Rules that never change:
 - Every apply, destroy, commit to a shared branch, push and workflow edit needs an explicit yes.
 - Strangler order: new pieces go in front of the old stack first; K8s stays warm until P5.
 
-## 2. Where to start (first week)
+## 2. Where we are, and what is left in P-1
+
+Live 2026-12-23 01:05 UTC. Use this table before the first-week list.
+
+| Area               | Done                                                                                                                                                                                                                                  | Still open                                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cluster / HA       | 4/4 online, quorate, QDevice connected, freeze, node-2 in HA affinity, LRM idle on node-2                                                                                                                                             | Nightly sleep still suspended until G0; QDevice vote count still needs `pvecm status`                                                                           |
+| Guests             | Seven core/K8s guests running; Compose / edge / Hatchet absent                                                                                                                                                                        | Move `CT-RUNNER` and other NFS rootfs guests to `local-lvm` after an approved plan                                                                              |
+| NAS pools          | `core-components` ONLINE stripe; `main_data_storage` ONLINE internal 1.8 TiB mirror; `usb_snapshots` ONLINE USB 3.6 TiB mirror with ISO/CT/OCI children and snapshot replicas                                                         | HA capacity is now ~1.8 TiB; leftover main CT/OCI datasets remain until PVE remount                                                                             |
+| NFS                | Shares 5-8 export `/mnt/main_data_storage` and children; PVE still mounts those paths. USB shares 9-11 exist. Guest disks remain on the pool root at 128K. Shares still allow the lab `/16` with `maproot` root/root                  | Terraform now declares `main_data_storage/pve` plus host ACLs. Live apply, `truenas-nfs-pve`, disk moves, and root-export retirement still need a reviewed plan |
+| Terraform          | `stacks/truenas/infra` HCL adopts live IDs and declares USB datasets, replication, ISO share/cron, snapshot tasks                                                                                                                     | Uncommitted; Atlantis plan/apply of this TrueNAS stack has not been reviewed                                                                                    |
+| Snapshots / copies | Weekly scrubs 1/3/4 exist; staging dataset `core-components/nas-recreate-20261222` remains; live snapshot tasks restored for core weekly, main 8-hour/daily/weekly, logs daily/weekly; USB snapshot replicas finished their first run | Off-box/S3 copies and restore drill still open                                                                                                                  |
+| Later phases       | Direction locked: Compose on PVE, preprod skipped                                                                                                                                                                                     | Spike, P0 framework release, P1 guests, P2/P4 cutovers, P5 retire                                                                                               |
+
+First-week items that are already done: H0 facts merge and node-2 HA membership (PR #154). Still
+do the P-1 blockers in section 3 before the spike.
+
+## 2a. First week (original onboarding)
 
 Do these in order. None of them changes a live guest.
 
@@ -52,16 +79,18 @@ document (H) and the delivery plan (P).
 
 ### P-1 / H0: Foundation and facts
 
-| #   | Task                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Repo      | Gate                                   |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------- |
-| 1   | Confirm 4-node membership, votes, HA state, capacity (read-only MCP)                                                                                                                                                                                                                                                                                                                                                                                                               | hub       | none (read-only)                       |
-| 2   | Merge the H0 facts change; live plan shows zero guest diffs                                                                                                                                                                                                                                                                                                                                                                                                                        | hub       | Atlantis plan, approval                |
-| 3   | Move CT-RUNNER and other core guest roots to node-local `local-lvm` (NAS tier 0)                                                                                                                                                                                                                                                                                                                                                                                                   | hub       | approved plan                          |
-| 3b  | NAS pool roles: keep HA NFS off `core-components`. Live 2026-12-22: `main_data_storage` is the internal 1.8 TiB mirror; `usb_snapshots` is the USB 3.6 TiB pool. `stacks/truenas/infra` adopts NFS share IDs 5-8 and scrub tasks 1/3/4, creates `usb_snapshots` datasets for iso, ct-templates, oci-images, and logs, and adds local replication tasks. NFS stays on the source paths until copy plus a PVE export cutover. Snapshot tasks stay unmanaged. Does not replace tier 1 | lab, ops  | Atlantis plan/apply after human review |
-| 4   | Verify backups: fresh CT-PG backup, WAL archive plan, restore drill                                                                                                                                                                                                                                                                                                                                                                                                                | hub, ops  | human sign-off                         |
-| 5   | Capture a 7-day baseline (latency, error rate, resource use) for later comparison                                                                                                                                                                                                                                                                                                                                                                                                  | ops       | none                                   |
-| 6   | Inventory every K8s Secret the apps use; copy each to SSM or GitHub before P5                                                                                                                                                                                                                                                                                                                                                                                                      | hub, apps | checklist signed                       |
-| 7   | Close the node-2 rejoin items (apt, WoL MAC, HA affinity) before adding it to `ha_nodes`                                                                                                                                                                                                                                                                                                                                                                                           | ops       | approved plan                          |
+| #   | Task                                                                                                                                                                                                                                                                                                                                                                            | Repo      | Gate                                                           |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------- |
+| 1   | Confirm 4-node membership, votes, HA state, capacity (read-only MCP)                                                                                                                                                                                                                                                                                                            | hub       | none (read-only)                                               |
+| 2   | Merge the H0 facts change; live plan shows zero guest diffs                                                                                                                                                                                                                                                                                                                     | hub       | Atlantis plan, approval                                        |
+| 3   | Move CT-RUNNER and other core guest roots to node-local `local-lvm` (NAS tier 0)                                                                                                                                                                                                                                                                                                | hub       | approved plan                                                  |
+| 3b  | NAS pool roles (done live 2026-12-22): HA NFS stays off `core-components`. `main_data_storage` is the internal 1.8 TiB mirror and still holds HA NFS plus `k8s-csi`. `usb_snapshots` is the USB 3.6 TiB pool with ISO/CT/OCI children and shares 9-11. Does not replace tier 1                                                                                                  | lab, ops  | done (destroy/recreate after NAS-write yes)                    |
+| 3c  | USB landing zone: `stacks/truenas/infra` adopts USB ISO/CT/OCI datasets, snapshot replica datasets, local snapshot replication, USB shares 9-11, the ISO split cron, and periodic snapshot tasks. Logs stay on `main_data_storage`. Shares 6-7 stay on the old main paths until PVE remounts onto USB; share 8 keeps exporting logs from main. Apply only after a reviewed plan | lab, ops  | Atlantis plan/apply after human review                         |
+| 3d  | Dedicated `main_data_storage/pve` dataset (64K) and NFS host ACLs are declared in `stacks/truenas/infra`. Live guest disks still sit on the pool root export. After apply: add PVE storage `truenas-nfs-pve`, move disks one guest at a time, then retire the root export once `k8s-csi` no longer depends on it                                                                | lab, ops  | Atlantis plan/apply after human review; disk moves in a window |
+| 4   | Verify backups: fresh CT-PG backup, WAL archive plan, restore drill                                                                                                                                                                                                                                                                                                             | hub, ops  | human sign-off                                                 |
+| 5   | Capture a 7-day baseline (latency, error rate, resource use) for later comparison                                                                                                                                                                                                                                                                                               | ops       | none                                                           |
+| 6   | Inventory every K8s Secret the apps use; copy each to SSM or GitHub before P5                                                                                                                                                                                                                                                                                                   | hub, apps | checklist signed                                               |
+| 7   | Node-2 rejoin (done): apt, WoL MAC, HA affinity, facts PR #154. Node-2 is in `ha_nodes`                                                                                                                                                                                                                                                                                         | ops       | done                                                           |
 
 Rollback: revert the PR. No live resources change in this phase.
 
@@ -154,7 +183,7 @@ Rollback until P5: flip the upstream back, scale K8s workers up, stop the Compos
 ## 4. Decisions already made
 
 - Direction: Compose on PVE guests; Argo CD and ESO get no new investment (epic superseded).
-- Node 2 is a cluster member but stays out of HA placement until its rejoin items close.
+- Node 2 is a cluster member and a full HA member (rejoin items closed; PR #154).
 - Guest bootstrap: golden `vztmpl` template, pinned per environment.
 - One `compose-guests` stack split by environment, with its own state key per environment.
 - Drift policy: detect everywhere, auto-correct only stateless services.

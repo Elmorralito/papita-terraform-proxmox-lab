@@ -4,7 +4,9 @@
 # Sources (first win):
 #   TF_VAR_truenas_api_key, else TRUENAS_API_KEY (repo secret)
 #   TF_VAR_truenas_endpoint, else TRUENAS_ENDPOINT, else cluster-facts host
-#   TF_VAR_nfs_networks, else TRUENAS_NFS_NETWORKS, else cluster-facts lan_cidr
+#   TF_VAR_nfs_hosts, else TRUENAS_NFS_HOSTS, else cluster-facts PVE node IPs
+#   TF_VAR_nfs_direct_hosts, else TRUENAS_NFS_DIRECT_HOSTS, else cluster-facts
+#     K8s worker IPs that mount NFS directly
 # Never print secret values or derived endpoints.
 #
 # Usage:
@@ -35,8 +37,11 @@ papita_export_truenas() {
   if [[ -z "${TF_VAR_truenas_endpoint:-}" && -n "${TRUENAS_ENDPOINT:-}" ]]; then
     export TF_VAR_truenas_endpoint="${TRUENAS_ENDPOINT}"
   fi
-  if [[ -z "${TF_VAR_nfs_networks:-}" && -n "${TRUENAS_NFS_NETWORKS:-}" ]]; then
-    export TF_VAR_nfs_networks="${TRUENAS_NFS_NETWORKS}"
+  if [[ -z "${TF_VAR_nfs_hosts:-}" && -n "${TRUENAS_NFS_HOSTS:-}" ]]; then
+    export TF_VAR_nfs_hosts="${TRUENAS_NFS_HOSTS}"
+  fi
+  if [[ -z "${TF_VAR_nfs_direct_hosts:-}" && -n "${TRUENAS_NFS_DIRECT_HOSTS:-}" ]]; then
+    export TF_VAR_nfs_direct_hosts="${TRUENAS_NFS_DIRECT_HOSTS}"
   fi
 
   local facts="${ROOT:-}/modules/cluster-facts/main.tf"
@@ -58,18 +63,32 @@ PY
         export TF_VAR_truenas_endpoint
       fi
     fi
-    if [[ -z "${TF_VAR_nfs_networks:-}" ]]; then
-      TF_VAR_nfs_networks="$(
+    if [[ -z "${TF_VAR_nfs_hosts:-}" ]]; then
+      TF_VAR_nfs_hosts="$(
         python3 - "$facts" <<'PY'
 import json, re, sys
 text = open(sys.argv[1], encoding="utf-8").read()
-cidr = re.search(r'lan_cidr\s*=\s*"([^"]+)"', text)
-if cidr:
-    print(json.dumps([cidr.group(1)]))
+block = re.search(r"nfs_client_hosts_documented\s*=\s*\[(.*?)\]", text, re.S)
+if block:
+    print(json.dumps(re.findall(r'"([^"]+)"', block.group(1))))
 PY
       )"
-      if [[ -n "${TF_VAR_nfs_networks:-}" ]]; then
-        export TF_VAR_nfs_networks
+      if [[ -n "${TF_VAR_nfs_hosts:-}" ]]; then
+        export TF_VAR_nfs_hosts
+      fi
+    fi
+    if [[ -z "${TF_VAR_nfs_direct_hosts:-}" ]]; then
+      TF_VAR_nfs_direct_hosts="$(
+        python3 - "$facts" <<'PY'
+import json, re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+block = re.search(r"nfs_direct_hosts\s*=\s*\[(.*?)\]", text, re.S)
+if block:
+    print(json.dumps(re.findall(r'"([^"]+)"', block.group(1))))
+PY
+      )"
+      if [[ -n "${TF_VAR_nfs_direct_hosts:-}" ]]; then
+        export TF_VAR_nfs_direct_hosts
       fi
     fi
   fi
@@ -83,8 +102,12 @@ PY
       echo "::error::TrueNAS endpoint required (TRUENAS_ENDPOINT or TF_VAR_truenas_endpoint)"
       return 1
     fi
-    if [[ -z "${TF_VAR_nfs_networks:-}" ]]; then
-      echo "::error::TrueNAS NFS allow-list required (TRUENAS_NFS_NETWORKS or TF_VAR_nfs_networks)"
+    if [[ -z "${TF_VAR_nfs_hosts:-}" ]]; then
+      echo "::error::TrueNAS NFS host allow-list required (TRUENAS_NFS_HOSTS or TF_VAR_nfs_hosts)"
+      return 1
+    fi
+    if [[ -z "${TF_VAR_nfs_direct_hosts:-}" ]]; then
+      echo "::error::TrueNAS NFS direct-host allow-list required (TRUENAS_NFS_DIRECT_HOSTS or TF_VAR_nfs_direct_hosts)"
       return 1
     fi
   fi
