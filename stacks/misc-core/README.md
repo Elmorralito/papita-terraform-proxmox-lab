@@ -12,7 +12,7 @@
 |------|--------|
 | VMID | 230 |
 | CPU / RAM | 2 / 4 GiB |
-| Rootfs / data vol | 16 GiB / 128 GiB on `ha_disk_storage` (`truenas-nfs-main`); mount `/var/lib/postgresql` |
+| Rootfs / data vol | 16 GiB / 128 GiB on `ha_disk_storage` (`truenas-nfs-pve`); mount `/var/lib/postgresql` |
 | OCI datastore | `storage_ids.media` (`truenas-nfs-media`) |
 | Image | `docker.io/library/postgres:18` (pinned) |
 | HA | node-affinity rule (`ha_nodes`, PVE 9+) |

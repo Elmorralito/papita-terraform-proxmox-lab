@@ -12,7 +12,7 @@
 | Item | Value |
 |------|--------|
 | VMID | 231 |
-| CPU / RAM / disk | 4 / 8 GiB / 64 GiB on `ha_disk_storage` (`truenas-nfs-main`) |
+| CPU / RAM / disk | 4 / 8 GiB / 64 GiB on `ha_disk_storage` (`truenas-nfs-pve`) |
 | Template | Debian 13 vztmpl on `truenas-nfs-media` (registry `ostemplate`) |
 | Features | nesting (Docker-in-LXC); unprivileged |
 | HA | node-affinity rule (`ha_nodes`, PVE 9+) |
