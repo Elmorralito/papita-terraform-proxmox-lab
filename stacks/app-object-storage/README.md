@@ -29,8 +29,7 @@ requires an on-prem endpoint.
 - Terraform outputs for bucket name/ARN/region/endpoint and IAM user ARN
 - Private lab backup bucket `papita-lab-backups-<account_id>-<region>` and IAM user
   `papita-lab-backup-writer` for TrueNAS Cloud Backup of the system config export
-  and critical `main_data_storage` snapshots under `truenas-config/`,
-  `main-data-storage/`, `main-data-storage-logs/`, and `main-data-storage-pve/`.
+  under `truenas-config/`. Dataset snapshot prefixes are not writable.
   The writer can list bucket names, because TrueNAS Cloud Backup calls
   `s3:ListAllMyBuckets`, and it can prune current objects but cannot delete
   object versions. Restic `keep_last` owns current-object retention. The
