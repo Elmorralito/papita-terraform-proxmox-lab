@@ -54,7 +54,7 @@ locals {
   }
 
   truenas = {
-    host      = "172.16.0.100"
+    host      = "172.16.0.236"
     pool_main = "main_data_storage"
     # Overlay: papita-proxmox-lab/deploy/setup/misc/cluster/default.truenas.nfs.env
     nfs_exports = {

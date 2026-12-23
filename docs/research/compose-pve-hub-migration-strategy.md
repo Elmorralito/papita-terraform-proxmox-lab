@@ -130,9 +130,9 @@ without the previous exit gate.
 ### Phase H0: reconcile facts (applied; PR #154)
 
 Status: live 2026-12-23 01:05 UTC. Four nodes online, quorate, QDevice connected, HA freeze,
-node-2 in HA affinity. `modules/cluster-facts` still carries TrueNAS host drift against the live
-NAS address; TrueNAS stack plans take the endpoint from a variable. Remaining H0: live zero-diff
-plans for the existing stacks, and P-1 items in the lab checklist.
+node-2 in HA affinity. `modules/cluster-facts` TrueNAS host matches the live NAS
+address used by PVE NFS. Remaining H0: live zero-diff plans for the existing
+stacks, and P-1 items in the lab checklist.
 
 1. Confirm live membership, vote count, HA state and free RAM per node through the Proxmox MCP
    (read tools only).
