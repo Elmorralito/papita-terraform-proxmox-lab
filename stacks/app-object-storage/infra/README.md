@@ -73,8 +73,8 @@ No modules.
 | ---- | ----------- |
 | <a name="output_app_iam_user_arn"></a> [app\_iam\_user\_arn](#output\_app\_iam\_user\_arn) | Least-privilege IAM user for the app. Create access keys out-of-band. |
 | <a name="output_app_iam_user_name"></a> [app\_iam\_user\_name](#output\_app\_iam\_user\_name) | IAM user name for create-access-key / rotation. |
-| <a name="output_backup_bucket_name"></a> [backup\_bucket\_name](#output\_backup\_bucket\_name) | Private S3 bucket for TrueNAS config export and critical snapshot copies. |
-| <a name="output_backup_writer_arn"></a> [backup\_writer\_arn](#output\_backup\_writer\_arn) | IAM user for TrueNAS Cloud Backup of config export and critical snapshots. Keys are created out of band. |
+| <a name="output_backup_bucket_name"></a> [backup\_bucket\_name](#output\_backup\_bucket\_name) | Private S3 bucket for the TrueNAS config export. |
+| <a name="output_backup_writer_arn"></a> [backup\_writer\_arn](#output\_backup\_writer\_arn) | IAM user for TrueNAS Cloud Backup of the config export. Keys are created out of band. |
 | <a name="output_document_access_logs_bucket_name"></a> [document\_access\_logs\_bucket\_name](#output\_document\_access\_logs\_bucket\_name) | Sibling access-logs bucket when enable\_access\_logging is true; empty otherwise. |
 | <a name="output_document_bucket_arn"></a> [document\_bucket\_arn](#output\_document\_bucket\_arn) | ARN of the Piggies document bucket. |
 | <a name="output_document_bucket_name"></a> [document\_bucket\_name](#output\_document\_bucket\_name) | Private S3 bucket for Piggies DocumentStore payloads. |

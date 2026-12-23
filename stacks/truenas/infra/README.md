@@ -28,15 +28,13 @@ and ISO live on USB and have no snapshot tasks. Logs stay exported from
 onto `usb_snapshots/iso/template/iso`. Live cron jobs are the boot-pool
 snapshot and SMART tests, so apply creates the ISO split job.
 
-`cloud_backup.tf` declares TrueNAS Cloud Backup (restic) of a weekly system
-config export and of snapshots of the critical `main_data_storage` datasets
-to the S3 backup bucket from `stacks/app-object-storage`. The pool root has
-child datasets, so a cron job copies its latest periodic snapshot into
-`main_data_storage/cloud-snapshot-main` before the daily 04:00 UTC tasks.
-Logs, PVE, and that staged root keep the last 7 restic snapshots. The config
-export runs Sunday 02:40 UTC and its Cloud Backup task keeps 8 copies.
-Postgres base-backup archives, USB media, `k8s-csi`, and `core-components`
-are excluded. Tasks are created only when `cloud_backup_enabled` is true.
+`cloud_backup.tf` declares TrueNAS Cloud Backup (restic) of the weekly system
+config export to the S3 backup bucket from `stacks/app-object-storage`.
+The config export runs Sunday 02:40 UTC and the Cloud Backup task keeps 8
+copies. Dataset snapshots, logs, Postgres base-backup archives, USB media,
+`k8s-csi`, and `core-components` stay out of S3. Local ZFS snapshots and USB
+replication are unchanged. The task is created only when `cloud_backup_enabled`
+is true.
 `.github/scripts/papita_export_truenas.sh` turns that on when the Terraformer
 job can read `/papita/lab/cloud-backup/*` from AWS SSM Parameter Store.
 The S3 key and restic password are SecureString parameters and write-only
@@ -122,9 +120,7 @@ No modules.
 | [truenas_cloudsync_credentials.backup_s3](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/cloudsync_credentials) | resource |
 | [truenas_cronjob.config_export](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/cronjob) | resource |
 | [truenas_cronjob.iso_split](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/cronjob) | resource |
-| [truenas_cronjob.stage_main_snapshot](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/cronjob) | resource |
 | [truenas_dataset.child](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
-| [truenas_dataset.cloud_snapshot_main](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
 | [truenas_dataset.config_export](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
 | [truenas_dataset.pve](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
 | [truenas_dataset.usb_child](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
@@ -164,7 +160,7 @@ No modules.
 | ---- | ----------- |
 | <a name="output_adopted"></a> [adopted](#output\_adopted) | Whether this stack is declaring live TrueNAS objects. |
 | <a name="output_child_datasets"></a> [child\_datasets](#output\_child\_datasets) | Imported child dataset names on main\_data\_storage. |
-| <a name="output_cloud_backup_task_id"></a> [cloud\_backup\_task\_id](#output\_cloud\_backup\_task\_id) | TrueNAS Cloud Backup task ids for config export and critical main\_data\_storage snapshots. Empty while cloud backup is disabled. |
+| <a name="output_cloud_backup_task_id"></a> [cloud\_backup\_task\_id](#output\_cloud\_backup\_task\_id) | TrueNAS Cloud Backup task id for the config export. Empty while cloud backup is disabled. |
 | <a name="output_nfs_share_ids"></a> [nfs\_share\_ids](#output\_nfs\_share\_ids) | Imported NFS share IDs keyed by role. |
 | <a name="output_pve_dataset"></a> [pve\_dataset](#output\_pve\_dataset) | Dedicated guest-disk dataset on main\_data\_storage. |
 | <a name="output_pve_nfs_share_id"></a> [pve\_nfs\_share\_id](#output\_pve\_nfs\_share\_id) | NFS share ID for main\_data\_storage/pve. |

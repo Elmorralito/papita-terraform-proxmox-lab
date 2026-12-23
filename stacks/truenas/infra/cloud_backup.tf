@@ -1,14 +1,11 @@
-# TrueNAS Cloud Backup of the system configuration export and of snapshots of
-# the critical main_data_storage datasets. Postgres base-backup archives, USB
-# media, k8s-csi, and core-components stay out of this off-site copy.
-# The tasks stay disabled until the Terraformer job can read the backup-writer
+# TrueNAS Cloud Backup of the weekly system configuration export only.
+# Dataset snapshots, logs, Postgres base-backup archives, USB media, k8s-csi,
+# and core-components stay out of this off-site copy. Local ZFS snapshots and
+# USB replication are unchanged.
+# The task stays disabled until the Terraformer job can read the backup-writer
 # key and the restic repository password from SSM Parameter Store.
 # TrueNAS Cloud Backup also needs s3:ListAllMyBuckets on that writer.
 # Secrets are write-only and are not stored in Terraform state.
-#
-# Stock TrueNAS rejects snapshot=true on a dataset that has children, so the
-# pool root is copied from its latest periodic snapshot into a leaf dataset
-# before the Cloud Backup task runs.
 
 variable "cloud_backup_enabled" {
   type        = bool
@@ -72,36 +69,6 @@ locals {
       minute      = "30"
       dow         = "sun"
     }
-    main = {
-      description = "papita-main-snapshot-s3"
-      path        = truenas_dataset.cloud_snapshot_main[0].mountpoint
-      folder      = "main-data-storage"
-      exclude     = []
-      keep_last   = 7
-      hour        = "4"
-      minute      = "0"
-      dow         = "*"
-    }
-    logs = {
-      description = "papita-logs-snapshot-s3"
-      path        = truenas_dataset.child["logs"].mountpoint
-      folder      = "main-data-storage-logs"
-      exclude     = ["dump/pg-basebackup", "dump/pg-basebackup/**", "*.partial"]
-      keep_last   = 7
-      hour        = "4"
-      minute      = "0"
-      dow         = "*"
-    }
-    pve = {
-      description = "papita-pve-snapshot-s3"
-      path        = truenas_dataset.pve[0].mountpoint
-      folder      = "main-data-storage-pve"
-      exclude     = []
-      keep_last   = 7
-      hour        = "4"
-      minute      = "0"
-      dow         = "*"
-    }
   } : {}
 }
 
@@ -109,16 +76,6 @@ resource "truenas_dataset" "config_export" {
   count = var.adopt ? 1 : 0
 
   name = "main_data_storage/config-export"
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
-resource "truenas_dataset" "cloud_snapshot_main" {
-  count = var.adopt ? 1 : 0
-
-  name = "main_data_storage/cloud-snapshot-main"
 
   lifecycle {
     prevent_destroy = true
@@ -161,37 +118,6 @@ resource "truenas_cronjob" "config_export" {
   }
 }
 
-resource "truenas_cronjob" "stage_main_snapshot" {
-  count = var.adopt ? 1 : 0
-
-  description = "Copy the latest main_data_storage snapshot into the Cloud Backup leaf dataset"
-  command = join(" ", [
-    "set -eu;",
-    "snap=$(zfs list -H -o name -s creation -t snapshot main_data_storage | awk -F@ 'END { print $2 }');",
-    "test -n \"$snap\";",
-    "dest=${truenas_dataset.cloud_snapshot_main[0].mountpoint};",
-    "mkdir -p \"$dest\";",
-    "rsync -aH --delete --numeric-ids \"${data.truenas_dataset.main_root[0].mountpoint}/.zfs/snapshot/$snap/\" \"$dest/\"",
-  ])
-  user    = "root"
-  enabled = true
-  stdout  = true
-  stderr  = true
-
-  # After the 01:15 UTC daily snapshot of main_data_storage.
-  schedule = {
-    minute = "15"
-    hour   = "3"
-    dom    = "*"
-    month  = "*"
-    dow    = "*"
-  }
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
 resource "truenas_cloudsync_credentials" "backup_s3" {
   count = local.cloud_backup_count
 
@@ -218,12 +144,6 @@ resource "truenas_cloudsync_credentials" "backup_s3" {
       error_message = "TrueNAS Cloud Backup needs cloud_backup_bucket, the backup-writer S3 key, and cloud_backup_restic_password."
     }
   }
-}
-
-# Keep the live task id. The Postgres base-backup path is replaced in place.
-moved {
-  from = truenas_cloud_backup.pg_basebackup[0]
-  to   = truenas_cloud_backup.critical["logs"]
 }
 
 resource "truenas_cloud_backup" "critical" {
@@ -255,15 +175,15 @@ resource "truenas_cloud_backup" "critical" {
 
   depends_on = [
     truenas_cronjob.config_export,
-    truenas_cronjob.stage_main_snapshot,
   ]
 
   lifecycle {
-    prevent_destroy = true
+    # Allow this apply to destroy the snapshot tasks removed from for_each.
+    prevent_destroy = false
   }
 }
 
 output "cloud_backup_task_id" {
-  description = "TrueNAS Cloud Backup task ids for config export and critical main_data_storage snapshots. Empty while cloud backup is disabled."
+  description = "TrueNAS Cloud Backup task id for the config export. Empty while cloud backup is disabled."
   value       = { for key, task in truenas_cloud_backup.critical : key => task.id }
 }
