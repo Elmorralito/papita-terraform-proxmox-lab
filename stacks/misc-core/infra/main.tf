@@ -24,9 +24,10 @@ locals {
     : jsonencode(data.terraform_remote_state.papita_lab[0].outputs.spoke_contract)
   )
   lab = merge(local.contract, {
-    nodes      = module.cluster_facts.nodes
-    ha_nodes   = module.cluster_facts.ha.nodes
-    entry_node = module.cluster_facts.entry_node
+    nodes           = module.cluster_facts.nodes
+    ha_nodes        = module.cluster_facts.ha.nodes
+    entry_node      = module.cluster_facts.entry_node
+    ha_disk_storage = module.cluster_facts.ha.shared_disk_storage_id
   })
 
   # PR sandbox: isolate from production guests (docs/SANDBOX-PR-APPLY.md).
