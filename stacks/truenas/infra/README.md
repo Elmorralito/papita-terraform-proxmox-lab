@@ -28,6 +28,15 @@ and ISO live on USB and have no snapshot tasks. Logs stay exported from
 onto `usb_snapshots/iso/template/iso`. Live cron jobs are the boot-pool
 snapshot and SMART tests, so apply creates the ISO split job.
 
+`cloud_backup.tf` declares a TrueNAS Cloud Backup (restic) of
+`main_data_storage/logs/dump/pg-basebackup` to the S3 backup bucket from
+`stacks/app-object-storage`. It runs daily at 04:00 UTC and keeps the last 7
+restic snapshots. The task is created only when `cloud_backup_enabled` is true.
+`.github/scripts/papita_export_truenas.sh` turns that on when the Terraformer
+job can read `/papita/lab/cloud-backup/*` from AWS SSM Parameter Store.
+The S3 key and restic password are SecureString parameters and write-only
+Terraform inputs. `papita-tf-state` can read only that SSM path.
+
 This stack also creates `main_data_storage/pve` with 64K recordsize, lz4,
 `atime=OFF`, and `sync=STANDARD`, and exports that dataset. Guest disk moves
 onto the new export, the PVE storage ID `truenas-nfs-pve`, and retirement of
@@ -104,6 +113,8 @@ No modules.
 
 | Name | Type |
 | ---- | ---- |
+| [truenas_cloud_backup.pg_basebackup](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/cloud_backup) | resource |
+| [truenas_cloudsync_credentials.backup_s3](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/cloudsync_credentials) | resource |
 | [truenas_cronjob.iso_split](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/cronjob) | resource |
 | [truenas_dataset.child](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
 | [truenas_dataset.pve](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
@@ -125,6 +136,13 @@ No modules.
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_adopt"></a> [adopt](#input\_adopt) | When true, declare and import live TrueNAS datasets, NFS shares, scrub tasks, USB ISO/CT/OCI datasets, USB snapshot-replica datasets, local snapshot replication tasks, USB NFS shares 9-11, main\_data\_storage/pve, the ISO split cron job, host NFS ACLs, and periodic snapshot tasks. Default false keeps validate/plan offline. | `bool` | `false` | no |
+| <a name="input_cloud_backup_bucket"></a> [cloud\_backup\_bucket](#input\_cloud\_backup\_bucket) | S3 bucket for TrueNAS Cloud Backup. Output backup\_bucket\_name from stacks/app-object-storage. | `string` | `""` | no |
+| <a name="input_cloud_backup_enabled"></a> [cloud\_backup\_enabled](#input\_cloud\_backup\_enabled) | Create the TrueNAS Cloud Backup task. Enable only after the S3 backup bucket and backup-writer key exist. | `bool` | `false` | no |
+| <a name="input_cloud_backup_region"></a> [cloud\_backup\_region](#input\_cloud\_backup\_region) | Region of the S3 backup bucket. | `string` | `"us-east-2"` | no |
+| <a name="input_cloud_backup_restic_password"></a> [cloud\_backup\_restic\_password](#input\_cloud\_backup\_restic\_password) | Restic repository password for TrueNAS Cloud Backup. Never commit this value. | `string` | `""` | no |
+| <a name="input_cloud_backup_s3_access_key_id"></a> [cloud\_backup\_s3\_access\_key\_id](#input\_cloud\_backup\_s3\_access\_key\_id) | Access key id for papita-lab-backup-writer. Never commit this value. | `string` | `""` | no |
+| <a name="input_cloud_backup_s3_secret_access_key"></a> [cloud\_backup\_s3\_secret\_access\_key](#input\_cloud\_backup\_s3\_secret\_access\_key) | Secret access key for papita-lab-backup-writer. Never commit this value. | `string` | `""` | no |
+| <a name="input_cloud_backup_secret_version"></a> [cloud\_backup\_secret\_version](#input\_cloud\_backup\_secret\_version) | Bump to resend the write-only cloud backup secrets. | `number` | `1` | no |
 | <a name="input_nfs_direct_hosts"></a> [nfs\_direct\_hosts](#input\_nfs\_direct\_hosts) | Guest IPs that mount NFS directly, currently the K8s workers that reach k8s-csi through the pool root export. Added only to that root share. | `list(string)` | <pre>[<br/>  "192.0.2.31",<br/>  "192.0.2.32"<br/>]</pre> | no |
 | <a name="input_nfs_hosts"></a> [nfs\_hosts](#input\_nfs\_hosts) | PVE node IPs allowed to mount lab NFS shares. Pass the live addresses at plan time; the default is a documentation range so this file stays free of lab addresses. | `list(string)` | <pre>[<br/>  "192.0.2.11",<br/>  "192.0.2.12",<br/>  "192.0.2.13",<br/>  "192.0.2.14"<br/>]</pre> | no |
 | <a name="input_truenas_api_key"></a> [truenas\_api\_key](#input\_truenas\_api\_key) | TrueNAS API key. Prefer TRUENAS\_API\_KEY in the environment. Never commit this value. | `string` | `null` | no |
@@ -137,6 +155,7 @@ No modules.
 | ---- | ----------- |
 | <a name="output_adopted"></a> [adopted](#output\_adopted) | Whether this stack is declaring live TrueNAS objects. |
 | <a name="output_child_datasets"></a> [child\_datasets](#output\_child\_datasets) | Imported child dataset names on main\_data\_storage. |
+| <a name="output_cloud_backup_task_id"></a> [cloud\_backup\_task\_id](#output\_cloud\_backup\_task\_id) | TrueNAS Cloud Backup task id for the CT 230 base backups. Null while cloud backup is disabled. |
 | <a name="output_nfs_share_ids"></a> [nfs\_share\_ids](#output\_nfs\_share\_ids) | Imported NFS share IDs keyed by role. |
 | <a name="output_pve_dataset"></a> [pve\_dataset](#output\_pve\_dataset) | Dedicated guest-disk dataset on main\_data\_storage. |
 | <a name="output_pve_nfs_share_id"></a> [pve\_nfs\_share\_id](#output\_pve\_nfs\_share\_id) | NFS share ID for main\_data\_storage/pve. |

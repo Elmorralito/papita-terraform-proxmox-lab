@@ -8,7 +8,9 @@ Manages:
 - the Terraform state S3 bucket (imported; already created)
 - `papita-boundary` permissions boundary
 - CI IAM users `papita-tf-state`, `papita-tf-plan`, `papita-tf-apply-aws` (no OIDC;
-  access keys are created out-of-band and stored only in GitHub Environments)
+  access keys are created out-of-band and stored only in GitHub Environments).
+  `papita-tf-state` can also read the SecureString parameters under
+  `/papita/lab/cloud-backup/` for TrueNAS Cloud Backup.
 
 Does **not** create (deferred on Free):
 
