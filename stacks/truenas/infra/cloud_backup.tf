@@ -82,6 +82,14 @@ resource "truenas_dataset" "config_export" {
   }
 }
 
+# force_destroy is already in state for the leftover staging dataset.
+removed {
+  from = truenas_dataset.cloud_snapshot_main
+  lifecycle {
+    destroy = true
+  }
+}
+
 resource "truenas_cronjob" "config_export" {
   count = var.adopt ? 1 : 0
 
