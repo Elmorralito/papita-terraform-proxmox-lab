@@ -109,6 +109,15 @@ With an NFS target it disables xattr/ACL and was observed copying only ~190 MB i
 24 minutes (2026-12-04, manual run to `truenas-nfs-logs`). Set `tmpdir: /var/tmp`
 (local disk) in `/etc/vzdump.conf` on the PVE nodes if the scheduled job overruns.
 
+Suspend-mode staging on NFS also fails the archive. `lxc-usernsexec` tar cannot
+read `0700` directories owned by non-root container users when the staged copy is
+on NFS (`/var/lib/postgresql/18/docker`, `/var/cache/apt/archives/partial`). The
+same tar succeeds when that copy is on local disk. `scripts/install-pg-backup.sh`
+sets `tmpdir: /var/tmp/vzdump` in `/etc/vzdump.conf` and installs
+`scripts/papita-pg-basebackup.sh`, a 01:15 UTC `pg_basebackup` of CT 230 into
+`dump/pg-basebackup` on the logs storage, kept for 7 days. Run the installer on
+every PVE node. Only the node that is running CT 230 writes the backup.
+
 These backups live on the same NAS: they protect against an accidental destroy,
 not against losing the NAS. Keep an off-box logical `pg_dump` too. Verify with a
 test restore (`pct restore`) before relying on it.
