@@ -7,8 +7,8 @@
 #   TF_VAR_nfs_hosts, else TRUENAS_NFS_HOSTS, else cluster-facts PVE node IPs
 #   TF_VAR_nfs_direct_hosts, else TRUENAS_NFS_DIRECT_HOSTS, else cluster-facts
 #     K8s worker IPs that mount NFS directly
-#   TF_VAR_cloud_backup_*, else PAPITA_CLOUD_BACKUP_ENV
-#     (default ~/.config/papita/cloud-backup.env on the lab runner)
+#   TF_VAR_cloud_backup_*, else AWS SSM Parameter Store
+#     /papita/lab/cloud-backup/* read with the job's AWS credentials
 # Never print secret values or derived endpoints.
 #
 # Usage:
@@ -46,9 +46,80 @@ papita_export_truenas() {
     export TF_VAR_nfs_direct_hosts="${TRUENAS_NFS_DIRECT_HOSTS}"
   fi
 
-  local cloud_env="${PAPITA_CLOUD_BACKUP_ENV:-${HOME}/.config/papita/cloud-backup.env}"
-  if [[ -r "$cloud_env" ]]; then
-    local key value
+  if [[ -n "${AWS_ACCESS_KEY_ID:-}" && -n "${AWS_SECRET_ACCESS_KEY:-}" ]]; then
+    local cloud_exports key value
+    cloud_exports="$(python3 - <<'PY'
+import datetime
+import hashlib
+import hmac
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+region = os.environ.get("PAPITA_CLOUD_BACKUP_SSM_REGION", "us-east-2")
+prefix = "/papita/lab/cloud-backup"
+names = {
+    f"{prefix}/bucket": "TF_VAR_cloud_backup_bucket",
+    f"{prefix}/s3-access-key-id": "TF_VAR_cloud_backup_s3_access_key_id",
+    f"{prefix}/s3-writer-secret": "TF_VAR_cloud_backup_s3_secret_access_key",  # papita: allow-secret SSM parameter name, not a value
+    f"{prefix}/restic-repo": "TF_VAR_cloud_backup_restic_password",
+}
+wanted = [name for name, var in names.items() if not os.environ.get(var)]
+if not wanted:
+    sys.exit(0)
+
+host = f"ssm.{region}.amazonaws.com"
+body = json.dumps({"Names": wanted, "WithDecryption": True}).encode()
+now = datetime.datetime.now(datetime.timezone.utc)
+amz = now.strftime("%Y%m%dT%H%M%SZ")
+day = now.strftime("%Y%m%d")
+payload = hashlib.sha256(body).hexdigest()
+headers = {
+    "content-type": "application/x-amz-json-1.1",
+    "host": host,
+    "x-amz-content-sha256": payload,
+    "x-amz-date": amz,
+    "x-amz-target": "AmazonSSM.GetParameters",
+}
+token = os.environ.get("AWS_SESSION_TOKEN", "")
+if token:
+    headers["x-amz-security-token"] = token
+signed = ";".join(sorted(headers))
+canonical_headers = "".join(f"{k}:{headers[k]}\n" for k in sorted(headers))
+canonical = f"POST\n/\n\n{canonical_headers}\n{signed}\n{payload}"
+scope = f"{day}/{region}/ssm/aws4_request"
+to_sign = f"AWS4-HMAC-SHA256\n{amz}\n{scope}\n{hashlib.sha256(canonical.encode()).hexdigest()}"
+
+def sign(key, message):
+    return hmac.new(key, message.encode(), hashlib.sha256).digest()
+
+secret = os.environ["AWS_SECRET_ACCESS_KEY"]
+signing = sign(sign(sign(sign(("AWS4" + secret).encode(), day), region), "ssm"), "aws4_request")
+signature = hmac.new(signing, to_sign.encode(), hashlib.sha256).hexdigest()
+headers["authorization"] = (
+    f"AWS4-HMAC-SHA256 Credential={os.environ['AWS_ACCESS_KEY_ID']}/{scope}, "
+    f"SignedHeaders={signed}, Signature={signature}"
+)
+request = urllib.request.Request(f"https://{host}/", data=body, headers=headers, method="POST")
+try:
+    with urllib.request.urlopen(request, timeout=15) as response:
+        result = json.load(response)
+except urllib.error.HTTPError as exc:
+    print(f"::warning::Cloud backup SSM parameters could not be read (HTTP {exc.code})", file=sys.stderr)
+    sys.exit(0)
+except urllib.error.URLError:
+    print("::warning::Cloud backup SSM parameters could not be read", file=sys.stderr)
+    sys.exit(0)
+
+for item in result.get("Parameters", []):
+    var = names.get(item.get("Name"))
+    value = item.get("Value", "")
+    if var and value and "\n" not in value:
+        print(f"{var}={value}")
+PY
+)" || cloud_exports=""
     while IFS='=' read -r key value; do
       case "$key" in
         TF_VAR_cloud_backup_bucket | TF_VAR_cloud_backup_s3_access_key_id | TF_VAR_cloud_backup_s3_secret_access_key | TF_VAR_cloud_backup_restic_password)
@@ -57,7 +128,7 @@ papita_export_truenas() {
           fi
           ;;
       esac
-    done <"$cloud_env"
+    done <<<"$cloud_exports"
   fi
   if [[ -z "${TF_VAR_cloud_backup_enabled:-}" ]]; then
     if [[ -n "${TF_VAR_cloud_backup_bucket:-}" && -n "${TF_VAR_cloud_backup_s3_access_key_id:-}" && -n "${TF_VAR_cloud_backup_s3_secret_access_key:-}" && -n "${TF_VAR_cloud_backup_restic_password:-}" ]]; then
