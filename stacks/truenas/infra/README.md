@@ -1,25 +1,50 @@
 # stacks/truenas/infra
 
 Terraform adoption of live TrueNAS SCALE objects, maintained through GitHub
-Atlantis. This stack imports child datasets, NFS shares, and scrub tasks, and
-creates destination datasets on `usb_snapshots`. It does not create pools,
-apps, or PVE NFS storage IDs.
+Atlantis. This stack imports child datasets, NFS shares, scrub tasks,
+snapshot tasks, USB datasets, and local snapshot replication tasks. It does
+not create pools, apps, or PVE NFS storage IDs.
 
 Live pool roles after the 2026-12-22 recreate: `main_data_storage` is the
-internal 1.8 TiB mirror and keeps HA NFS plus `k8s-csi`; `usb_snapshots` is
-the USB 3.6 TiB mirror that will hold the ISO store, CT templates, OCI
-images, and logs; `core-components` stays the apps pool. Pools remain data
-sources. After that recreate the NFS share IDs are 5-8 and the scrub task IDs
-are 1 (`core-components`), 3 (`main_data_storage`), and 4 (`usb_snapshots`).
+internal 1.8 TiB mirror and keeps HA NFS, logs, plus `k8s-csi`;
+`usb_snapshots` is the USB 3.6 TiB mirror that holds the ISO store, CT
+templates, OCI images, and snapshot replicas; `core-components` stays the
+apps pool. Pools remain data sources. NFS share IDs are 5-11 and the scrub
+task IDs are 1 (`core-components`), 3 (`main_data_storage`), and 4
+(`usb_snapshots`). Shares 5-8 still export the `main_data_storage` paths.
+Shares 9-11 export the USB CT template, OCI image, and ISO datasets.
 
-This stack creates `usb_snapshots/iso`, `usb_snapshots/ct-templates`,
-`usb_snapshots/oci-images`, and `usb_snapshots/logs`, plus local PUSH
-replication tasks for the existing `ct-templates`, `oci-images`, and `logs`
-datasets (`auto=false`; run them after apply). The live ISO library currently
-shares `main_data_storage/ct-templates` with CT templates, so the ISO split
-onto `usb_snapshots/iso` is a directory copy after that replica. NFS shares
-6-8 stay on the source paths until a later cutover updates TrueNAS and the
-PVE storage exports. Periodic snapshot tasks stay unmanaged.
+This stack adopts `usb_snapshots/iso`, `usb_snapshots/ct-templates`,
+`usb_snapshots/oci-images`, `usb_snapshots/core-components`,
+`usb_snapshots/main_data_storage`, and
+`usb_snapshots/main_data_storage/logs`. Local PUSH replication tasks
+`usb-core-components`, `usb-main-data-storage`, and `usb-logs` send the
+matching periodic snapshots onto those replica datasets (`auto=true`,
+retention SOURCE). `k8s-csi` is not replicated. CT templates, OCI images,
+and ISO live on USB and have no snapshot tasks. Logs stay exported from
+`main_data_storage/logs`. Shares 6-7 remain on the old main paths until PVE
+remounts media and OCI onto shares 9-10; share 8 keeps exporting logs from
+main. A TrueNAS cron job copies ISO files from the USB CT template dataset
+onto `usb_snapshots/iso/template/iso`. Live cron jobs are the boot-pool
+snapshot and SMART tests, so apply creates the ISO split job.
+
+This stack also creates `main_data_storage/pve` with 64K recordsize, lz4,
+`atime=OFF`, and `sync=STANDARD`, and exports that dataset. Guest disk moves
+onto the new export, the PVE storage ID `truenas-nfs-pve`, and retirement of
+the pool root export happen after apply, one guest at a time. NFS shares
+allow the PVE node hosts and drop the lab `/16`. The pool root share also
+allows the K8s worker hosts that mount `k8s-csi` through that export.
+`maproot` stays root/root so PVE can write disk images; the host allow-list
+is what scopes that mapping.
+
+Periodic snapshot tasks: `core-components` weekly keep 1 week, recursive on;
+`main_data_storage` every 8 hours at 00:00, 08:00, and 16:00 UTC keep 48
+hours, daily 01:15 UTC keep 14 days, weekly Sunday 01:15 UTC keep 8 weeks;
+`main_data_storage/logs` daily 01:15 UTC keep 14 days and weekly Sunday 01:15
+UTC keep 8 weeks. Snapshot copies land on the USB replica datasets.
+`main_data_storage/pve` uses the same 8-hour, daily, and weekly schedules as
+`main_data_storage`. `k8s-csi`, `ct-templates`, `oci-images`, and the USB
+ISO/CT/OCI datasets have no periodic snapshot tasks.
 
 Provider pin: `1.6.2`. Releases 1.7+ identify datasets by ZFS guid via
 `pool.dataset.query` `extra.properties=["guid"]`. On TrueNAS 25.04.2.6 that
@@ -30,7 +55,8 @@ Revisit the pin after a live import plan on 25.10 succeeds.
 Atlantis plans this stack on a PR and applies after a human comments
 `atlantis apply`. Live plan/apply needs `adopt=true` and the repository secret
 `TRUENAS_API_KEY`. Endpoint and NFS allow-list come from optional
-`TRUENAS_ENDPOINT` / `TRUENAS_NFS_NETWORKS`, otherwise from cluster-facts.
+`TRUENAS_ENDPOINT` / `TRUENAS_NFS_HOSTS` / `TRUENAS_NFS_DIRECT_HOSTS`,
+otherwise from cluster-facts.
 Review the PR plan before commenting apply.
 
 ```bash
@@ -43,10 +69,11 @@ export TRUENAS_API_KEY=...   # never commit
 terraform init -backend=false
 terraform plan -var=adopt=true \
   -var=truenas_endpoint='wss://nas.example.internal/api/current' \
-  -var='nfs_networks=["<LAN_CIDR>"]'
+  -var='nfs_hosts=["192.0.2.11","192.0.2.12"]' \
+  -var='nfs_direct_hosts=["192.0.2.31","192.0.2.32"]'
 ```
 
-Pass the live NFS allow-list. The default is a documentation range and will show as drift against the NAS.
+Pass the live NFS host allow-lists. The defaults are documentation addresses and will show as drift against the NAS.
 
 Leave `cluster-facts` TrueNAS host drift unresolved here: this stack takes the
 endpoint from a variable, not from facts.
@@ -73,11 +100,17 @@ No modules.
 
 | Name | Type |
 | ---- | ---- |
+| [truenas_cronjob.iso_split](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/cronjob) | resource |
 | [truenas_dataset.child](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
+| [truenas_dataset.pve](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
 | [truenas_dataset.usb_child](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
+| [truenas_nfs_share.pve](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/nfs_share) | resource |
 | [truenas_nfs_share.share](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/nfs_share) | resource |
+| [truenas_nfs_share.usb](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/nfs_share) | resource |
+| [truenas_periodic_snapshot_task.task](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/periodic_snapshot_task) | resource |
 | [truenas_replication_task.usb](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/replication_task) | resource |
 | [truenas_scrub_task.pool](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/scrub_task) | resource |
+| [truenas_dataset.core_root](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/data-sources/dataset) | data source |
 | [truenas_dataset.main_root](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/data-sources/dataset) | data source |
 | [truenas_pool.core](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/data-sources/pool) | data source |
 | [truenas_pool.main](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/data-sources/pool) | data source |
@@ -87,8 +120,9 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_adopt"></a> [adopt](#input\_adopt) | When true, declare and import live TrueNAS datasets, NFS shares, and scrub tasks, and create usb\_snapshots datasets for iso, ct-templates, oci-images, and logs. Default false keeps validate/plan offline. | `bool` | `false` | no |
-| <a name="input_nfs_networks"></a> [nfs\_networks](#input\_nfs\_networks) | NFS allow-list currently on the live shares. Pass the live CIDR at plan time; the default is a documentation range so this file stays free of lab addresses. | `list(string)` | <pre>[<br/>  "192.0.2.0/24"<br/>]</pre> | no |
+| <a name="input_adopt"></a> [adopt](#input\_adopt) | When true, declare and import live TrueNAS datasets, NFS shares, scrub tasks, USB ISO/CT/OCI datasets, USB snapshot-replica datasets, local snapshot replication tasks, USB NFS shares 9-11, main\_data\_storage/pve, the ISO split cron job, host NFS ACLs, and periodic snapshot tasks. Default false keeps validate/plan offline. | `bool` | `false` | no |
+| <a name="input_nfs_direct_hosts"></a> [nfs\_direct\_hosts](#input\_nfs\_direct\_hosts) | Guest IPs that mount NFS directly, currently the K8s workers that reach k8s-csi through the pool root export. Added only to that root share. | `list(string)` | <pre>[<br/>  "192.0.2.31",<br/>  "192.0.2.32"<br/>]</pre> | no |
+| <a name="input_nfs_hosts"></a> [nfs\_hosts](#input\_nfs\_hosts) | PVE node IPs allowed to mount lab NFS shares. Pass the live addresses at plan time; the default is a documentation range so this file stays free of lab addresses. | `list(string)` | <pre>[<br/>  "192.0.2.11",<br/>  "192.0.2.12",<br/>  "192.0.2.13",<br/>  "192.0.2.14"<br/>]</pre> | no |
 | <a name="input_truenas_api_key"></a> [truenas\_api\_key](#input\_truenas\_api\_key) | TrueNAS API key. Prefer TRUENAS\_API\_KEY in the environment. Never commit this value. | `string` | `null` | no |
 | <a name="input_truenas_endpoint"></a> [truenas\_endpoint](#input\_truenas\_endpoint) | TrueNAS WebSocket endpoint, for example wss://nas.example.internal/api/current. Empty uses a documentation placeholder so validate does not call the NAS. | `string` | `null` | no |
 | <a name="input_truenas_insecure"></a> [truenas\_insecure](#input\_truenas\_insecure) | Skip TLS verify. Use only for a trusted-LAN self-signed NAS certificate. | `bool` | `true` | no |
@@ -100,6 +134,10 @@ No modules.
 | <a name="output_adopted"></a> [adopted](#output\_adopted) | Whether this stack is declaring live TrueNAS objects. |
 | <a name="output_child_datasets"></a> [child\_datasets](#output\_child\_datasets) | Imported child dataset names on main\_data\_storage. |
 | <a name="output_nfs_share_ids"></a> [nfs\_share\_ids](#output\_nfs\_share\_ids) | Imported NFS share IDs keyed by role. |
+| <a name="output_pve_dataset"></a> [pve\_dataset](#output\_pve\_dataset) | Dedicated guest-disk dataset on main\_data\_storage. |
+| <a name="output_pve_nfs_share_id"></a> [pve\_nfs\_share\_id](#output\_pve\_nfs\_share\_id) | NFS share ID for main\_data\_storage/pve. |
 | <a name="output_unmanaged"></a> [unmanaged](#output\_unmanaged) | TrueNAS and PVE surfaces this stack deliberately does not own. |
-| <a name="output_usb_datasets"></a> [usb\_datasets](#output\_usb\_datasets) | USB destination dataset names for ISO, CT templates, OCI images, and logs. |
+| <a name="output_usb_datasets"></a> [usb\_datasets](#output\_usb\_datasets) | USB dataset names for ISO, CT templates, OCI images, and snapshot replicas. |
+| <a name="output_usb_nfs_share_ids"></a> [usb\_nfs\_share\_ids](#output\_usb\_nfs\_share\_ids) | NFS share IDs for the USB CT template, OCI image, and ISO datasets. |
+| <a name="output_usb_replication_task_ids"></a> [usb\_replication\_task\_ids](#output\_usb\_replication\_task\_ids) | Local snapshot replication task IDs onto usb\_snapshots. |
 <!-- END_TF_DOCS -->
