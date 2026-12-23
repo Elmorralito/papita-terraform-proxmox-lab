@@ -366,6 +366,51 @@ resource "aws_iam_user_policy" "tf_state" {
   policy = data.aws_iam_policy_document.tf_state.json
 }
 
+# Separate managed policy: the tf_state inline policy is at the 2048-byte limit.
+data "aws_iam_policy_document" "tf_state_cloud_backup_ssm" {
+  statement {
+    sid    = "ReadCloudBackupSsm"
+    effect = "Allow"
+    actions = [
+      "ssm:GetParameter",
+      "ssm:GetParameters",
+    ]
+    resources = [
+      "arn:aws:ssm:${var.aws_region}:${local.account_id}:parameter/papita/lab/cloud-backup/*",
+    ]
+  }
+
+  statement {
+    sid       = "DecryptCloudBackupSsm"
+    effect    = "Allow"
+    actions   = ["kms:Decrypt"]
+    resources = ["*"]
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["ssm.${var.aws_region}.amazonaws.com"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "kms:EncryptionContext:PARAMETER_ARN"
+      values = [
+        "arn:aws:ssm:${var.aws_region}:${local.account_id}:parameter/papita/lab/cloud-backup/*",
+      ]
+    }
+  }
+}
+
+resource "aws_iam_policy" "tf_state_cloud_backup_ssm" {
+  name        = "papita-tf-state-cloud-backup-ssm"
+  description = "Read TrueNAS Cloud Backup inputs from SSM Parameter Store."
+  policy      = data.aws_iam_policy_document.tf_state_cloud_backup_ssm.json
+}
+
+resource "aws_iam_user_policy_attachment" "tf_state_cloud_backup_ssm" {
+  user       = aws_iam_user.tf_state.name
+  policy_arn = aws_iam_policy.tf_state_cloud_backup_ssm.arn
+}
+
 resource "aws_iam_user" "tf_plan" {
   name = "papita-tf-plan"
   path = "/"

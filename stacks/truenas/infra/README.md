@@ -32,10 +32,10 @@ snapshot and SMART tests, so apply creates the ISO split job.
 `main_data_storage/logs/dump/pg-basebackup` to the S3 backup bucket from
 `stacks/app-object-storage`. It runs daily at 04:00 UTC and keeps the last 7
 restic snapshots. The task is created only when `cloud_backup_enabled` is true.
-`.github/scripts/papita_export_truenas.sh` turns that on when the lab runner has
-`~/.config/papita/cloud-backup.env` (`/home/runner/.config/papita/cloud-backup.env`
-on CT 232; see `.github/scripts/cloud_backup.env.example`).
-The S3 key and restic password are write-only Terraform inputs.
+`.github/scripts/papita_export_truenas.sh` turns that on when the Terraformer
+job can read `/papita/lab/cloud-backup/*` from AWS SSM Parameter Store.
+The S3 key and restic password are SecureString parameters and write-only
+Terraform inputs. `papita-tf-state` can read only that SSM path.
 
 This stack also creates `main_data_storage/pve` with 64K recordsize, lz4,
 `atime=OFF`, and `sync=STANDARD`, and exports that dataset. Guest disk moves
