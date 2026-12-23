@@ -66,8 +66,7 @@ locals {
         ha_capable_disks = true
       }
       media = {
-        # Remount target after TrueNAS apply. Live PVE still mounts
-        # /mnt/main_data_storage/ct-templates (share 6) until that cutover.
+        # Live PVE media storage mounts this USB dataset.
         export_path    = "/mnt/usb_snapshots/ct-templates"
         pve_storage_id = "truenas-nfs-media"
         # vztmpl also receives OCI registry pulls (PVE 9.1+ / proxmox_oci_image).
@@ -76,7 +75,7 @@ locals {
         ha_capable_disks = false
       }
       iso = {
-        # Remount target. Live PVE still serves ISO from truenas-nfs-media.
+        # Live PVE ISO storage mounts this USB dataset.
         export_path      = "/mnt/usb_snapshots/iso"
         pve_storage_id   = "truenas-nfs-iso"
         content          = "iso"
@@ -84,7 +83,8 @@ locals {
         ha_capable_disks = false
       }
       oci = {
-        # Remount target. Live PVE still mounts /mnt/main_data_storage/oci-images.
+        # USB OCI dataset. PVE does not mount a separate OCI storage ID;
+        # OCI pulls stay on truenas-nfs-media.
         export_path      = "/mnt/usb_snapshots/oci-images"
         pve_storage_id   = "truenas-nfs-oci"
         content          = "vztmpl,import"

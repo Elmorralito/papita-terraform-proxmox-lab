@@ -12,9 +12,9 @@
 #   snapshot replica datasets: usb_snapshots/core-components,
 #     usb_snapshots/main_data_storage,
 #     usb_snapshots/main_data_storage/logs
-#   source child datasets still on main until PVE remounts:
-#     ct-templates, logs, oci-images, k8s-csi
-#   NFS shares 5-8 still export the main_data_storage paths
+#   child datasets kept on main: logs, k8s-csi, pve
+#   retired main media datasets: ct-templates, oci-images
+#   NFS shares 5 and 8 still export the main_data_storage paths
 #   NFS shares 9-11 export the USB CT, OCI, and ISO datasets
 #   k8s-csi is not replicated; Kubernetes is being decommissioned
 # Apply only after a human reviews the Terraformer PR plan and comments apply.
@@ -23,9 +23,10 @@
 # import USB objects, create main_data_storage/pve, ISO split cron, host ACLs.
 # Dataset import uses provider 1.6.2: 1.11 guid lookup fails on TrueNAS 25.04.
 # Re-import is required after the 2026-12-22 recreate: share and scrub IDs changed.
-# PVE remounts media, ISO, and OCI onto the USB export paths; that remount is
-# PVE, not NAS. Shares 6-7 stay on the old main paths until that remount;
-# share 8 keeps exporting logs from main_data_storage/logs.
+# PVE media and ISO now mount the USB export paths. This stack retires the
+# old main_data_storage/ct-templates and main_data_storage/oci-images datasets
+# and their NFS shares 6-7. Share 8 keeps exporting logs from
+# main_data_storage/logs.
 # This stack also creates main_data_storage/pve (64K) and exports it. Guest disk
 # moves onto that dataset, the new PVE storage ID, and retirement of the root
 # export stay outside this stack. NFS ACLs allow PVE node hosts; the root share
@@ -33,10 +34,8 @@
 
 locals {
   child_datasets = {
-    ct_templates = "main_data_storage/ct-templates"
-    logs         = "main_data_storage/logs"
-    oci_images   = "main_data_storage/oci-images"
-    k8s_csi      = "main_data_storage/k8s-csi"
+    logs    = "main_data_storage/logs"
+    k8s_csi = "main_data_storage/k8s-csi"
   }
 
   usb_datasets = {
@@ -94,16 +93,6 @@ locals {
     main = {
       import_id = "5"
       dataset   = "main"
-      comment   = "papita lab PVE NFS (restored)"
-    }
-    media = {
-      import_id = "6"
-      dataset   = "ct_templates"
-      comment   = "papita lab PVE NFS (restored)"
-    }
-    oci = {
-      import_id = "7"
-      dataset   = "oci_images"
       comment   = "papita lab PVE NFS (restored)"
     }
     logs = {
@@ -231,6 +220,56 @@ resource "truenas_dataset" "child" {
 
   lifecycle {
     prevent_destroy = true
+  }
+}
+
+# Retire the old main media datasets and shares 6-7 after PVE moved onto USB.
+# Moving them out of the protected resources lets this plan destroy only these.
+moved {
+  from = truenas_nfs_share.share["media"]
+  to   = truenas_nfs_share.retired_main_media
+}
+
+removed {
+  from = truenas_nfs_share.retired_main_media
+  lifecycle {
+    destroy = true
+  }
+}
+
+moved {
+  from = truenas_nfs_share.share["oci"]
+  to   = truenas_nfs_share.retired_main_oci
+}
+
+removed {
+  from = truenas_nfs_share.retired_main_oci
+  lifecycle {
+    destroy = true
+  }
+}
+
+moved {
+  from = truenas_dataset.child["ct_templates"]
+  to   = truenas_dataset.retired_main_ct_templates
+}
+
+removed {
+  from = truenas_dataset.retired_main_ct_templates
+  lifecycle {
+    destroy = true
+  }
+}
+
+moved {
+  from = truenas_dataset.child["oci_images"]
+  to   = truenas_dataset.retired_main_oci_images
+}
+
+removed {
+  from = truenas_dataset.retired_main_oci_images
+  lifecycle {
+    destroy = true
   }
 }
 
