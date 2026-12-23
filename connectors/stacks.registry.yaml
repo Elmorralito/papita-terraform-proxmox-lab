@@ -106,7 +106,7 @@ stacks:
     paths:
       - stacks/app-object-storage/
 
-  # TrueNAS object adoption. Plan-only; live plan needs TRUENAS_API_KEY out of band.
+  # TrueNAS object adoption. Atlantis plan/apply (papita-truenas); not a Proxmox spoke.
   truenas:
     working_directory: stacks/truenas/infra
     kind: hub

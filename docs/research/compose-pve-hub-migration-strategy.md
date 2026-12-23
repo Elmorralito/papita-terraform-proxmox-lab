@@ -1,6 +1,9 @@
 # Hub strategy: Kubernetes to Compose-on-Proxmox guests
 
-> **Status: proposed** (drafted 2026-12-18). Nothing in this document is applied. It is the
+> **Status: in progress** (drafted 2026-12-18; live read 2026-12-23 01:05 UTC). H0 facts and
+> node-2 HA membership are applied (PR #154). P-1 NAS pool recreate and USB landing are live;
+> TrueNAS Terraform that tracks that landing is drafted and not applied. H1 module inputs
+> landed in PR #148 and still need live zero-diff proof. H2–H6 have not started. It is the
 > "separate hub plan" that section 9 and the `hub-handoff` item of the cross-repo plan
 > (`docs/architecture/compose-pve-delivery-plan.md` in papita-project-framework, PR #5) call for.
 > Placeholders follow that plan: `node-1`..`node-4`, `CT-PG`, `CT-MON`, `CT-RUNNER`, `CT-SYNC`,
@@ -124,11 +127,12 @@ Each phase starts read-only (MCP inventory, `terraform plan`), shows the plan, w
 explicit approval, applies exactly that plan through Atlantis, then verifies. No phase is applied
 without the previous exit gate.
 
-### Phase H0: reconcile facts (edit done locally 2026-12-18, PR pending approval)
+### Phase H0: reconcile facts (applied; PR #154)
 
-Status: `modules/cluster-facts` and the four stack call sites are edited and validated; output
-diff against the previous facts is additive only. Still to do: `pvecm status` confirmation of the
-node-2 address, then a CI `plan-live` per stack to confirm zero guest diffs, then the PR.
+Status: live 2026-12-23 01:05 UTC. Four nodes online, quorate, QDevice connected, HA freeze,
+node-2 in HA affinity. `modules/cluster-facts` TrueNAS host matches the live NAS
+address used by PVE NFS. Remaining H0: live zero-diff plans for the existing
+stacks, and P-1 items in the lab checklist.
 
 1. Confirm live membership, vote count, HA state and free RAM per node through the Proxmox MCP
    (read tools only).
