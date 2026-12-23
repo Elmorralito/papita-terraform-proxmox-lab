@@ -138,6 +138,15 @@ resource "aws_iam_user" "backup_writer" {
 }
 
 data "aws_iam_policy_document" "backup_writer" {
+  # TrueNAS Cloud Backup lists buckets before it opens the configured bucket.
+  # ListAllMyBuckets cannot be scoped to one bucket ARN.
+  statement {
+    sid       = "ListAccountBuckets"
+    effect    = "Allow"
+    actions   = ["s3:ListAllMyBuckets"]
+    resources = ["*"]
+  }
+
   statement {
     sid    = "ListBackupBucket"
     effect = "Allow"

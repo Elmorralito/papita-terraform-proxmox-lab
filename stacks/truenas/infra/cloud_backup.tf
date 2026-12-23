@@ -1,6 +1,7 @@
 # TrueNAS Cloud Backup of the CT 230 Postgres base backups to S3.
 # The task stays disabled until the Terraformer job can read the backup-writer
 # key and the restic repository password from SSM Parameter Store.
+# TrueNAS Cloud Backup also needs s3:ListAllMyBuckets on that writer.
 # Secrets are write-only and are not stored in Terraform state.
 
 variable "cloud_backup_enabled" {
