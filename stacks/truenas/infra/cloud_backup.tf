@@ -186,8 +186,7 @@ resource "truenas_cloud_backup" "critical" {
   ]
 
   lifecycle {
-    # Allow this apply to destroy the snapshot tasks removed from for_each.
-    prevent_destroy = false
+    prevent_destroy = true
   }
 }
 

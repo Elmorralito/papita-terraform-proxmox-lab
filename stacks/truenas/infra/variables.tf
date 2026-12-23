@@ -26,7 +26,7 @@ variable "truenas_insecure" {
 variable "nfs_hosts" {
   type        = list(string)
   description = "PVE node IPs allowed to mount lab NFS shares. Pass the live addresses at plan time; the default is a documentation range so this file stays free of lab addresses."
-  default     = ["192.0.2.11", "192.0.2.12", "192.0.2.13", "192.0.2.14"]
+  default     = ["192.0.2.11", "192.0.2.12", "192.0.2.13", "192.0.2.14", "192.0.2.15"]
 
   validation {
     condition     = length(var.nfs_hosts) > 0
