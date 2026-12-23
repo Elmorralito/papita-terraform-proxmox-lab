@@ -34,7 +34,7 @@ Thin Terraform root for the misc-core spoke → `modules/misc-core` (PostgreSQL 
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_credential_rotation_epoch"></a> [credential\_rotation\_epoch](#input\_credential\_rotation\_epoch) | Bump to regenerate POSTGRES\_PASSWORD (see module credentials\_rotation). 2 = 2026-12-04 rotation after the superuser password was exposed in chat. | `number` | `2` | no |
+| <a name="input_credential_rotation_epoch"></a> [credential\_rotation\_epoch](#input\_credential\_rotation\_epoch) | Bump to regenerate POSTGRES\_PASSWORD (see module credentials\_rotation). 3 = 2026-12-23 rotation after the superuser password was exposed in CT config output. | `number` | `3` | no |
 | <a name="input_hub_state_bucket"></a> [hub\_state\_bucket](#input\_hub\_state\_bucket) | n/a | `string` | `"papita-project-tfstate-946033678981-us-east-2-an"` | no |
 | <a name="input_hub_state_key"></a> [hub\_state\_key](#input\_hub\_state\_key) | n/a | `string` | `"proxmox-lab/lab/terraform.tfstate"` | no |
 | <a name="input_ipv4_address"></a> [ipv4\_address](#input\_ipv4\_address) | Static LAN CIDR for the Postgres CT. | `string` | `"172.16.20.10/16"` | no |
