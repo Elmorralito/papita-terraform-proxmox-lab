@@ -34,7 +34,7 @@ through:
 - a Cognito login with MFA
 
 Cost stays **< $50/yr**, there are **zero inbound ports** at home, and every AWS change goes
-through Terraform + Atlantis.
+through Terraform + Terraformer.
 
 **Done when:**
 
@@ -127,7 +127,7 @@ Key dependencies:
 | Needs                      | Depends on                                                                 | Reason                                                              |
 | -------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | S3 state migration         | Terraform ≥ 1.11 (Wave 0), `aws-bootstrap` (Wave 2)                        | `use_lockfile`; bucket and roles must exist                         |
-| `aws-edge` in Atlantis     | OIDC roles, `papita-lab-aws` Environment, registry/schema changes (Wave 2) | no static keys in CI                                                |
+| `aws-edge` in Terraformer  | OIDC roles, `papita-lab-aws` Environment, registry/schema changes (Wave 2) | no static keys in CI                                                |
 | cert-manager LE certs, ACM | domain + hosted zone (Wave 4)                                              | DNS-01 / DNS validation                                             |
 | CloudFront origin          | relay (Wave 5) + public Gateway on the tailnet (Wave 4)                    | origin must answer TLS for `*.domain`                               |
 | Go-live                    | Cognito gate + verification suite (Wave 5/G3)                              | never expose without identity in front                              |

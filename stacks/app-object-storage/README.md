@@ -74,7 +74,7 @@ changes except the break-glass AccountFullAccessRole (same pattern as
 
 Hub CI plan needs `iam:GetPolicy` / `GetPolicyVersion` on `papita-tf-plan` to
 refresh `data.aws_iam_policy.boundary` — applied via `stacks/aws-bootstrap`
-(re-apply bootstrap if Atlantis hub plan fails on GetPolicy).
+(re-apply bootstrap if Terraformer hub plan fails on GetPolicy).
 
 ## Network path (`k8s-ha`)
 

@@ -1,7 +1,7 @@
 # stacks/truenas/infra
 
 Terraform adoption of live TrueNAS SCALE objects, maintained through GitHub
-Atlantis. This stack imports child datasets, NFS shares, scrub tasks,
+Terraformer. This stack imports child datasets, NFS shares, scrub tasks,
 snapshot tasks, USB datasets, and local snapshot replication tasks. It does
 not create pools, apps, or PVE NFS storage IDs.
 
@@ -53,8 +53,8 @@ guid lookup fails with ENOENT after `pool.dataset.get_instance` succeeds, so
 dataset import cannot complete. 1.6.2 reads and imports datasets by name.
 Revisit the pin after a live import plan on 25.10 succeeds.
 
-Atlantis plans this stack on a PR and applies after a human comments
-`terraformer apply` (or the `atlantis apply` alias). Live plan/apply needs `adopt=true` and the repository secret
+Terraformer plans this stack on a PR and applies after a human comments
+`terraformer apply`. Live plan/apply needs `adopt=true` and the repository secret
 `TRUENAS_API_KEY`. Endpoint and NFS allow-list come from optional
 `TRUENAS_ENDPOINT` / `TRUENAS_NFS_HOSTS` / `TRUENAS_NFS_DIRECT_HOSTS`,
 otherwise from cluster-facts.
@@ -65,7 +65,7 @@ Review the PR plan before commenting apply.
 terraform init -backend=false
 terraform validate
 
-# Local live plan (CI/Atlantis is the apply path)
+# Local live plan (CI/Terraformer is the apply path)
 export TRUENAS_API_KEY=...   # never commit
 terraform init -backend=false
 terraform plan -var=adopt=true \

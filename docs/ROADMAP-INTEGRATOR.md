@@ -62,7 +62,7 @@ Follow-on plan for [ARCHITECTURE-INTEGRATOR.md](./ARCHITECTURE-INTEGRATOR.md). T
 
 ## Phase 4 — Stretch (only if needed)
 
-- ~~Atlantis / sandbox prove-then-destroy~~ — sandbox skipped; **Atlantis GHA autoplan** adopted ([ATLANTIS.md](./ATLANTIS.md)); FOSS policy + dry-run remain
+- ~~Terraformer / sandbox prove-then-destroy~~ — sandbox skipped; **Terraformer GHA autoplan** adopted ([TERRAFORMER.md](./TERRAFORMER.md)); FOSS policy + dry-run remain
 - LXC module, DNS, NFS mount helpers
 - Promotion lab → staging keys
 - Expand OPA/Conftest beyond WorkloadRequest (plan JSON) when needed

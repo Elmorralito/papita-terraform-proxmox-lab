@@ -8,14 +8,14 @@ Kubernetes virtual infrastructure on `pvecm-oldtimers`: kube-vip API VIP, single
 | Default | `manage=false` (fixture / stub plan) |
 | Facts | `spoke_contract.k8s` from hub / fixture |
 | S3 state | `clients/k8s-ha/lab/terraform.tfstate` |
-| Docs | [docs/K8S-HA.md](../../docs/K8S-HA.md) · [docs/ATLANTIS.md](../../docs/ATLANTIS.md) |
+| Docs | [docs/K8S-HA.md](../../docs/K8S-HA.md) · [docs/TERRAFORMER.md](../../docs/TERRAFORMER.md) |
 
-## CI / Atlantis
+## CI / Terraformer
 
 | Event | Action |
 |-------|--------|
 | PR → main (k8s-ha paths) | validate + fixture plan + live plan |
-| Deploy | PR comment `terraformer apply` (alias `atlantis apply`) — merges, then live apply on `main` |
+| Deploy | PR comment `terraformer apply` — merges, then live apply on `main` |
 | Break-glass | `gh workflow run dispatch-apply.yml -f client_id=k8s-ha -f command=apply` |
 
 Secrets (repo): `AWS_TF_STATE_ACCESS_KEY_ID`, `AWS_TF_STATE_SECRET_ACCESS_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`, and for snippet SSH either `PROXMOX_SSH_PRIVATE_KEY` + `PROXMOX_SSH_PUBLIC_KEY` **or** a runner-owned `~/.ssh/id_ed25519` (+ `.pub`). Do not leave the private key `root:root` mode 600 under the runner user's home.
@@ -80,7 +80,7 @@ ssh root@pve-cluster-endpoint.tailnet.example.ts.net 'bash -s' \
 
 ## First-time S3 state (existing local guests)
 
-If VMs were created with local state, migrate **once** before the first Atlantis apply (avoids recreate of existing VMIDs `242` / `245`–`246`):
+If VMs were created with local state, migrate **once** before the first Terraformer apply (avoids recreate of existing VMIDs `242` / `245`–`246`):
 
 ```bash
 cd stacks/k8s-ha/infra
@@ -91,7 +91,7 @@ terraform init -migrate-state -backend-config=backend.hcl
 terraform plan -var='use_fixture=false' -var='use_remote_state=true' -var='manage=true' -parallelism=1
 ```
 
-Operator live apply (prefer Atlantis):
+Operator live apply (prefer Terraformer):
 
 ```bash
 export TF_VAR_manage=true

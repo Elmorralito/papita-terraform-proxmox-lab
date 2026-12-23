@@ -28,7 +28,7 @@ Name env *variables* only (e.g. AWS_ACCESS_KEY_ID, PROXMOX_VE_API_TOKEN) — nev
 
 - [ ] <!-- remaining verification -->
 - [ ] Policy gate green (OPA/Checkov/Trivy) — [policy/README.md](../policy/README.md)
-- [ ] After review: comment **`terraformer apply`** or **`atlantis apply`** (Terraform/deploy) or **`merge no apply`** (docs/CI/policy only) — use `atlantis apply` until the apply workflow on `main` accepts `terraformer apply` — never use the GitHub Merge button — [docs/ATLANTIS.md](../docs/ATLANTIS.md)
+- [ ] After review: comment **`terraformer apply`** (Terraform/deploy) or **`merge no apply`** (docs/CI/policy only) — never use the GitHub Merge button — [docs/TERRAFORMER.md](../docs/TERRAFORMER.md)
 
 ## Risks
 

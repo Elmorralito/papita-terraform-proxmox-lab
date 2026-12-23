@@ -6,5 +6,5 @@ Used **only** by the `sync-prod-argocd` job in `.github/workflows/docker-release
 
 ## Provision & Bootstrap
 
-1. Apply `stacks/argocd-sync-runner/infra` (`manage=true` via Atlantis or `terraform apply`).
+1. Apply `stacks/argocd-sync-runner/infra` (`manage=true` via Terraformer or `terraform apply`).
 2. Run `stacks/argocd-sync-runner/bootstrap-runner.sh` inside CT `233` (`172.16.20.13`) with a fresh registration token from `gh api -X POST repos/Elmorralito/Piggies-VetPharma-Track/actions/runners/registration-token --jq .token`.

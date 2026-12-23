@@ -1,11 +1,10 @@
-# GHA-native Atlantis merge authority — PR comments only (docs/ATLANTIS.md).
+# GHA-native Terraformer merge authority — PR comments only (docs/TERRAFORMER.md).
 # Commands (exact, start of line):
 #   terraformer apply  → authorize → merge → apply live on main → delete branch
-#   atlantis apply     → temporary alias of terraformer apply (drop later)
 #   merge no apply     → authorize → refuse if Terraform/IaC touched → merge → delete
 # IMPORTANT: issue_comment workflows only run from the default branch.
 # This file must exist on main for comments to trigger.
-name: atlantis-apply
+name: terraformer-apply
 
 on:
   issue_comment:
@@ -54,7 +53,7 @@ jobs:
           ASSOCIATION: ${{ github.event.comment.author_association }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          THIS_WORKFLOW: atlantis-apply
+          THIS_WORKFLOW: terraformer-apply
         run: |
           set -euo pipefail
           echo "should_run=false" >> "$GITHUB_OUTPUT"
@@ -99,14 +98,11 @@ jobs:
           if printf '%s\n' "$COMMENT_BODY" | grep -qiE '^[[:space:]]*terraformer[[:space:]]+apply([[:space:]]|$)'; then
             COMMAND="apply"
             LABEL="Terraformer apply"
-          elif printf '%s\n' "$COMMENT_BODY" | grep -qiE '^[[:space:]]*atlantis[[:space:]]+apply([[:space:]]|$)'; then
-            COMMAND="apply"
-            LABEL="Atlantis apply"
           elif printf '%s\n' "$COMMENT_BODY" | grep -qiE '^[[:space:]]*merge[[:space:]]+no[[:space:]]+apply([[:space:]]|$)'; then
             COMMAND="merge-no-apply"
             LABEL="Merge no apply"
           else
-            echo "Comment is not a terraformer/atlantis apply / merge no apply command — skipping"
+            echo "Comment is not a terraformer apply / merge no apply command — skipping"
             exit 0
           fi
 
@@ -256,7 +252,7 @@ jobs:
             if [[ "$COMMAND" == "apply" ]]; then
               # Live deploy always requires an explicit green terraform-gate.
               if [[ "$gate_ok" -lt 1 ]]; then
-                comment_fail "$LABEL" "\`terraform-gate\` did not succeed on \`${HEAD_SHA:0:7}\` (required for \`terraformer apply\` / \`atlantis apply\`)."
+                comment_fail "$LABEL" "\`terraform-gate\` did not succeed on \`${HEAD_SHA:0:7}\` (required for \`terraformer apply\`)."
               fi
             else
               # merge no apply: if terraform.yml ran, gate must be green; if it never
@@ -318,16 +314,16 @@ jobs:
         run: |
           set -euo pipefail
           # issue_comment always runs the workflow from default branch; keep the
-          # matching atlantis_resolve.py even when the PR head is behind.
+          # matching terraformer_resolve.py even when the PR head is behind.
           git fetch --no-tags --depth=1 origin "${{ github.sha }}"
-          git checkout "${{ github.sha }}" -- .github/scripts/atlantis_resolve.py
-          chmod +x .github/scripts/atlantis_resolve.py
+          git checkout "${{ github.sha }}" -- .github/scripts/terraformer_resolve.py
+          chmod +x .github/scripts/terraformer_resolve.py
 
       - name: Install PyYAML
         if: steps.parse.outputs.should_run == 'true'
         run: python3 -m pip install --user pyyaml
 
-      - name: Resolve applyable Atlantis projects
+      - name: Resolve applyable Terraformer projects
         id: resolve
         if: steps.parse.outputs.should_run == 'true' && steps.parse.outputs.command == 'apply'
         env:
@@ -336,7 +332,7 @@ jobs:
           set -euo pipefail
           export PATH="$HOME/.local/bin:$PATH"
           BASE_SHA=$(gh api "repos/${{ github.repository }}/pulls/${{ steps.parse.outputs.pr_number }}" --jq .base.sha)
-          python3 .github/scripts/atlantis_resolve.py \
+          python3 .github/scripts/terraformer_resolve.py \
             --base "$BASE_SHA" \
             --head "${{ steps.parse.outputs.head_sha }}" \
             --applyable-only
@@ -352,7 +348,7 @@ jobs:
           set -euo pipefail
           export PATH="$HOME/.local/bin:$PATH"
           BASE_SHA=$(gh api "repos/${{ github.repository }}/pulls/${ISSUE_NUMBER}" --jq .base.sha)
-          if ! python3 .github/scripts/atlantis_resolve.py \
+          if ! python3 .github/scripts/terraformer_resolve.py \
             --base "$BASE_SHA" \
             --head "${{ steps.parse.outputs.head_sha }}" \
             --require-no-terraform; then
@@ -360,7 +356,7 @@ jobs:
             {
               echo "❌ **Merge no apply** blocked: this PR touches Terraform/IaC (planned or deployable)."
               echo
-              echo "Use \`terraformer apply\` (or the \`atlantis apply\` alias) instead (or remove Terraform changes)."
+              echo "Use \`terraformer apply\` instead (or remove Terraform changes)."
               echo
               echo "Run: ${RUN_URL}"
             } >"$f"
@@ -399,11 +395,11 @@ jobs:
             NOTE="_Merged via \`merge no apply\` (no Terraform/IaC deploy)._"
             TITLE="Merge no apply"
           elif [[ "$COUNT" == "0" ]]; then
-            NOTE="_No live Atlantis projects matched this PR — merge only (nothing to deploy)._"
-            TITLE="Atlantis apply"
+            NOTE="_No live Terraformer projects matched this PR — merge only (nothing to deploy)._"
+            TITLE="Terraformer apply"
           else
             NOTE="_PR merged to \`${{ needs.gate.outputs.base_ref }}\`; live apply runs next on \`papita-lab\`._"
-            TITLE="Atlantis apply"
+            TITLE="Terraformer apply"
           fi
 
           if ! gh pr merge "$PR" --merge --delete-branch; then
@@ -425,7 +421,7 @@ jobs:
           rm -f "$BODY_FILE"
 
   apply:
-    name: atlantis apply (${{ matrix.name }})
+    name: terraformer apply (${{ matrix.name }})
     needs: [gate, merge]
     if: |
       needs.gate.outputs.should_run == 'true' &&
@@ -460,7 +456,7 @@ jobs:
           terraform_version: ${{ matrix.terraform_version }}
           terraform_wrapper: false
 
-      - name: Atlantis apply
+      - name: Terraformer apply
         working-directory: ${{ github.workspace }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_TF_STATE_ACCESS_KEY_ID }}
@@ -482,7 +478,7 @@ jobs:
           PROJECT_NAME: ${{ matrix.name }}
           PROJECT_DIR: ${{ matrix.dir }}
           MODE: ${{ matrix.mode }}
-          TF_DATA_DIR: ${{ runner.temp }}/atlantis-apply-${{ matrix.name }}
+          TF_DATA_DIR: ${{ runner.temp }}/terraformer-apply-${{ matrix.name }}
         run: |
           set -euo pipefail
           test -n "${AWS_ACCESS_KEY_ID}"
@@ -493,15 +489,15 @@ jobs:
           fi
           if [[ "$MODE" == "truenas" ]]; then
             if [[ -z "${TRUENAS_API_KEY:-}" ]]; then
-              echo "::error::TrueNAS API key required for Atlantis truenas apply (${PROJECT_NAME})"
+              echo "::error::TrueNAS API key required for Terraformer truenas apply (${PROJECT_NAME})"
               exit 1
             fi
           fi
           # Prefer apply helper from the workflow revision (default branch). Fall
           # back to the checked-out main tree so applies work once the helper lands.
           git fetch --no-tags --depth=1 origin "${{ github.sha }}"
-          if git cat-file -e "${{ github.sha }}:.github/scripts/atlantis_ci_apply.sh" 2>/dev/null; then
-            git checkout "${{ github.sha }}" -- .github/scripts/atlantis_ci_apply.sh
+          if git cat-file -e "${{ github.sha }}:.github/scripts/terraformer_ci_apply.sh" 2>/dev/null; then
+            git checkout "${{ github.sha }}" -- .github/scripts/terraformer_ci_apply.sh
           fi
           if git cat-file -e "${{ github.sha }}:.github/scripts/papita_export_lab_ssh.sh" 2>/dev/null; then
             git checkout "${{ github.sha }}" -- .github/scripts/papita_export_lab_ssh.sh
@@ -509,21 +505,21 @@ jobs:
           if git cat-file -e "${{ github.sha }}:.github/scripts/papita_export_truenas.sh" 2>/dev/null; then
             git checkout "${{ github.sha }}" -- .github/scripts/papita_export_truenas.sh
           fi
-          test -f .github/scripts/atlantis_ci_apply.sh
+          test -f .github/scripts/terraformer_ci_apply.sh
           test -f .github/scripts/papita_export_lab_ssh.sh
           if [[ "$MODE" == "truenas" ]]; then
             test -f .github/scripts/papita_export_truenas.sh
           fi
-          chmod +x .github/scripts/atlantis_ci_apply.sh
-          .github/scripts/atlantis_ci_apply.sh
+          chmod +x .github/scripts/terraformer_ci_apply.sh
+          .github/scripts/terraformer_ci_apply.sh
 
       - name: Upload apply log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           retention-days: 3
-          name: atlantis-apply-${{ matrix.name }}-pr-${{ needs.gate.outputs.pr_number }}
-          path: ${{ matrix.name }}.atlantis-apply.txt
+          name: terraformer-apply-${{ matrix.name }}-pr-${{ needs.gate.outputs.pr_number }}
+          path: ${{ matrix.name }}.terraformer-apply.txt
           if-no-files-found: warn
 
   finish:
@@ -560,7 +556,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api --method POST "repos/${{ github.repository }}/issues/${PR}/comments" \
-            -f body="⚠️ **Atlantis apply** failed after merge — code is on \`${{ needs.gate.outputs.base_ref }}\` but live deploy did not finish. See [Actions run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Re-run via \`dispatch-apply.yml\` or a follow-up PR." >/dev/null
+            -f body="⚠️ **Terraformer apply** failed after merge — code is on \`${{ needs.gate.outputs.base_ref }}\` but live deploy did not finish. See [Actions run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Re-run via \`dispatch-apply.yml\` or a follow-up PR." >/dev/null
           exit 1
 
       - name: Comment apply success
@@ -580,9 +576,9 @@ jobs:
           if [[ "$COMMAND" == "merge-no-apply" ]]; then
             BODY="✅ **Merge no apply** complete — no live deploy."
           elif [[ "$COUNT" == "0" ]]; then
-            BODY="✅ **Atlantis apply** complete — merged; no live projects to deploy."
+            BODY="✅ **Terraformer apply** complete — merged; no live projects to deploy."
           else
-            BODY="✅ **Atlantis apply** complete — merged to \`${{ needs.gate.outputs.base_ref }}\` and live deploy finished on \`papita-lab\`."
+            BODY="✅ **Terraformer apply** complete — merged to \`${{ needs.gate.outputs.base_ref }}\` and live deploy finished on \`papita-lab\`."
           fi
           gh api --method POST "repos/${{ github.repository }}/issues/${PR}/comments" \
             -f body="${BODY}

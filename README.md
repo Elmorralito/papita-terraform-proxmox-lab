@@ -4,27 +4,27 @@ Declarative **infrastructure backbone** for Proxmox cluster `pvecm-oldtimers`. O
 
 ## Layout
 
-| Path                               | Role                                                       |
-| ---------------------------------- | ---------------------------------------------------------- |
-| `modules/cluster-facts`            | ARCHITECTURE-encoded facts                                 |
-| `modules/qemu-guest` / `lxc-guest` | Guest modules                                              |
-| `modules/misc-core`                | PostgreSQL OCI composed module                             |
-| `modules/k8s-monitor`              | Debian LXC for external Prometheus/Grafana/Alertmanager    |
-| `modules/k8s-*`                    | K8s HA LB / control-plane / worker pool                    |
-| `stacks/misc-core`                 | In-hub misc-core Terraform root + manifest                 |
-| `stacks/k8s-monitor`               | In-hub monitoring LXC + Compose addons                     |
-| `stacks/k8s-ha`                    | K8s HA live stack (Atlantis spoke; `manage=false` default) |
-| `envs/lab`                         | Hub root + AWS S3 remote state                             |
-| `connectors/`                      | Schema, client registry, stacks registry                   |
-| `docs/INTEGRATION.md`              | Spoke contract + onboarding                                |
-| `docs/K8S-HA.md`                   | K8s HA topology, blockers, bootstrap                       |
-| `docs/K8S-BOOTSTRAP.md`            | kubeadm VIP → init → join → CNI runbook                    |
-| `docs/STATE.md`                    | AWS S3 state                                               |
-| `docs/RUNNER.md`                   | Self-hosted `papita-lab` runner                            |
-| `docs/ARCHITECTURE-INTEGRATOR.md`  | Integrator design                                          |
-| `docs/ROADMAP-INTEGRATOR.md`       | Phased plan                                                |
-| `docs/CI.md`                       | Stack-based validate / plan / apply                        |
-| `.github/workflows/`               | Hub CI + reusable-iac + smoke                              |
+| Path                               | Role                                                          |
+| ---------------------------------- | ------------------------------------------------------------- |
+| `modules/cluster-facts`            | ARCHITECTURE-encoded facts                                    |
+| `modules/qemu-guest` / `lxc-guest` | Guest modules                                                 |
+| `modules/misc-core`                | PostgreSQL OCI composed module                                |
+| `modules/k8s-monitor`              | Debian LXC for external Prometheus/Grafana/Alertmanager       |
+| `modules/k8s-*`                    | K8s HA LB / control-plane / worker pool                       |
+| `stacks/misc-core`                 | In-hub misc-core Terraform root + manifest                    |
+| `stacks/k8s-monitor`               | In-hub monitoring LXC + Compose addons                        |
+| `stacks/k8s-ha`                    | K8s HA live stack (Terraformer spoke; `manage=false` default) |
+| `envs/lab`                         | Hub root + AWS S3 remote state                                |
+| `connectors/`                      | Schema, client registry, stacks registry                      |
+| `docs/INTEGRATION.md`              | Spoke contract + onboarding                                   |
+| `docs/K8S-HA.md`                   | K8s HA topology, blockers, bootstrap                          |
+| `docs/K8S-BOOTSTRAP.md`            | kubeadm VIP → init → join → CNI runbook                       |
+| `docs/STATE.md`                    | AWS S3 state                                                  |
+| `docs/RUNNER.md`                   | Self-hosted `papita-lab` runner                               |
+| `docs/ARCHITECTURE-INTEGRATOR.md`  | Integrator design                                             |
+| `docs/ROADMAP-INTEGRATOR.md`       | Phased plan                                                   |
+| `docs/CI.md`                       | Stack-based validate / plan / apply                           |
+| `.github/workflows/`               | Hub CI + reusable-iac + smoke                                 |
 
 ## Quick start
 

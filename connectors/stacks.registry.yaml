@@ -8,7 +8,7 @@
 #   fixture     — offline plan on ubuntu-latest (no AWS state/Proxmox)
 #   live        — AWS S3 state + Proxmox plan via reusable-iac (papita-lab)
 #   hub         — envs/lab S3 remote-state plan (papita-lab)
-#   apply_on_main — DEPRECATED (false). Deploy via PR comment `terraformer apply` (alias `atlantis apply`) (docs/ATLANTIS.md)
+#   apply_on_main — DEPRECATED (false). Deploy via PR comment `terraformer apply` (docs/TERRAFORMER.md)
 
 stacks:
   hub-lab:
@@ -106,7 +106,7 @@ stacks:
     paths:
       - stacks/app-object-storage/
 
-  # TrueNAS object adoption. Atlantis plan/apply (papita-truenas); not a Proxmox spoke.
+  # TrueNAS object adoption. Terraformer plan/apply (papita-truenas); not a Proxmox spoke.
   truenas:
     working_directory: stacks/truenas/infra
     kind: hub

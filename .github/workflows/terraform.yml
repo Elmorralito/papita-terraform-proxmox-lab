@@ -1,9 +1,9 @@
-# Orchestrator: detect changed stacks → generic validate / plan / policy / atlantis-plan.
-# Production deploy: PR comment `terraformer apply` (or `atlantis apply`) (atlantis-apply.yml) — not push-to-main.
-#   Flow: apply live stacks → merge PR → delete branch (docs/ATLANTIS.md).
+# Orchestrator: detect changed stacks → generic validate / plan / policy / terraformer-plan.
+# Production deploy: PR comment `terraformer apply` (terraformer-apply.yml) — not push-to-main.
+#   Flow: apply live stacks → merge PR → delete branch (docs/TERRAFORMER.md).
 #
 # Dependency contract (docs/CI.md):
-#   detect-stacks → validate → plans + policy + atlantis-plan → terraform-gate
+#   detect-stacks → validate → plans + policy + terraformer-plan → terraform-gate
 # Downstream never runs on upstream failure/cancelled. Optional plan jobs may be
 # skipped (empty matrix).
 # terraform-gate is the only pure aggregator (always()).
@@ -22,7 +22,7 @@ on:
       - "**/.terraform.lock.hcl"
       - "connectors/stacks.registry.yaml"
       - "connectors/clients.registry.yaml"
-      - "atlantis.yaml"
+      - "terraformer.yaml"
       - "policy/**"
       - "stacks/**/.papita/iac.yaml"
       - ".github/workflows/terraform.yml"
@@ -30,21 +30,21 @@ on:
       - ".github/workflows/tf-plan.yml"
       - ".github/workflows/tf-apply.yml"
       - ".github/workflows/tf-policy.yml"
-      - ".github/workflows/atlantis-plan.yml"
+      - ".github/workflows/terraformer-plan.yml"
       - ".github/workflows/reusable-iac.yml"
       - ".github/workflows/reusable-helm.yml"
       - "connectors/helm.schema.json"
       - "connectors/helm.clients.registry.yaml"
       - "stacks/k8s-ha/addons/helm-deploy/**"
       - ".github/scripts/resolve_stacks.py"
-      - ".github/scripts/atlantis_resolve.py"
-      - ".github/scripts/atlantis_ci_plan.sh"
-      - ".github/scripts/atlantis_ci_apply.sh"
+      - ".github/scripts/terraformer_resolve.py"
+      - ".github/scripts/terraformer_ci_plan.sh"
+      - ".github/scripts/terraformer_ci_apply.sh"
       - ".github/scripts/papita_export_truenas.sh"
       - ".github/scripts/papita_prepare_lab_runner.sh"
       - ".github/scripts/tf_policy_gate.sh"
       - ".github/scripts/tfplan_apply_dry_run.sh"
-      - ".github/workflows/atlantis-apply.yml"
+      - ".github/workflows/terraformer-apply.yml"
   push:
     branches: [main, master]
     paths:
@@ -56,7 +56,7 @@ on:
       - "**/.terraform.lock.hcl"
       - "connectors/stacks.registry.yaml"
       - "connectors/clients.registry.yaml"
-      - "atlantis.yaml"
+      - "terraformer.yaml"
       - "policy/**"
       - "stacks/**/.papita/iac.yaml"
       - ".github/workflows/terraform.yml"
@@ -64,21 +64,21 @@ on:
       - ".github/workflows/tf-plan.yml"
       - ".github/workflows/tf-apply.yml"
       - ".github/workflows/tf-policy.yml"
-      - ".github/workflows/atlantis-plan.yml"
+      - ".github/workflows/terraformer-plan.yml"
       - ".github/workflows/reusable-iac.yml"
       - ".github/workflows/reusable-helm.yml"
       - "connectors/helm.schema.json"
       - "connectors/helm.clients.registry.yaml"
       - "stacks/k8s-ha/addons/helm-deploy/**"
       - ".github/scripts/resolve_stacks.py"
-      - ".github/scripts/atlantis_resolve.py"
-      - ".github/scripts/atlantis_ci_plan.sh"
-      - ".github/scripts/atlantis_ci_apply.sh"
+      - ".github/scripts/terraformer_resolve.py"
+      - ".github/scripts/terraformer_ci_plan.sh"
+      - ".github/scripts/terraformer_ci_apply.sh"
       - ".github/scripts/papita_export_truenas.sh"
       - ".github/scripts/papita_prepare_lab_runner.sh"
       - ".github/scripts/tf_policy_gate.sh"
       - ".github/scripts/tfplan_apply_dry_run.sh"
-      - ".github/workflows/atlantis-apply.yml"
+      - ".github/workflows/terraformer-apply.yml"
   workflow_dispatch:
 
 concurrency:
@@ -90,7 +90,7 @@ permissions:
   pull-requests: write
   issues: write
   # Required so reusable jobs that set `environment:` (tf-plan / reusable-iac /
-  # atlantis-plan) can start. Missing this causes workflow startup_failure with
+  # terraformer-plan) can start. Missing this causes workflow startup_failure with
   # zero jobs after environments were added in the edge/S3-state cutover.
   deployments: write
 
@@ -223,20 +223,20 @@ jobs:
     uses: ./.github/workflows/tf-policy.yml
     secrets: inherit
 
-  # GHA-native Atlantis autoplan (atlantis.yaml) — PR + push when TF changes.
-  atlantis-plan:
-    name: atlantis-plan
+  # GHA-native Terraformer autoplan (terraformer.yaml) — PR + push when TF changes.
+  terraformer-plan:
+    name: terraformer-plan
     needs: [detect-stacks, validate]
     if: |
       needs.detect-stacks.outputs.tf == 'true' &&
       github.actor != 'dependabot[bot]'
-    uses: ./.github/workflows/atlantis-plan.yml
+    uses: ./.github/workflows/terraformer-plan.yml
     with:
       terraform_version: "1.11.4"
     secrets: inherit
 
   # Aggregator only — must run even when upstreams fail so branch protection gets a verdict.
-  # Deploy/merge is NOT here: PR comments `terraformer apply` | `atlantis apply` | `merge no apply` (atlantis-apply.yml).
+  # Deploy/merge is NOT here: PR comments `terraformer apply` | `merge no apply` (terraformer-apply.yml).
   terraform-gate:
     name: terraform-gate
     needs:
@@ -246,7 +246,7 @@ jobs:
       - plan-hub
       - plan-live
       - policy
-      - atlantis-plan
+      - terraformer-plan
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -276,7 +276,7 @@ jobs:
             "${{ needs.plan-hub.result }}" \
             "${{ needs.plan-live.result }}" \
             "${{ needs.policy.result }}" \
-            "${{ needs.atlantis-plan.result }}"; do
+            "${{ needs.terraformer-plan.result }}"; do
             if [[ "$outcome" == "failure" || "$outcome" == "cancelled" ]]; then
               fail=1
             fi
@@ -289,21 +289,21 @@ jobs:
             fail=1
           fi
 
-          # Atlantis autoplan: required when validate succeeded (Dependabot exempt via job if).
-          if [[ "${{ needs.atlantis-plan.result }}" == "skipped" \
+          # Terraformer autoplan: required when validate succeeded (Dependabot exempt via job if).
+          if [[ "${{ needs.terraformer-plan.result }}" == "skipped" \
             && "${{ needs.validate.result }}" == "success" \
             && "${{ github.actor }}" != "dependabot[bot]" ]]; then
-            echo "::error::atlantis-plan was skipped but tf=true and validate succeeded"
+            echo "::error::terraformer-plan was skipped but tf=true and validate succeeded"
             fail=1
           fi
 
           if [[ "$fail" -eq 1 ]]; then
             echo "::error::One or more Terraform jobs failed"
-            echo "stacks=${{ needs.detect-stacks.outputs.stack_ids }} policy=${{ needs.policy.result }} atlantis=${{ needs.atlantis-plan.result }}"
+            echo "stacks=${{ needs.detect-stacks.outputs.stack_ids }} policy=${{ needs.policy.result }} terraformer=${{ needs.terraformer-plan.result }}"
             echo "validate=${{ needs.validate.result }} fixture=${{ needs.plan-fixture.result }} hub=${{ needs.plan-hub.result }} live=${{ needs.plan-live.result }}"
             exit 1
           fi
-          echo "Terraform gate passed (stacks=${{ needs.detect-stacks.outputs.stack_ids }} policy=${{ needs.policy.result }} atlantis=${{ needs.atlantis-plan.result }})."
+          echo "Terraform gate passed (stacks=${{ needs.detect-stacks.outputs.stack_ids }} policy=${{ needs.policy.result }} terraformer=${{ needs.terraformer-plan.result }})."
 
       - name: Comment next merge step on PR
         if: always() && !cancelled() && github.event_name == 'pull_request'
@@ -324,7 +324,7 @@ jobs:
             if [[ "$AGG_OUTCOME" != "success" ]]; then
               echo "## ⛔ Next: fix CI before merge"
               echo
-              echo "\`terraform-gate\` did not pass — do **not** comment \`terraformer apply\`, \`atlantis apply\`, or \`merge no apply\` yet."
+              echo "\`terraform-gate\` did not pass — do **not** comment \`terraformer apply\` or \`merge no apply\` yet."
               echo
               echo "- **Run:** [Actions](${RUN_URL})"
             elif [[ "$TF" == "true" ]]; then
@@ -332,14 +332,10 @@ jobs:
               echo
               echo "Plans finished and \`terraform-gate\` is green (stacks: \`${STACKS:-n/a}\`)."
               echo
-              echo "Comment on this PR (exact, start of line). Use \`atlantis apply\` until \`atlantis-apply.yml\` on \`main\` accepts \`terraformer apply\`:"
+              echo "Comment on this PR (exact, start of line):"
               echo
               echo '```text'
               echo 'terraformer apply'
-              echo '```'
-              echo
-              echo '```text'
-              echo 'atlantis apply'
               echo '```'
               echo
               echo "→ deploy live stacks (if any) → **merge** → delete branch."
@@ -350,18 +346,14 @@ jobs:
               echo
               echo "\`terraform-gate\` is green. This diff touches Terraform templates or other raw IaC paths, and no \`.tf\` or lockfile changed, so **no stack was planned**."
               echo
-              echo "Atlantis \`when_modified\` still matches \`*.tf\` only. \`terraformer apply\` (or \`atlantis apply\`) merges this PR and applies no live project, so k8s guests, piggies, and Cognito stay as they are."
+              echo "Terraformer \`when_modified\` still matches \`*.tf\` only. \`terraformer apply\` merges this PR and applies no live project, so k8s guests, piggies, and Cognito stay as they are."
               echo
               echo "\`merge no apply\` refuses these paths (\`modules/\`, \`stacks/*/infra\`, and similar)."
               echo
-              echo "Comment on this PR (exact, start of line). Use \`atlantis apply\` until \`atlantis-apply.yml\` on \`main\` accepts \`terraformer apply\`:"
+              echo "Comment on this PR (exact, start of line):"
               echo
               echo '```text'
               echo 'terraformer apply'
-              echo '```'
-              echo
-              echo '```text'
-              echo 'atlantis apply'
               echo '```'
               echo
               echo "→ **merge** → delete branch. No Proxmox guest apply and no AWS edge apply."
@@ -380,10 +372,10 @@ jobs:
               echo
               echo "→ merge → delete branch (no deploy)."
               echo
-              echo "Do **not** use the GitHub Merge button. If you later add Terraform, use \`terraformer apply\` (or \`atlantis apply\`) instead."
+              echo "Do **not** use the GitHub Merge button. If you later add Terraform, use \`terraformer apply\` instead."
             fi
             echo
-            echo "_Details: [docs/ATLANTIS.md](${{ github.server_url }}/${{ github.repository }}/blob/main/docs/ATLANTIS.md)_"
+            echo "_Details: [docs/TERRAFORMER.md](${{ github.server_url }}/${{ github.repository }}/blob/main/docs/TERRAFORMER.md)_"
             echo
             echo "Run: ${RUN_URL}"
           } >"$BODY_FILE"

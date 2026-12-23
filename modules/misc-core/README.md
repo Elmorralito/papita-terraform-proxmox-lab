@@ -30,7 +30,7 @@ Without `POSTGRES_PASSWORD`, the official entrypoint exits immediately.
 
 This module:
 
-1. Creates the CT with `started = false` (avoids Atlantis hanging on
+1. Creates the CT with `started = false` (avoids Terraformer hanging on
    `timeout while waiting for container … running`).
 2. Runs `scripts/patch_oci_ct_env.py` via `terraform_data.oci_env_bootstrap`
    (PUT `/config` env using `PROXMOX_VE_*` from the apply environment).
@@ -81,7 +81,7 @@ in a follow-up PR.
 **Recover after the CT was lost or restored out-of-band** (state no longer
 matches Proxmox). Restore the CT first (e.g. `pct restore 230 <vzdump archive>`
 or from a TrueNAS ZFS snapshot), then bring it into state before any apply, from
-`stacks/misc-core/infra` with the Atlantis backend and environment:
+`stacks/misc-core/infra` with the Terraformer backend and environment:
 
 ```bash
 terraform import 'module.postgres.proxmox_virtual_environment_container.postgres[0]' pve-001/230
