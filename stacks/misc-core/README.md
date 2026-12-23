@@ -27,8 +27,8 @@ Generic stack CI (see `docs/CI.md` / `connectors/stacks.registry.yaml`):
 | Event | Action |
 |-------|--------|
 | PR → main (misc-core paths) | validate + fixture plan + live plan |
-| Push to main (same paths) | validate / plan / policy / atlantis-plan only (no auto-apply) |
-| Deploy                    | PR comment \`terraformer apply\` (alias \`atlantis apply\`) — [docs/ATLANTIS.md](../../docs/ATLANTIS.md) |
+| Push to main (same paths) | validate / plan / policy / terraformer-plan only (no auto-apply) |
+| Deploy                    | PR comment \`terraformer apply\` — [docs/TERRAFORMER.md](../../docs/TERRAFORMER.md) |
 
 Secrets (repo): `AWS_TF_STATE_ACCESS_KEY_ID`, `AWS_TF_STATE_SECRET_ACCESS_KEY`, `PROXMOX_VE_API_TOKEN`, `PROXMOX_VE_ENDPOINT`. Client registry: `connectors/clients.registry.yaml` → `misc-core` (`oci_self_pull: true`).
 

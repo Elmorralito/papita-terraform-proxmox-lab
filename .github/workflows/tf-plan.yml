@@ -52,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           # Local backend override: empty committed `backend "s3" {}` + init
-          # -backend=false breaks plan on modern Terraform (see atlantis_ci_plan.sh).
+          # -backend=false breaks plan on modern Terraform (see terraformer_ci_plan.sh).
           printf '%s\n' 'terraform {' '  backend "local" {' '    path = "terraform.tfstate.ci"' '  }' '}' \
             > ci_backend_override.tf
           terraform init -input=false -reconfigure

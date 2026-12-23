@@ -25,8 +25,8 @@
 | Event | Action |
 |-------|--------|
 | PR → main (k8s-monitor paths) | validate + fixture plan + live plan |
-| Push to main (same paths) | validate / plan / policy / atlantis-plan only (no auto-apply) |
-| Deploy | PR comment \`terraformer apply\` (alias \`atlantis apply\`) — [docs/ATLANTIS.md](../../docs/ATLANTIS.md) |
+| Push to main (same paths) | validate / plan / policy / terraformer-plan only (no auto-apply) |
+| Deploy | PR comment \`terraformer apply\` — [docs/TERRAFORMER.md](../../docs/TERRAFORMER.md) |
 
 Client registry: `connectors/clients.registry.yaml` → `k8s-monitor` (`guest_kind: lxc` + `ostemplate`).
 

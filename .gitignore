@@ -49,9 +49,9 @@ override.tf.json
 tfplan
 tfplan-*
 **/tfplan-*
-tfplan.atlantis
-**/tfplan.atlantis
-*.atlantis-apply.txt
+tfplan.terraformer
+**/tfplan.terraformer
+*.terraformer-apply.txt
 
 # Include override files as you wish to add to version control using negated pattern
 # !example_override.tf

@@ -27,7 +27,7 @@ publish_endpoint() {
   if [[ -n "${GITHUB_ENV:-}" ]]; then
     echo "TF_VAR_minio_endpoint=${url}" >> "$GITHUB_ENV"
   fi
-  # Same-step callers (Atlantis plan/apply) cannot see GITHUB_ENV yet.
+  # Same-step callers (Terraformer plan/apply) cannot see GITHUB_ENV yet.
   printf '%s\n' "$url" > "${file}.chosen-endpoint"
 }
 

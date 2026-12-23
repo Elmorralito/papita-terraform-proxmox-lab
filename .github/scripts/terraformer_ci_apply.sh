@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GHA-native Atlantis apply for one project (see atlantis.yaml).
+# GHA-native Terraformer apply for one project (see terraformer.yaml).
 # Modes: MODE=live (spokes) or truenas. Hub apply is refused.
 #
 # Env: PROJECT_NAME, PROJECT_DIR, MODE
@@ -12,15 +12,15 @@ set -euo pipefail
 
 ROOT="${GITHUB_WORKSPACE:-$(pwd)}"
 INFRA="${ROOT}/${PROJECT_DIR}"
-OUT="${ROOT}/${PROJECT_NAME}.atlantis-apply.txt"
+OUT="${ROOT}/${PROJECT_NAME}.terraformer-apply.txt"
 cd "$INFRA"
 
-echo "## Atlantis Apply 🚀"
+echo "## Terraformer Apply 🚀"
 echo "Project: \`${PROJECT_NAME}\`  ·  Dir: \`${PROJECT_DIR}\`  ·  Mode: \`${MODE}\`"
 echo
 
 if [[ "$MODE" == "hub" || "$MODE" == "fixture" ]]; then
-  echo "::error::Atlantis apply refused for mode=${MODE} (only live spokes and TrueNAS are deployable via comment)"
+  echo "::error::Terraformer apply refused for mode=${MODE} (only live spokes and TrueNAS are deployable via comment)"
   exit 1
 fi
 
@@ -41,33 +41,33 @@ if [[ "$MODE" == "truenas" ]]; then
   use_chosen_minio_endpoint
   terraform init -input=false -reconfigure -backend-config=backend.hcl
 
-  echo "::group::Atlantis plan (pre-apply)"
+  echo "::group::Terraformer plan (pre-apply)"
   set +e
   terraform plan -input=false -no-color -detailed-exitcode \
     -var=adopt=true \
-    -out=tfplan.atlantis 2>&1 | tee "$OUT"
+    -out=tfplan.terraformer 2>&1 | tee "$OUT"
   plan_code=${PIPESTATUS[0]}
   set -e
   echo "::endgroup::"
   if [[ "$plan_code" -eq 1 ]]; then
-    echo "::error::Atlantis plan failed for ${PROJECT_NAME} before apply"
+    echo "::error::Terraformer plan failed for ${PROJECT_NAME} before apply"
     exit 1
   fi
 
-  /bin/bash "${ROOT}/.github/scripts/tfplan_apply_dry_run.sh" tfplan.atlantis
+  /bin/bash "${ROOT}/.github/scripts/tfplan_apply_dry_run.sh" tfplan.terraformer
 
-  echo "::group::Atlantis apply"
+  echo "::group::Terraformer apply"
   set +e
-  terraform apply -input=false -auto-approve -no-color tfplan.atlantis 2>&1 | tee -a "$OUT"
+  terraform apply -input=false -auto-approve -no-color tfplan.terraformer 2>&1 | tee -a "$OUT"
   apply_code=${PIPESTATUS[0]}
   set -e
   echo "::endgroup::"
   if [[ "$apply_code" -ne 0 ]]; then
-    echo "::error::Atlantis apply failed for ${PROJECT_NAME} (exit ${apply_code})"
+    echo "::error::Terraformer apply failed for ${PROJECT_NAME} (exit ${apply_code})"
     exit 1
   fi
 
-  echo "Atlantis apply succeeded for ${PROJECT_NAME}"
+  echo "Terraformer apply succeeded for ${PROJECT_NAME}"
   exit 0
 fi
 
@@ -129,33 +129,33 @@ fi
 
 terraform init -input=false -reconfigure -backend-config=backend.hcl
 
-echo "::group::Atlantis plan (pre-apply)"
+echo "::group::Terraformer plan (pre-apply)"
 set +e
 # shellcheck disable=SC2046
 terraform plan -input=false -no-color -detailed-exitcode \
   $(tf_parallelism_args) \
-  -out=tfplan.atlantis 2>&1 | tee "$OUT"
+  -out=tfplan.terraformer 2>&1 | tee "$OUT"
 plan_code=${PIPESTATUS[0]}
 set -e
 echo "::endgroup::"
 if [[ "$plan_code" -eq 1 ]]; then
-  echo "::error::Atlantis plan failed for ${PROJECT_NAME} before apply"
+  echo "::error::Terraformer plan failed for ${PROJECT_NAME} before apply"
   exit 1
 fi
 
-/bin/bash "${ROOT}/.github/scripts/tfplan_apply_dry_run.sh" tfplan.atlantis
+/bin/bash "${ROOT}/.github/scripts/tfplan_apply_dry_run.sh" tfplan.terraformer
 
-echo "::group::Atlantis apply"
+echo "::group::Terraformer apply"
 set +e
 # Saved plan already encodes parallelism from the pre-apply plan.
-terraform apply -input=false -auto-approve -no-color tfplan.atlantis 2>&1 | tee -a "$OUT"
+terraform apply -input=false -auto-approve -no-color tfplan.terraformer 2>&1 | tee -a "$OUT"
 apply_code=${PIPESTATUS[0]}
 set -e
 echo "::endgroup::"
 if [[ "$apply_code" -ne 0 ]]; then
-  echo "::error::Atlantis apply failed for ${PROJECT_NAME} (exit ${apply_code})"
+  echo "::error::Terraformer apply failed for ${PROJECT_NAME} (exit ${apply_code})"
   exit 1
 fi
 
-echo "Atlantis apply succeeded for ${PROJECT_NAME}"
+echo "Terraformer apply succeeded for ${PROJECT_NAME}"
 exit 0

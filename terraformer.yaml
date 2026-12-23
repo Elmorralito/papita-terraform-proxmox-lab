@@ -1,0 +1,222 @@
+# Terraformer project map for papita-terraform-proxmox-lab.
+# Used by GHA-native workflows:
+#   - terraformer-plan.yml  — autoplan on PR / TF changes
+#   - terraformer-apply.yml — comment `terraformer apply` | `merge no apply` → merge → delete branch
+version: 3
+
+parallel_plan: true
+parallel_apply: false
+automerge: true
+delete_source_branch_on_merge: true
+
+projects:
+  - name: hub-lab
+    dir: envs/lab
+    terraform_version: v1.11.4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+        - "../../modules/cluster-facts/**/*.tf"
+    workflow: papita-hub
+    apply_requirements: [mergeable]
+
+  - name: misc-core
+    dir: stacks/misc-core/infra
+    terraform_version: v1.11.4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+        - "../../../modules/misc-core/**/*.tf"
+        - "../../../modules/cluster-facts/**/*.tf"
+        - "../.papita/iac.yaml"
+    workflow: papita-spoke-live
+    apply_requirements: [mergeable]
+
+  - name: k8s-ha
+    dir: stacks/k8s-ha/infra
+    terraform_version: v1.11.4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+        - "../../../modules/k8s-api-lb/**/*.tf"
+        - "../../../modules/k8s-control-plane/**/*.tf"
+        - "../../../modules/k8s-worker-pool/**/*.tf"
+        - "../../../modules/cluster-facts/**/*.tf"
+        - "../.papita/iac.yaml"
+    workflow: papita-spoke-live
+    apply_requirements: [mergeable]
+
+  - name: k8s-monitor
+    dir: stacks/k8s-monitor/infra
+    terraform_version: v1.11.4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+        - "../../../modules/k8s-monitor/**/*.tf"
+        - "../../../modules/cluster-facts/**/*.tf"
+        - "../../../modules/lxc-guest/**/*.tf"
+        - "../.papita/iac.yaml"
+    workflow: papita-spoke-live
+    apply_requirements: [mergeable]
+
+  - name: argocd-sync-runner
+    dir: stacks/argocd-sync-runner/infra
+    terraform_version: v1.11.4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+        - "../../../modules/cluster-facts/**/*.tf"
+        - "../../../modules/lxc-guest/**/*.tf"
+    workflow: papita-spoke-live
+    apply_requirements: [mergeable]
+
+  - name: spike-compose-agents
+    dir: stacks/spike-compose-agents/infra
+    terraform_version: v1.11.4
+    # On demand only: needs `-var sandbox_pr=<n>`; throwaway guest, destroyed after the spike.
+    autoplan:
+      enabled: false
+    workflow: papita-spoke-live
+    apply_requirements: [mergeable]
+
+  - name: aws-bootstrap
+    dir: stacks/aws-bootstrap/infra
+    terraform_version: v1.11.4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+    workflow: papita-aws-bootstrap
+    apply_requirements: [mergeable]
+
+  - name: aws-edge
+    dir: stacks/aws-edge/infra
+    terraform_version: v1.11.4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+    workflow: papita-aws-edge
+    apply_requirements: [mergeable]
+
+  - name: app-object-storage
+    dir: stacks/app-object-storage/infra
+    terraform_version: v1.11.4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+    workflow: papita-aws-app-object-storage
+    apply_requirements: [mergeable]
+
+  - name: truenas
+    dir: stacks/truenas/infra
+    terraform_version: v1.11.4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+    workflow: papita-truenas
+    apply_requirements: [mergeable]
+
+workflows:
+  papita-hub:
+    plan:
+      steps:
+        - run: cp -f backend.hcl.example backend.hcl
+        - init
+        - plan:
+            extra_args: ["-input=false", "-no-color"]
+    apply:
+      steps:
+        - run: echo "hub-lab is plan-only via Terraformer (no guest apply)."
+        - run: exit 1
+
+  papita-aws-bootstrap:
+    plan:
+      steps:
+        - run: cp -f backend.hcl.example backend.hcl
+        - init
+        - plan:
+            extra_args: ["-input=false", "-no-color"]
+    apply:
+      steps:
+        - run: 'echo "aws-bootstrap is owner-applied only (no OIDC apply role on Free plan)."'
+        - run: exit 1
+
+  papita-aws-edge:
+    plan:
+      steps:
+        - run: cp -f backend.hcl.example backend.hcl
+        - init
+        - plan:
+            extra_args: ["-input=false", "-no-color"]
+    apply:
+      steps:
+        - run: 'echo "aws-edge apply is owner-gated until CI keys exist; use local apply."'
+        - run: exit 1
+
+  papita-aws-app-object-storage:
+    plan:
+      steps:
+        - run: cp -f backend.hcl.example backend.hcl
+        - init
+        - plan:
+            extra_args: ["-input=false", "-no-color"]
+    apply:
+      steps:
+        - run: 'echo "app-object-storage is owner-applied only (Free plan; no OIDC apply)."'
+        - run: exit 1
+
+  papita-truenas:
+    plan:
+      steps:
+        - run: cp -f backend.hcl.example backend.hcl
+        - init
+        - plan:
+            extra_args: ["-input=false", "-no-color", "-var=adopt=true"]
+    apply:
+      steps:
+        - run: cp -f backend.hcl.example backend.hcl
+        - init
+        - apply:
+            extra_args: ["-input=false", "-auto-approve", "-var=adopt=true"]
+
+  papita-spoke-live:
+    plan:
+      steps:
+        - run: cp -f backend.hcl.example backend.hcl
+        - run: printf '%s\n' 'terraform {' '  backend "s3" {}' '}' > backend.generated.tf
+        - init
+        - plan:
+            extra_args:
+              - "-input=false"
+              - "-no-color"
+              - "-var=use_fixture=false"
+              - "-var=use_remote_state=true"
+    apply:
+      steps:
+        - run: cp -f backend.hcl.example backend.hcl
+        - run: printf '%s\n' 'terraform {' '  backend "s3" {}' '}' > backend.generated.tf
+        - init
+        - apply:
+            extra_args:
+              - "-input=false"
+              - "-auto-approve"
+              - "-var=use_fixture=false"
+              - "-var=use_remote_state=true"
+              - "-var=manage=true"

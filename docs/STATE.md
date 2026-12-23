@@ -37,4 +37,4 @@ terraform plan
 - CI must not reuse these credentials as `AWS_ACCESS_KEY_ID` for any other AWS workload.
 - Treat state as secret. It can contain sensitive attributes.
 - The state key was rotated on 2026-10-19. Rotate it again by 2027-01-17, and after any workflow change that could have printed it.
-- This GitHub plan cannot require a reviewer on an environment. The control is that `pull_request` jobs never select `papita-tf-state`. `terraformer apply` (alias `atlantis apply`) does.
+- This GitHub plan cannot require a reviewer on an environment. The control is that `pull_request` jobs never select `papita-tf-state`. `terraformer apply` does.

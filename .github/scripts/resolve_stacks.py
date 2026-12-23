@@ -78,13 +78,13 @@ def any_tf(changed: list[str]) -> bool:
 def raw_iac_touched(changed: list[str]) -> bool:
     """True when merge-no-apply would refuse, without selecting any stack.
 
-    Shares raw_terraform_paths with atlantis_resolve so the gate comment and
+    Shares raw_terraform_paths with terraformer_resolve so the gate comment and
     the apply workflow agree. A true result must not set tf=true.
     """
     script_dir = str(Path(__file__).resolve().parent)
     if script_dir not in sys.path:
         sys.path.insert(0, script_dir)
-    from atlantis_resolve import raw_terraform_paths
+    from terraformer_resolve import raw_terraform_paths
 
     return bool(raw_terraform_paths(changed))
 
