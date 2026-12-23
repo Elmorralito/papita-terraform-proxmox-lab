@@ -107,8 +107,6 @@ No modules.
 | [truenas_cronjob.iso_split](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/cronjob) | resource |
 | [truenas_dataset.child](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
 | [truenas_dataset.pve](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
-| [truenas_dataset.retired_main_ct_templates](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
-| [truenas_dataset.retired_main_oci_images](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
 | [truenas_dataset.usb_child](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/dataset) | resource |
 | [truenas_nfs_share.pve](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/nfs_share) | resource |
 | [truenas_nfs_share.share](https://registry.terraform.io/providers/truenas/truenas/1.6.2/docs/resources/nfs_share) | resource |
