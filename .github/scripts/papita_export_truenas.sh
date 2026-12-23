@@ -7,6 +7,8 @@
 #   TF_VAR_nfs_hosts, else TRUENAS_NFS_HOSTS, else cluster-facts PVE node IPs
 #   TF_VAR_nfs_direct_hosts, else TRUENAS_NFS_DIRECT_HOSTS, else cluster-facts
 #     K8s worker IPs that mount NFS directly
+#   TF_VAR_cloud_backup_*, else PAPITA_CLOUD_BACKUP_ENV
+#     (default ~/.config/papita/cloud-backup.env on the lab runner)
 # Never print secret values or derived endpoints.
 #
 # Usage:
@@ -42,6 +44,27 @@ papita_export_truenas() {
   fi
   if [[ -z "${TF_VAR_nfs_direct_hosts:-}" && -n "${TRUENAS_NFS_DIRECT_HOSTS:-}" ]]; then
     export TF_VAR_nfs_direct_hosts="${TRUENAS_NFS_DIRECT_HOSTS}"
+  fi
+
+  local cloud_env="${PAPITA_CLOUD_BACKUP_ENV:-${HOME}/.config/papita/cloud-backup.env}"
+  if [[ -r "$cloud_env" ]]; then
+    local key value
+    while IFS='=' read -r key value; do
+      case "$key" in
+        TF_VAR_cloud_backup_bucket | TF_VAR_cloud_backup_s3_access_key_id | TF_VAR_cloud_backup_s3_secret_access_key | TF_VAR_cloud_backup_restic_password)
+          if [[ -z "${!key:-}" && -n "$value" ]]; then
+            export "$key=$value"
+          fi
+          ;;
+      esac
+    done <"$cloud_env"
+  fi
+  if [[ -z "${TF_VAR_cloud_backup_enabled:-}" ]]; then
+    if [[ -n "${TF_VAR_cloud_backup_bucket:-}" && -n "${TF_VAR_cloud_backup_s3_access_key_id:-}" && -n "${TF_VAR_cloud_backup_s3_secret_access_key:-}" && -n "${TF_VAR_cloud_backup_restic_password:-}" ]]; then
+      export TF_VAR_cloud_backup_enabled=true
+    else
+      export TF_VAR_cloud_backup_enabled=false
+    fi
   fi
 
   local facts="${ROOT:-}/modules/cluster-facts/main.tf"
