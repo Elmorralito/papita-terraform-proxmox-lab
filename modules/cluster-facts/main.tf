@@ -149,7 +149,7 @@ locals {
     group_name             = "papita-ha"
     nodes                  = local.ha_member_nodes
     auto_enroll_nfs_guests = false
-    shared_disk_storage_id = "truenas-nfs-main"
+    shared_disk_storage_id = "truenas-nfs-pve"
   }
 
   # Inventory only — not Terraform-managed in MVP (no import / no recreate).
@@ -159,7 +159,7 @@ locals {
       type                = "lxc"
       node                = "pve-001"
       ip                  = "172.16.20.12"
-      storage             = "local-lvm"
+      storage             = "truenas-nfs-pve"
       ha_eligible         = false
       role                = "ci_runner"
       manage_in_terraform = false
