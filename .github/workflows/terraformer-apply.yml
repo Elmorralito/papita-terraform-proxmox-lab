@@ -493,18 +493,10 @@ jobs:
               exit 1
             fi
           fi
-          # Prefer apply helper from the workflow revision (default branch). Fall
-          # back to the checked-out main tree so applies work once the helper lands.
-          git fetch --no-tags --depth=1 origin "${{ github.sha }}"
-          if git cat-file -e "${{ github.sha }}:.github/scripts/terraformer_ci_apply.sh" 2>/dev/null; then
-            git checkout "${{ github.sha }}" -- .github/scripts/terraformer_ci_apply.sh
-          fi
-          if git cat-file -e "${{ github.sha }}:.github/scripts/papita_export_lab_ssh.sh" 2>/dev/null; then
-            git checkout "${{ github.sha }}" -- .github/scripts/papita_export_lab_ssh.sh
-          fi
-          if git cat-file -e "${{ github.sha }}:.github/scripts/papita_export_truenas.sh" 2>/dev/null; then
-            git checkout "${{ github.sha }}" -- .github/scripts/papita_export_truenas.sh
-          fi
+          # Use helpers from the merged base branch checked out above.
+          # github.sha on an issue_comment run is the pre-merge default-branch
+          # commit, so restoring scripts from that SHA drops helper changes
+          # that this apply is supposed to deploy.
           test -f .github/scripts/terraformer_ci_apply.sh
           test -f .github/scripts/papita_export_lab_ssh.sh
           if [[ "$MODE" == "truenas" ]]; then
