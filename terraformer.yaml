@@ -1,7 +1,7 @@
-# Atlantis project map for papita-terraform-proxmox-lab.
+# Terraformer project map for papita-terraform-proxmox-lab.
 # Used by GHA-native workflows:
-#   - atlantis-plan.yml  — autoplan on PR / TF changes
-#   - atlantis-apply.yml — comment `terraformer apply` | `atlantis apply` | `merge no apply` → merge → delete branch
+#   - terraformer-plan.yml  — autoplan on PR / TF changes
+#   - terraformer-apply.yml — comment `terraformer apply` | `merge no apply` → merge → delete branch
 version: 3
 
 parallel_plan: true
@@ -143,7 +143,7 @@ workflows:
             extra_args: ["-input=false", "-no-color"]
     apply:
       steps:
-        - run: echo "hub-lab is plan-only via Atlantis (no guest apply)."
+        - run: echo "hub-lab is plan-only via Terraformer (no guest apply)."
         - run: exit 1
 
   papita-aws-bootstrap:

@@ -40,7 +40,7 @@ groups no longer exist (they became HA rules), and `modules/lxc-guest` already s
 | 2   | `modules/lxc-guest`                                      | `nesting` only; HA assumes shared storage with a node-affinity rule; `max_restart=10`, no `max_relocate`; `start_on_boot=true`, no startup order; `firewall` is only the NIC flag; no SSH keys, no bootstrap | Docker-in-LXC (`nesting=1,keyctl=1`), `local-lvm` rootfs, restart-in-place HA, startup order and power class, firewall groups, Docker and reconcile bootstrap | New inputs (added, see H1): `keyctl`, `max_relocate`, `max_restart`, `startup`, `ssh_public_keys`; power class stays a tag. Bootstrap is the golden template (D3b)                                   |
 | 3   | `modules/qemu-guest`                                     | HA hardcodes `max_relocate=3`, `max_restart=3`; clone of template 9000                                                                                                                                       | `PIGGIES_PROD` as a QEMU VM on `local-lvm` (C5), single guest with optional second later (C2)                                                                 | Make `max_relocate` and `max_restart` inputs (added, see H1); `max_relocate=0` for node-local disks, or the HA manager will loop on aborted migrations (the same failure already seen on the K8s CP) |
 | 4   | PVE firewall                                             | None. `firewall=true` is a flag; the module comment says rules live on pfSense                                                                                                                               | Security groups `edge`, `app`, `stateful`, `runner`, `monitor` with negative tests                                                                            | New module `modules/pve-firewall` (security groups, IP sets, per-guest rules). Cluster-level options stay owned by `papita-proxmox-lab` step 14 (see R3)                                             |
-| 5   | Stacks                                                   | `misc-core`, `k8s-ha`, `k8s-monitor`, `argocd-sync-runner`, plus AWS stacks                                                                                                                                  | `compose-guests`, `edge-gw`, `hatchet`                                                                                                                        | Each new stack needs an `atlantis.yaml` project, a `stacks.registry.yaml` entry, a `clients.registry.yaml` entry, a state key and a `.papita/iac.yaml`                                               |
+| 5   | Stacks                                                   | `misc-core`, `k8s-ha`, `k8s-monitor`, `argocd-sync-runner`, plus AWS stacks                                                                                                                                  | `compose-guests`, `edge-gw`, `hatchet`                                                                                                                        | Each new stack needs a `terraformer.yaml` project, a `stacks.registry.yaml` entry, a `clients.registry.yaml` entry, a state key and a `.papita/iac.yaml`                                             |
 | 6   | Registries                                               | `helm.clients.registry.yaml` (Argo/Helm push model) and `clients.registry.yaml` (IaC)                                                                                                                        | `compose.clients.registry.yaml` plus `compose.schema.json`                                                                                                    | New registry, generated from `papita hub-snippets --target compose-pve`; consumed with `yamldecode(file())` so onboarding is data only                                                               |
 | 7   | `stacks/aws-edge` relay                                  | One `relay_backend_host` string rendered into `user_data`; instance has `ignore_changes = [ami, user_data]` and `user_data_replace_on_change = false`                                                        | Two upstreams with health checks (C6), flipped per phase                                                                                                      | See R1: a normal apply will not change a running relay                                                                                                                                               |
 | 8   | Tailscale ACL (`stacks/aws-edge/policy/*.hujson`)        | Grants `tag:aws-edge` to `tag:k8s-public-gw:443`; k8s tags                                                                                                                                                   | Same tag name kept on edge-gw at cutover (C6); tailnet exposure for save-ma-money                                                                             | Add edge-gw nodes to the existing tag; rename only after P5                                                                                                                                          |
@@ -53,7 +53,7 @@ groups no longer exist (they became HA rules), and `modules/lxc-guest` already s
 ### 2.2 What stays as it is
 
 - `envs/lab` (hub state and `spoke_contract` v1): additive changes only; consumers keep working.
-- `stacks/misc-core`, `stacks/app-object-storage`, `stacks/aws-edge` (except the relay), Atlantis
+- `stacks/misc-core`, `stacks/app-object-storage`, `stacks/aws-edge` (except the relay), Terraformer
   workflows, S3 state layout, the `papita-lab` runner path.
 - `modules/k8s-*` and `stacks/k8s-ha`: untouched until P5. They are the warm rollback.
 
@@ -76,9 +76,9 @@ groups no longer exist (they became HA rules), and `modules/lxc-guest` already s
   nodes, the QDevice or the Tailscale path. Terraform owns security groups, IP sets and per-guest
   rules only. Enabling the cluster firewall and its default policy stay in `papita-proxmox-lab`
   (step 14). Every firewall apply is preceded by a console-reachable rollback path.
-- **R4. Atlantis blast radius.** `parallel_apply: false` helps, but a single state holding prod
+- **R4. Terraformer blast radius.** `parallel_apply: false` helps, but a single state holding prod
   and prod guests lets one plan touch both. Mitigation (D6): one stack, one state key and
-  one Atlantis project per in-scope environment, each filtered to its own registry entries.
+  one Terraformer project per in-scope environment, each filtered to its own registry entries.
 - **R5. Membership versus placement (resolved in code 2026-12-18).** Facts were 3-node while the
   plan depends on a 4-node G0 (core pair plus QDevice). Adding the node naively would have moved
   `k8s-worker-01/02` and rewritten HA rules on three live containers, because stacks derived both
@@ -109,7 +109,7 @@ modules/
                        ForceCommand key; no provisioners
 stacks/
   compose-guests/      NEW one stack for all app guests (CT-SMM as LXC, PIGGIES_PROD
-                       as QEMU), parameterised by `env`; one state key and one Atlantis project
+                       as QEMU), parameterised by `env`; one state key and one Terraformer project
                        per env (compose-guests-prod, plus CT-SMM) (D6, R4). No preprod project.
   edge-gw/             NEW CT-EDGE-A/B (Caddy, Tailscale, Keepalived VIP), Caddy routes from registry
   hatchet/             NEW CT-HATCHET (digest-pinned Hatchet Lite, Caddy TLS)
@@ -124,7 +124,7 @@ this repo, the contract is missing a field (same principle as the framework plan
 ## 5. Phased strategy
 
 Each phase starts read-only (MCP inventory, `terraform plan`), shows the plan, waits for an
-explicit approval, applies exactly that plan through Atlantis, then verifies. No phase is applied
+explicit approval, applies exactly that plan through Terraformer, then verifies. No phase is applied
 without the previous exit gate.
 
 ### Phase H0: reconcile facts (applied; PR #154)
@@ -175,12 +175,12 @@ stacks, and P-1 items in the lab checklist.
 
 1. Add `compose.clients.registry.yaml` and `compose.schema.json` with a collision check (VMID, IP,
    hostname). Mirror the VMID registry idea already listed in `ROADMAP-INTEGRATOR.md` (3.1).
-2. Wire new stacks into `atlantis.yaml`, `stacks.registry.yaml`, `clients.registry.yaml`
+2. Wire new stacks into `terraformer.yaml`, `stacks.registry.yaml`, `clients.registry.yaml`
    (`manage=false`).
 3. Approval needed for any `.github/workflows/` change; prefer extending `resolve_stacks.py`
    inputs over new workflows.
 
-- Verify: CI green; Atlantis autoplan shows the new projects as no-ops.
+- Verify: CI green; Terraformer autoplan shows the new projects as no-ops.
 
 ### Phase H3: IAM and secrets plumbing (`aws-bootstrap`)
 
@@ -203,11 +203,11 @@ stacks, and P-1 items in the lab checklist.
 3. **hatchet (P1c):** CT-HATCHET against the same `hatchet` database and keysets, Caddy TLS in
    front. Tokens are re-issued per tenant. Hub-side NetworkPolicy egress for K8s workers goes through
    the Helm path while Helm still exists.
-4. **compose-guests (per env):** apply save-ma-money, then prod, as separate Atlantis projects
+4. **compose-guests (per env):** apply save-ma-money, then prod, as separate Terraformer projects
    and state keys. Empty guests with Docker, reconcile and ssm-sync, restart in place (`max_relocate=0`, `ha_nodes=[its node]`),
    firewall negative tests. Do not apply a preprod guest.
 
-- Gate per step: shown plan, approval, Atlantis apply, verify.
+- Gate per step: shown plan, approval, Terraformer apply, verify.
 
 ### Phase H5: per-app cutovers (data only)
 
@@ -246,7 +246,7 @@ Order, after the 7-14 day soak with K8s VMs off:
 | 2     | `cluster-facts` reconcile                                          | H0    | low (facts)          | commit, push                   |
 | 3     | `lxc-guest` / `qemu-guest` inputs, zero-diff                       | H1    | medium               | commit; plan evidence          |
 | 4     | `pve-firewall`, `compose-guest` modules (stubs)                    | H1    | low                  | commit                         |
-| 5     | Registry, schema, CI wiring, `atlantis.yaml`                       | H2    | medium               | commit; workflows approval     |
+| 5     | Registry, schema, CI wiring, `terraformer.yaml`                    | H2    | medium               | commit; workflows approval     |
 | 6     | IAM principals in `aws-bootstrap`                                  | H3    | high (IAM)           | commit; apply approval         |
 | 7     | `edge-gw` stack                                                    | H4    | medium               | apply approval                 |
 | 8     | Relay dual upstream                                                | H4    | high (public path)   | apply approval; window         |
@@ -285,7 +285,7 @@ Decided 2026-12-18 unless marked open.
   Confirm whether the existing roles were created by hand or by `modules/misc-core` scripts before
   writing the runbook.
 - **D6. Stack granularity: decided, one `compose-guests` stack, split by environment.** Same code
-  and one directory; each in-scope environment has its own state key and its own Atlantis
+  and one directory; each in-scope environment has its own state key and its own Terraformer
   project, and reads only its own entries from `compose.clients.registry.yaml` (filter on `env`).
   Preprod is out of scope, so there is no preprod state key. Guest kind
   (LXC or QEMU) is a registry field, not a reason to split stacks.
@@ -338,7 +338,7 @@ template CT to clone and keep in sync (app guests are on node-local `local-lvm`)
 - Guests are disposable and recoverable by replacement; the image makes replacement identical.
 - Nothing secret is in the image or in Terraform state; the ssm-sync bootstrap credential is the
   only manual seed, and its blast radius is one app/env path.
-- Apply never needs to reach into a new guest, so Atlantis plans/applies stay pure PVE API calls.
+- Apply never needs to reach into a new guest, so Terraformer plans/applies stay pure PVE API calls.
 - A bad template is caught on the spike guest or `CT-SMM` first (app guests pin versions independently).
 
 **Risks.**
@@ -353,7 +353,7 @@ template CT to clone and keep in sync (app guests are on node-local `local-lvm`)
 ## 8. Verification checklist (per phase)
 
 - `terraform fmt -check`, `validate`, and `plan` for every stack touched; zero guest diffs in H0/H1.
-- Atlantis `plan` output shown and approved before each `atlantis apply`.
+- Terraformer `plan` output shown and approved before each `terraformer apply`.
 - `papita doctor secrets` and `papita doctor project` green; gitleaks green.
 - Firewall negative tests (forbidden source cannot reach app ports; RFC1918 egress blocked except
   the allowed services) before any route flip.

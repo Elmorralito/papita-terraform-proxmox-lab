@@ -46,7 +46,7 @@ changed.
 
 | Repo                                       | Role in this design                                                                                                                      |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `papita-terraform-proxmox-lab` (this repo) | IaC hub: Terraform stacks, Atlantis CI, Helm integrator, cluster add-ons. Gains two AWS stacks and moves its Terraform state to S3       |
+| `papita-terraform-proxmox-lab` (this repo) | IaC hub: Terraform stacks, Terraformer CI, Helm integrator, cluster add-ons. Gains two AWS stacks and moves its Terraform state to S3    |
 | `papita-proxmox-lab`                       | Maintains the Proxmox cluster, OpenWrt router, Tailscale admin access and lab MCP servers. Gains only tighter Tailscale grants and tests |
 | `Piggies-VetPharma-Track`                  | First app to be published (FastAPI + Next.js + Postgres). Needs public-origin and secure-cookie settings and an `HTTPRoute`              |
 
@@ -64,7 +64,7 @@ a **Cognito** login with MFA before the app's own login.
 The home router opens **no inbound ports**. Only the relay can reach only the public gateway on
 port 443. Admin access stays on a separate Tailscale maintenance channel and AWS Session Manager.
 Terraform state moves to a versioned **S3** bucket, and all AWS resources are managed by
-Terraform through Atlantis with scoped IAM keys held only in GitHub Environments (OIDC is not available on the Free plan). An AI agent gets **read-only**,
+Terraform through Terraformer with scoped IAM keys held only in GitHub Environments (OIDC is not available on the Free plan). An AI agent gets **read-only**,
 **MFA-gated**, **1-hour** AWS sessions under its own role and makes changes only through pull
 requests.
 
@@ -482,7 +482,7 @@ New files:
   - `CachingDisabled` on the default behavior
   - every alias has a matching `HTTPRoute` host list entry
 
-Gate: `terraform plan` is clean in both fixture and live; the reviewer approves via `terraformer apply` (alias `atlantis apply`).
+Gate: `terraform plan` is clean in both fixture and live; the reviewer approves via `terraformer apply`.
 
 ### Phase 2: cluster public edge (`stacks/k8s-ha/addons/edge/`)
 
@@ -685,7 +685,7 @@ It's out of scope unless you switch tools.
    - Remove the MinIO `endpoints` and `skip_*` flags from `backend.hcl.example` and `envs/lab`.
    - Add `use_lockfile = true`.
    - Authenticate through the OIDC role. MinIO credentials leave the `AWS_*` env vars.
-4. Freeze `terraformer apply` (alias `atlantis apply`). Migrate the hub (`proxmox-lab/lab/terraform.tfstate`) first, then each
+4. Freeze `terraformer apply`. Migrate the hub (`proxmox-lab/lab/terraform.tfstate`) first, then each
    `clients/<id>/lab/terraform.tfstate`. Update the `terraform_remote_state` blocks in the three
    spoke stacks to the S3 bucket with no custom endpoint.
 5. Verify that every stack's plan shows no changes. Set up the nightly S3 → MinIO mirror. Update
@@ -884,8 +884,8 @@ Rules that keep the channels apart:
 **Already good:**
 
 - private repo
-- `terraformer apply` (alias `atlantis apply`) restricted to OWNER/MEMBER/COLLABORATOR (`.github/workflows/atlantis-apply.yml:52,117`)
-- a GitHub Environment for Helm deploys (`papita-lab-helm`, `dispatch-helm-deploy.yml:152`). `atlantis-apply.yml`
+- `terraformer apply` restricted to OWNER/MEMBER/COLLABORATOR (`.github/workflows/terraformer-apply.yml:52,117`)
+- a GitHub Environment for Helm deploys (`papita-lab-helm`, `dispatch-helm-deploy.yml:152`). `terraformer-apply.yml`
   uses **no** Environment, and `dispatch-apply.yml:238` only has a commented `papita-lab-apply` hint
 - gitleaks (action, SHA-pinned, **no** config file), Trivy, Checkov, CodeQL, conftest `policy/iac`
   (6 Proxmox-only rules in `workload_request.rego`)
@@ -894,18 +894,18 @@ Rules that keep the channels apart:
 
 **Gaps:**
 
-| Gap                                                                 | Evidence                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Actions pinned by **tag**, not commit SHA                           | 47 tag pins vs 10 SHA pins (`actions/checkout@v7` ×26, `hashicorp/setup-terraform@v4` ×9, `upload-artifact@v7` ×6, …)                                                                                                                                                                                    |
-| No state locking; Terraform 1.9.8                                   | §12.1                                                                                                                                                                                                                                                                                                    |
-| **Plan text published** to PR comments and artifacts                | `reusable-iac.yml:280` writes `*.plan.txt`; the artifact upload (~:301-310) also includes `.plan-raw.txt` and `.validate.txt`, with **no `retention-days`** (repo default, 90 days unless changed); the sticky comment embeds the last **200 lines** of the plan body (`:332-346`)                       |
-| Long-lived, non-ephemeral runner as a user service on a workstation | `docs/RUNNER.md:86` (`papita-lab-Nkwn-PC`, `papita-lab-runner.service`)                                                                                                                                                                                                                                  |
-| MinIO creds in `AWS_*` env vars                                     | `reusable-iac.yml:233,264,473`                                                                                                                                                                                                                                                                           |
-| Committed MinIO root credential reported in a comment               | `envs/lab/backend.tf` (R12; still unconfirmed)                                                                                                                                                                                                                                                           |
-| No CODEOWNERS                                                       | no `.github/CODEOWNERS`                                                                                                                                                                                                                                                                                  |
-| `terraformer apply` / `atlantis apply` has no Environment gate      | `atlantis-apply.yml` (author-association check only)                                                                                                                                                                                                                                                     |
-| Terraform pinned to 1.9.8 in ~20 places                             | `terraform.yml:80,142,157,169,196,216`; input defaults in `reusable-iac.yml:78`, `tf-apply.yml:14`, `tf-plan.yml:19`, `tf-validate.yml:14`, `atlantis-plan.yml:13`; `atlantis.yaml:15,27,40,56`; `.github/scripts/atlantis_resolve.py:159`; `required_version >= 1.9.0` in envs/lab, 3 stacks, 8 modules |
-| Addon manifests fetched without integrity checks                    | `stacks/k8s-ha/addons/README.md:23` (`kubectl apply -f https://raw.githubusercontent.com/...`)                                                                                                                                                                                                           |
+| Gap                                                                 | Evidence                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Actions pinned by **tag**, not commit SHA                           | 47 tag pins vs 10 SHA pins (`actions/checkout@v7` ×26, `hashicorp/setup-terraform@v4` ×9, `upload-artifact@v7` ×6, …)                                                                                                                                                                                             |
+| No state locking; Terraform 1.9.8                                   | §12.1                                                                                                                                                                                                                                                                                                             |
+| **Plan text published** to PR comments and artifacts                | `reusable-iac.yml:280` writes `*.plan.txt`; the artifact upload (~:301-310) also includes `.plan-raw.txt` and `.validate.txt`, with **no `retention-days`** (repo default, 90 days unless changed); the sticky comment embeds the last **200 lines** of the plan body (`:332-346`)                                |
+| Long-lived, non-ephemeral runner as a user service on a workstation | `docs/RUNNER.md:86` (`papita-lab-Nkwn-PC`, `papita-lab-runner.service`)                                                                                                                                                                                                                                           |
+| MinIO creds in `AWS_*` env vars                                     | `reusable-iac.yml:233,264,473`                                                                                                                                                                                                                                                                                    |
+| Committed MinIO root credential reported in a comment               | `envs/lab/backend.tf` (R12; still unconfirmed)                                                                                                                                                                                                                                                                    |
+| No CODEOWNERS                                                       | no `.github/CODEOWNERS`                                                                                                                                                                                                                                                                                           |
+| `terraformer apply` has no Environment gate                         | `terraformer-apply.yml` (author-association check only)                                                                                                                                                                                                                                                           |
+| Terraform pinned to 1.9.8 in ~20 places                             | `terraform.yml:80,142,157,169,196,216`; input defaults in `reusable-iac.yml:78`, `tf-apply.yml:14`, `tf-plan.yml:19`, `tf-validate.yml:14`, `terraformer-plan.yml:13`; `terraformer.yaml:15,27,40,56`; `.github/scripts/terraformer_resolve.py:159`; `required_version >= 1.9.0` in envs/lab, 3 stacks, 8 modules |
+| Addon manifests fetched without integrity checks                    | `stacks/k8s-ha/addons/README.md:23` (`kubectl apply -f https://raw.githubusercontent.com/...`)                                                                                                                                                                                                                    |
 
 ### 14.2 Controls to add
 
@@ -961,16 +961,16 @@ need a decision or further research.
 
 ### 16.1 Corrections applied
 
-| Was                                                 | Now                                                  | Evidence                                                         |
-| --------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------- |
-| "CNI is Flannel" (cited `docs/K8S-HA.md`)           | CNI not recorded; Flannel only appears as an example | `K8S-HA.md:3`, `K8S-BOOTSTRAP.md:132-136`                        |
-| Frontend env only `API_ORIGIN`, `PORT`              | also `HOSTNAME=0.0.0.0`                              | `frontend-deployment.yaml:31-37`                                 |
-| Cookie flags in `session.ts`                        | set in `auth-http.ts:70-72,82-84`                    | Piggies repo                                                     |
-| "GitHub Environments with approvals"                | only Helm has one; `terraformer apply` has none      | `dispatch-helm-deploy.yml:152`, `atlantis-apply.yml`             |
-| "Extend `.gitleaks.toml`"                           | no gitleaks config exists                            | `gitleaks.yml` uses defaults                                     |
-| Runner at `RUNNER.md:77-86`                         | `RUNNER.md:86`                                       |                                                                  |
-| Terraform pins at 3 places                          | about 20 places (§14.1)                              | workflows, `atlantis.yaml`, `atlantis_resolve.py`, `versions.tf` |
-| Decision record / options table still recommended A | H marked chosen, A as fallback                       | owner decision                                                   |
+| Was                                                 | Now                                                  | Evidence                                                               |
+| --------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------- |
+| "CNI is Flannel" (cited `docs/K8S-HA.md`)           | CNI not recorded; Flannel only appears as an example | `K8S-HA.md:3`, `K8S-BOOTSTRAP.md:132-136`                              |
+| Frontend env only `API_ORIGIN`, `PORT`              | also `HOSTNAME=0.0.0.0`                              | `frontend-deployment.yaml:31-37`                                       |
+| Cookie flags in `session.ts`                        | set in `auth-http.ts:70-72,82-84`                    | Piggies repo                                                           |
+| "GitHub Environments with approvals"                | only Helm has one; `terraformer apply` has none      | `dispatch-helm-deploy.yml:152`, `terraformer-apply.yml`                |
+| "Extend `.gitleaks.toml`"                           | no gitleaks config exists                            | `gitleaks.yml` uses defaults                                           |
+| Runner at `RUNNER.md:77-86`                         | `RUNNER.md:86`                                       |                                                                        |
+| Terraform pins at 3 places                          | about 20 places (§14.1)                              | workflows, `terraformer.yaml`, `terraformer_resolve.py`, `versions.tf` |
+| Decision record / options table still recommended A | H marked chosen, A as fallback                       | owner decision                                                         |
 
 ### 16.2 Gaps
 
@@ -985,7 +985,7 @@ need a decision or further research.
 | G7  | **IPv6-only dependency reachability unverified end to end**                                                                                                                                                 | Boot or patching may fail without NAT64 (NAT gateway is paid)                                                   | AL2023 repos (S3 dualstack) and all Tailscale endpoints have AAAA (checked by `dig`). SSM and STS need dual-stack endpoints (`*.api.aws`). Test once with `tailscale netcheck` and `dnf check-update`                                                                                        |
 | G8  | **Relay identity on recovery or rebuild**                                                                                                                                                                   | A one-off key is gone after first boot                                                                          | Simplified automatic recovery (on by default for t4g, free) keeps the instance ID and addresses. For rebuilds, prefer WIF (T4)                                                                                                                                                               |
 | G9  | **State-access role for Proxmox stacks missing.** After moving to S3 (§12), Proxmox jobs on the lab runner also need S3 access, which conflicts with H3's "no AWS power on the Proxmox runner"              | Either over-privileged runners or broken lab stacks                                                             | Add a third role `papita-tf-state-lab`: read/write only `proxmox-lab/*` and `clients/*` keys + `.tflock`, no access to `aws-edge`/`aws-bootstrap` keys (they hold the Cognito secret). Use per-prefix IAM                                                                                    |
-| G10 | **Terraform code is code execution.** `terraformer apply` (alias `atlantis apply`) runs PR-head code (providers, `external` data sources, `local-exec`) with whatever role the job holds                    | A collaborator PR could exfiltrate the apply role                                                               | Gate AWS applies behind the new `papita-lab-aws` Environment; conftest-deny `external` data sources and `local-exec`/`remote-exec` in `stacks/aws-*`; restrict provider sources via `required_providers` + lock-file review                                                                  |
+| G10 | **Terraform code is code execution.** `terraformer apply` runs PR-head code (providers, `external` data sources, `local-exec`) with whatever role the job holds                                             | A collaborator PR could exfiltrate the apply role                                                               | Gate AWS applies behind the new `papita-lab-aws` Environment; conftest-deny `external` data sources and `local-exec`/`remote-exec` in `stacks/aws-*`; restrict provider sources via `required_providers` + lock-file review                                                                  |
 | G11 | **WAF IP-reputation rule may not be allowed** on the Free plan ("Rule Groups" unsupported; the managed list isn't named)                                                                                    | R4 could lose one control                                                                                       | Fallback: two rate-based rules + geo rule + a custom rule blocking non-browser user agents on auth paths                                                                                                                                                                                     |
 | G12 | **Cognito email limit:** default sender sends 50 emails/day per account                                                                                                                                     | Fine for a few admin-created users; password resets could stall                                                 | Accept; note in runbook. SES costs extra                                                                                                                                                                                                                                                     |
 | G13 | **No data-protection review.** User emails sit in Cognito (us-east-2); app data transits CloudFront/AWS                                                                                                     | Possible legal obligations for personal data                                                                    | Check obligations in your jurisdiction before onboarding real users; out of scope for this doc                                                                                                                                                                                               |
@@ -1028,7 +1028,7 @@ and Kubernetes. Research only: nothing here is created.
 2. **One identity per actor.** The AI agent never borrows the owner's identity, so CloudTrail,
    Tailscale audit logs and k8s audit can tell them apart.
 3. **Read by default, write through code review.** The agent and the plan role are read-only. Changes
-   go through a Terraform PR and an Environment-gated `terraformer apply` (alias `atlantis apply`). This matches the existing
+   go through a Terraform PR and an Environment-gated `terraformer apply`. This matches the existing
    lab MCP pattern (`papita-proxmox-lab/mcp/*`: read-only tools, writes gated by plan → approval →
    `confirm=true`, scoped API tokens).
 4. **"Read-only" must not include data or secrets.** Explicitly deny state objects, parameters,
@@ -1140,7 +1140,7 @@ some of these.
 | Proxmox / pfSense / OpenWrt / TrueNAS | existing lab MCPs                                                                                                                                                                                                            | existing scoped tokens                                                           | unchanged; already read-by-default with gated writes                                                                                                                                                                                                                                                                                                           |
 
 How the agent makes changes: it **opens a PR** (Terraform, tailnet policy file, manifests). The
-owner reviews it, and `terraformer apply` (alias `atlantis apply`) runs under `papita-tf-apply-aws` behind the
+owner reviews it, and `terraformer apply` runs under `papita-tf-apply-aws` behind the
 `papita-lab-aws` Environment. No write role is available to the agent. If a narrow
 operational write is ever needed (e.g. `ec2:RebootInstances` on the relay,
 `cloudfront:CreateInvalidation`), create a separate `papita-agent-ops` role with only
@@ -1781,12 +1781,12 @@ list in §9 Phase 1. Research only: none of these stacks exist yet.
 
 ### 19.2 Stacks and state layout
 
-| Stack                                   | Purpose                          | State location / key                                                    | Applied by                                               | Pipeline                                                                                                                                                    |
-| --------------------------------------- | -------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stacks/aws-bootstrap`                  | foundation (19.1 row 4)          | **MinIO** `aws/bootstrap/terraform.tfstate` (avoids self-reference, S4) | owner as `papita-admin` (TOTP CLI session or CloudShell) | **manual**; registered with `live: false` so CI only validates/fixture-plans it                                                                             |
-| `stacks/aws-edge`                       | public edge + relay (19.1 row 5) | **S3** `aws/aws-edge/terraform.tfstate`, `use_lockfile = true`          | `papita-tf-apply-aws` (OIDC)                             | Atlantis: plan on PR (`papita-tf-plan`), `terraformer apply` (alias `atlantis apply`) behind the `papita-lab-aws` Environment, on runner label `papita-aws` |
-| `envs/lab` (hub)                        | Proxmox facts/contract           | **S3** `proxmox-lab/lab/terraform.tfstate`                              | `papita-tf-state-lab`                                    | existing Atlantis flow                                                                                                                                      |
-| `stacks/{k8s-ha,k8s-monitor,misc-core}` | Proxmox guests                   | **S3** `clients/<id>/lab/terraform.tfstate`                             | `papita-tf-state-lab`                                    | existing Atlantis flow; `terraform_remote_state` blocks repointed to S3                                                                                     |
+| Stack                                   | Purpose                          | State location / key                                                    | Applied by                                               | Pipeline                                                                                                                              |
+| --------------------------------------- | -------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `stacks/aws-bootstrap`                  | foundation (19.1 row 4)          | **MinIO** `aws/bootstrap/terraform.tfstate` (avoids self-reference, S4) | owner as `papita-admin` (TOTP CLI session or CloudShell) | **manual**; registered with `live: false` so CI only validates/fixture-plans it                                                       |
+| `stacks/aws-edge`                       | public edge + relay (19.1 row 5) | **S3** `aws/aws-edge/terraform.tfstate`, `use_lockfile = true`          | `papita-tf-apply-aws` (OIDC)                             | Terraformer: plan on PR (`papita-tf-plan`), `terraformer apply` behind the `papita-lab-aws` Environment, on runner label `papita-aws` |
+| `envs/lab` (hub)                        | Proxmox facts/contract           | **S3** `proxmox-lab/lab/terraform.tfstate`                              | `papita-tf-state-lab`                                    | existing Terraformer flow                                                                                                             |
+| `stacks/{k8s-ha,k8s-monitor,misc-core}` | Proxmox guests                   | **S3** `clients/<id>/lab/terraform.tfstate`                             | `papita-tf-state-lab`                                    | existing Terraformer flow; `terraform_remote_state` blocks repointed to S3                                                            |
 
 Per-prefix IAM keeps the lab runner (`papita-tf-state-lab`) out of the `aws/*` keys, which hold
 the Cognito client secret, and keeps AWS roles out of the Proxmox prefixes.
@@ -1843,7 +1843,7 @@ the Cognito client secret, and keeps AWS roles out of the Proxmox prefixes.
 2. **Terraform `aws-bootstrap`**, applied manually by the owner (§18 Phase E).
 3. **State migration:** bump Terraform to ≥ 1.11, then migrate the hub and the Proxmox stacks from
    MinIO to S3 (§12.5); set up the nightly S3 → MinIO mirror.
-4. **Terraform `aws-edge`** via Atlantis. Buy the RI after the instance type is confirmed.
+4. **Terraform `aws-edge`** via Terraformer. Buy the RI after the instance type is confirmed.
 5. **Cluster add-ons** (manifests/Helm), plus out-of-band Secrets from Terraform outputs.
 6. **Tailscale policy** via GitOps, with tests (§17.11).
 7. **Piggies app** via the Helm integrator.

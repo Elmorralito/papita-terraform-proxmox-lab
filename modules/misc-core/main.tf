@@ -477,7 +477,7 @@ resource "terraform_data" "oci_env_bootstrap" {
       CT_NODE     = var.node
       CT_VMID     = tostring(var.vmid)
       CT_ENV_JSON = jsonencode(local.postgres_env)
-      # PROXMOX_VE_ENDPOINT / PROXMOX_VE_API_TOKEN / PROXMOX_VE_INSECURE from Atlantis apply env.
+      # PROXMOX_VE_ENDPOINT / PROXMOX_VE_API_TOKEN / PROXMOX_VE_INSECURE from Terraformer apply env.
     }
   }
 

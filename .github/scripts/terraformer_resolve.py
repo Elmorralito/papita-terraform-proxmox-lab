@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Resolve Atlantis projects that should autoplan for a PR diff.
+"""Resolve Terraformer projects that should autoplan for a PR diff.
 
-Reads atlantis.yaml and prints GitHub Actions outputs:
+Reads terraformer.yaml and prints GitHub Actions outputs:
   matrix  — JSON array of {name,dir,workflow,mode}
   count   — number of projects to plan
 
@@ -12,8 +12,8 @@ mode is derived from workflow name:
   anything else             → fixture (ubuntu; Proxmox spoke fixture vars)
 
 Usage:
-  atlantis_resolve.py --base SHA --head SHA
-  atlantis_resolve.py --all
+  terraformer_resolve.py --base SHA --head SHA
+  terraformer_resolve.py --all
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ATLANTIS_PATH = ROOT / "atlantis.yaml"
+TERRAFORMER_PATH = ROOT / "terraformer.yaml"
 
 
 def load_yaml(path: Path) -> dict:
@@ -68,14 +68,14 @@ def _strip_dot_slash(s: str) -> str:
 
 
 def path_matches(pattern: str, rel_from_project: str) -> bool:
-    """Minimal .dockerignore-style match for Atlantis when_modified."""
+    """Minimal .dockerignore-style match for Terraformer when_modified."""
     from fnmatch import fnmatch
 
     p = _strip_dot_slash(pattern)
     cand = _strip_dot_slash(rel_from_project)
     # relpath() yields ../… for files outside the project dir. Project-local
     # patterns like "*.tf" must not match those via basename (that would plan
-    # every Atlantis project on any .tf change elsewhere in the repo).
+    # every Terraformer project on any .tf change elsewhere in the repo).
     # NOTE: never use str.lstrip("./") — that strips all leading '.'/'/' chars
     # and turns "../../../modules/x.tf" into "modules/x.tf".
     outside = cand.startswith("../")
@@ -109,7 +109,7 @@ def project_modified(project: dict, changed: list[str], select_all: bool) -> boo
 
 
 def raw_terraform_paths(changed: list[str]) -> list[str]:
-    """Safety-net paths that imply Terraform/IaC even outside Atlantis when_modified."""
+    """Safety-net paths that imply Terraform/IaC even outside Terraformer when_modified."""
     hits: list[str] = []
     for f in changed:
         name = Path(f).name
@@ -140,14 +140,14 @@ def main() -> int:
         "--require-no-terraform",
         action="store_true",
         help=(
-            "Exit 1 if the diff touches any Atlantis project (hub or live) or raw "
+            "Exit 1 if the diff touches any Terraformer project (hub or live) or raw "
             "Terraform/IaC paths — used to gate `merge no apply`"
         ),
     )
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
-    doc = load_yaml(ATLANTIS_PATH)
+    doc = load_yaml(TERRAFORMER_PATH)
     projects = doc.get("projects") or []
     select_all = args.all
     changed: list[str] = []
@@ -182,7 +182,7 @@ def main() -> int:
     terraform_touch = bool(matrix) or bool(raw_hits)
 
     if args.require_no_terraform:
-        # For merge-no-apply: any Atlantis match (ignore applyable filter) + raw paths.
+        # For merge-no-apply: any Terraformer match (ignore applyable filter) + raw paths.
         all_projects = []
         for p in projects:
             if not project_modified(p, changed, select_all):
@@ -192,7 +192,7 @@ def main() -> int:
             names = ",".join(all_projects) if all_projects else "(none)"
             raw = ",".join(raw_hits[:20]) if raw_hits else "(none)"
             print(
-                "::error::Terraform/IaC changes detected — use `terraformer apply` (or `atlantis apply`), "
+                "::error::Terraform/IaC changes detected — use `terraformer apply`, "
                 f"not `merge no apply`. projects={names} raw={raw}",
                 file=sys.stderr,
             )
@@ -219,7 +219,7 @@ def main() -> int:
         Path(gh).open("a").write(text)
     print(text, end="")
     print(
-        f"Atlantis autoplan projects={result['count']}: "
+        f"Terraformer autoplan projects={result['count']}: "
         + ",".join(m["name"] for m in matrix),
         file=sys.stderr,
     )

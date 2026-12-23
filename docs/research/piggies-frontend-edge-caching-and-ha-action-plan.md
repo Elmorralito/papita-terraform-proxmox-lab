@@ -263,7 +263,7 @@ Changes are tracked in two open feature-branch PRs (not yet applied to AWS or `k
      -o jsonpath='{.status.parents[*].conditions}'
    ```
    Confirm `Accepted: True` before proceeding.
-3. Run `terraform plan` and `terraform apply` (or comment `atlantis apply` on PR `#140`) in `stacks/aws-edge/infra`:
+3. Run `terraform plan` and `terraform apply` (or comment `terraformer apply` on PR `#140`) in `stacks/aws-edge/infra`:
    ```bash
    cd stacks/aws-edge/infra
    export AWS_PROFILE=Proxmox-AWS-Agent AWS_REGION=us-east-2
@@ -288,7 +288,7 @@ Changes are tracked in two open feature-branch PRs (not yet applied to AWS or `k
 
 ### Phase 4 — Rollback Procedures
 
-- **CloudFront & Envoy (reverse Phase 3 order):** Revert `stacks/aws-edge/infra/{cloudfront.tf,locals.tf}` and run `terraform apply` / `atlantis apply` **before** reverting `piggies-public-static.yaml` (in-place distribution update; `prevent_destroy = true` prevents recreation). If a bad redirect or stale asset was cached, run a free invalidation: `aws cloudfront create-invalidation --distribution-id <ID> --paths "/*"`.
+- **CloudFront & Envoy (reverse Phase 3 order):** Revert `stacks/aws-edge/infra/{cloudfront.tf,locals.tf}` and run `terraform apply` / `terraformer apply` **before** reverting `piggies-public-static.yaml` (in-place distribution update; `prevent_destroy = true` prevents recreation). If a bad redirect or stale asset was cached, run a free invalidation: `aws cloudfront create-invalidation --distribution-id <ID> --paths "/*"`.
 - **Argo CD / Frontend:** `git revert` the `values.prod.image.yaml` or chart commit + manual sync in Argo CD UI (or `argocd app rollback piggies-prod`). If Argo CD must be detached temporarily, delete the `Application` with `--cascade=false` so live pods stay untouched.
 
 ---

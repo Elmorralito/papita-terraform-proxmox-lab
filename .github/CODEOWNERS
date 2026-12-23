@@ -5,7 +5,7 @@
 # CI, secrets handling and AWS/Terraform state access
 /.github/               @Elmorralito
 /.gitleaks.toml         @Elmorralito
-/atlantis.yaml          @Elmorralito
+/terraformer.yaml       @Elmorralito
 /envs/                  @Elmorralito
 /stacks/aws-*/          @Elmorralito
 /connectors/            @Elmorralito

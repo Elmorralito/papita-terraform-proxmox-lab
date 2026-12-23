@@ -30,7 +30,7 @@ locals {
     entry_node      = module.cluster_facts.entry_node
   })
 
-  # Hub S3 spoke_contract often lags cutovers (hub-lab is Atlantis plan-only).
+  # Hub S3 spoke_contract often lags cutovers (hub-lab is Terraformer plan-only).
   # Start from the fixture topology, overlay hub, then re-assert cutover invariants:
   # kube-vip ⇒ empty load_balancers; worker catalog always includes 01–05 definitions.
   k8s_hub = try(local.lab.k8s, {})

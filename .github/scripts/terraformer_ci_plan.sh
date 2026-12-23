@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GHA-native Atlantis autoplan for one project (see atlantis.yaml).
+# GHA-native Terraformer autoplan for one project (see terraformer.yaml).
 # Modes: MODE=fixture|hub|live|truenas
 #
 # Env: PROJECT_NAME, PROJECT_DIR, MODE, CLIENT_ID (optional for live)
@@ -11,10 +11,10 @@ set -euo pipefail
 
 ROOT="${GITHUB_WORKSPACE:-$(pwd)}"
 INFRA="${ROOT}/${PROJECT_DIR}"
-OUT="${ROOT}/${PROJECT_NAME}.atlantis-plan.txt"
+OUT="${ROOT}/${PROJECT_NAME}.terraformer-plan.txt"
 cd "$INFRA"
 
-echo "## Atlantis Plan 🏝"
+echo "## Terraformer Plan 🏝"
 echo "Project: \`${PROJECT_NAME}\`  ·  Dir: \`${PROJECT_DIR}\`  ·  Mode: \`${MODE}\`"
 echo
 
@@ -56,7 +56,7 @@ case "$MODE" in
     terraform plan -input=false -no-color -detailed-exitcode \
       -var='use_fixture=true' -var='use_remote_state=false' \
       $(tf_parallelism_args) \
-      -out=tfplan.atlantis 2>&1 | tee "$OUT"
+      -out=tfplan.terraformer 2>&1 | tee "$OUT"
     code=${PIPESTATUS[0]}
     set -e
     rm -f ci_backend_override.tf terraform.tfstate.ci terraform.tfstate.ci.backup
@@ -67,7 +67,7 @@ case "$MODE" in
     use_chosen_minio_endpoint
     terraform init -input=false -reconfigure -backend-config=backend.hcl
     set +e
-    terraform plan -input=false -no-color -detailed-exitcode -out=tfplan.atlantis 2>&1 | tee "$OUT"
+    terraform plan -input=false -no-color -detailed-exitcode -out=tfplan.terraformer 2>&1 | tee "$OUT"
     code=${PIPESTATUS[0]}
     set -e
     ;;
@@ -85,7 +85,7 @@ case "$MODE" in
     # shellcheck disable=SC2046
     terraform plan -input=false -no-color -detailed-exitcode \
       $(tf_parallelism_args) \
-      -out=tfplan.atlantis 2>&1 | tee "$OUT"
+      -out=tfplan.terraformer 2>&1 | tee "$OUT"
     code=${PIPESTATUS[0]}
     set -e
     ;;
@@ -100,7 +100,7 @@ case "$MODE" in
     set +e
     terraform plan -input=false -no-color -detailed-exitcode \
       -var=adopt=true \
-      -out=tfplan.atlantis 2>&1 | tee "$OUT"
+      -out=tfplan.terraformer 2>&1 | tee "$OUT"
     code=${PIPESTATUS[0]}
     set -e
     ;;
@@ -112,11 +112,11 @@ esac
 
 # 0=no-diff, 2=diff — both OK for plan; 1=error
 if [[ "$code" -eq 1 ]]; then
-  echo "::error::Atlantis plan failed for ${PROJECT_NAME}"
+  echo "::error::Terraformer plan failed for ${PROJECT_NAME}"
   exit 1
 fi
 
-/bin/bash "${ROOT}/.github/scripts/tfplan_apply_dry_run.sh" tfplan.atlantis
+/bin/bash "${ROOT}/.github/scripts/tfplan_apply_dry_run.sh" tfplan.terraformer
 echo
-echo "Plan exit ${code} (0=no-diff, 2=diff). Next: comment \`terraformer apply\` or \`atlantis apply\` (use \`atlantis apply\` until the apply parser is on main; or \`merge no apply\` if no TF/IaC)."
+echo "Plan exit ${code} (0=no-diff, 2=diff). Next: comment \`terraformer apply\` (or \`merge no apply\` if no TF/IaC)."
 exit 0

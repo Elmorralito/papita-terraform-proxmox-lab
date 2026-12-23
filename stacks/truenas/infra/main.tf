@@ -1,4 +1,4 @@
-# Adoption of live TrueNAS objects, applied through GitHub Atlantis. Pools stay
+# Adoption of live TrueNAS objects, applied through GitHub Terraformer. Pools stay
 # data sources so this stack cannot recreate or destroy them. Apps, disks,
 # and PVE NFS storage IDs stay out of this stack. Every NAS dataset, NFS
 # share, replica, ISO split job, scrub, and periodic snapshot task this lab
@@ -17,7 +17,7 @@
 #   NFS shares 5-8 still export the main_data_storage paths
 #   NFS shares 9-11 export the USB CT, OCI, and ISO datasets
 #   k8s-csi is not replicated; Kubernetes is being decommissioned
-# Apply only after a human reviews the Atlantis PR plan and comments apply.
+# Apply only after a human reviews the Terraformer PR plan and comments apply.
 # Dataset import uses provider 1.6.2: 1.11 guid lookup fails on TrueNAS 25.04.
 # Re-import is required after the 2026-12-22 recreate: share and scrub IDs changed.
 # PVE remounts media, ISO, and OCI onto the USB export paths; that remount is
