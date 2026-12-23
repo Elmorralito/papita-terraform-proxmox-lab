@@ -23,6 +23,7 @@ on:
       - "connectors/stacks.registry.yaml"
       - "connectors/clients.registry.yaml"
       - "terraformer.yaml"
+      - "atlantis.yaml" # cutover shim; remove with the symlink
       - "policy/**"
       - "stacks/**/.papita/iac.yaml"
       - ".github/workflows/terraform.yml"
@@ -57,6 +58,7 @@ on:
       - "connectors/stacks.registry.yaml"
       - "connectors/clients.registry.yaml"
       - "terraformer.yaml"
+      - "atlantis.yaml" # cutover shim; remove with the symlink
       - "policy/**"
       - "stacks/**/.papita/iac.yaml"
       - ".github/workflows/terraform.yml"

@@ -5,6 +5,8 @@
 This lab uses **GitHub Actions** for Terraformer plan/apply. Config lives in
 root [`terraformer.yaml`](../terraformer.yaml).
 
+> **Cutover shim:** root `atlantis.yaml` is a symlink to `terraformer.yaml`. The apply workflow still on `main` reads that old name. Delete the symlink in a follow-up after this change is on `main`.
+
 | Piece                   | Role                                                                         |
 | ----------------------- | ---------------------------------------------------------------------------- |
 | `terraformer-plan.yml`  | Automatic plan on PR / TF path changes                                       |
