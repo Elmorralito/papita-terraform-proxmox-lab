@@ -1,9 +1,10 @@
 # Hub strategy: Kubernetes to Compose-on-Proxmox guests
 
-> **Status: in progress** (drafted 2026-12-18; live read 2026-12-23 01:05 UTC). H0 facts and
-> node-2 HA membership are applied (PR #154). P-1 NAS pool recreate and USB landing are live;
-> TrueNAS Terraform that tracks that landing merged in PR #156; apply skipped that stack, so the `pve` dataset and host ACLs are not live. H1 module inputs
-> landed in PR #148 and still need live zero-diff proof. H2–H6 have not started. It is the
+> **Status: in progress** (drafted 2026-12-18; live read 2026-12-24 00:46 UTC). H0 facts and
+> node-2 HA membership are applied (PR #154). Cluster is 5/5 after pve-005. NAS `pve` share and
+> host ACLs are live. H1 module inputs landed in PR #148; `pve-firewall`, `pve-access` and
+> `compose-guest` stubs exist with `manage=false`. Live zero-diff plans still need CI.
+> H2–H6 have not started. It is the
 > "separate hub plan" that section 9 and the `hub-handoff` item of the cross-repo plan
 > (`docs/architecture/compose-pve-delivery-plan.md` in papita-project-framework, PR #5) call for.
 > Placeholders follow that plan: `node-1`..`node-4`, `CT-PG`, `CT-MON`, `CT-RUNNER`, `CT-SYNC`,
@@ -129,10 +130,9 @@ without the previous exit gate.
 
 ### Phase H0: reconcile facts (applied; PR #154)
 
-Status: live 2026-12-23 01:05 UTC. Four nodes online, quorate, QDevice connected, HA freeze,
-node-2 in HA affinity. `modules/cluster-facts` TrueNAS host matches the live NAS
-address used by PVE NFS. Remaining H0: live zero-diff plans for the existing
-stacks, and P-1 items in the lab checklist.
+Status: live 2026-12-24 00:46 UTC. Five nodes online, quorate, QDevice connected, HA freeze.
+Remaining H0: live zero-diff plans for the existing stacks, SMART/SMTP, G0, and the
+Sunday Cloud Backup copy.
 
 1. Confirm live membership, vote count, HA state and free RAM per node through the Proxmox MCP
    (read tools only).
@@ -160,9 +160,9 @@ stacks, and P-1 items in the lab checklist.
    Open design item: replacing a CT because only `ostemplate` changed is almost never wanted.
    Adding `ignore_changes = [operating_system]` to `lxc-guest` for all callers would encode that
    (section 7a), but it changes semantics for existing guests, so it needs its own approval.
-3. New `pve-firewall` and `compose-guest` modules; `manage=false` stubs first, like the existing
-   pattern. `compose-guest` takes a pinned `guest_template` and sets `ignore_changes` on
-   `operating_system` (section 7a).
+3. New `pve-firewall`, `pve-access` and `compose-guest` modules; `manage=false` stubs first.
+   Local 2026-12-24: stub tests pass. `compose-guest` takes a pinned `guest_template`.
+   `ignore_changes` on `operating_system` stays a separate approval.
    3b. **Template spike (one throwaway guest, sandbox VMID band):** build the golden template, create a
    guest from it, prove Docker-in-LXC (`nesting,keyctl`), ssm-sync ordering before Docker, and a
    reconcile dry run; destroy the guest. The real image is built only after this passes.
