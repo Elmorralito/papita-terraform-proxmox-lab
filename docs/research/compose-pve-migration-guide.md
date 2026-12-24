@@ -11,13 +11,16 @@
 > **Out of scope (2026-12-21):** Piggies preprod. Do not create `CT-PREPROD`. Ignore the existing
 > K8s preprod environment until P5.
 >
-> **Current state (live read 2026-12-24 00:46 UTC):** P-1 / H0 is open. The cluster is 5/5,
-> quorate, QDevice connected, HA `shutdown_policy=freeze`. Guests `CT-PG`, `CT-MON`, `CT-RUNNER`,
-> `CT-SYNC`, CT 234 and the three K8s VMs are running. No Compose app, edge, or Hatchet guest
-> exists. HA NFS guest disks use `main_data_storage/pve` (share 12) with host ACLs. USB shares
-> 9-11 remain. Logs stay on `main_data_storage/logs`. Root share 5 stays for K8s CSI until P5.
-> Unmanaged dataset `config-restore-drill` is still present. P0 shipped in the framework;
-> P1 through P5 have not started. H1 stubs exist with `manage=false`.
+> **Current state (live read 2026-12-24 01:07 UTC):** P-1 / H0 is open. The cluster is 5/5,
+> quorate, QDevice connected, HA `shutdown_policy=freeze`. Each node has one quorum vote.
+> Guests `CT-PG`, `CT-MON`, `CT-RUNNER`, `CT-SYNC`, CT 234 and the three K8s VMs are running.
+> No Compose app, edge, or Hatchet guest exists. HA NFS guest disks use `main_data_storage/pve`
+> (share 12) with host ACLs that include all five PVE nodes. USB shares 9-11 remain. Logs stay
+> on `main_data_storage/logs`. Root share 5 stays for K8s CSI until P5. Unmanaged dataset
+> `config-restore-drill` is still present. P0 shipped in the framework as v0.4.0; P1 through P5
+> have not started. H1 stubs exist with `manage=false`. PR plans skip S3 state.
+> 2026-12-24 `plan-live` on `main` (manage=true) showed no changes for `misc-core`,
+> `k8s-ha` and `k8s-monitor`.
 > Operator checklist: `docs/compose-pve-stabilize.md` in `papita-proxmox-lab`.
 
 ## 1. The target in one picture
@@ -43,17 +46,17 @@ Rules that never change:
 
 ## 2. Where we are, and what is left in P-1
 
-Live 2026-12-23 03:00 UTC. Use this table before the first-week list.
+Live 2026-12-24 01:07 UTC. Use this table before the first-week list.
 
-| Area               | Done                                                                                                                                                                                                                                  | Still open                                                                                                                                                      |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cluster / HA       | 4/4 online, quorate, QDevice connected, freeze, node-2 in HA affinity, LRM idle on node-2                                                                                                                                             | Nightly sleep still suspended until G0; QDevice vote count still needs `pvecm status`                                                                           |
-| Guests             | Seven core/K8s guests running; Compose / edge / Hatchet absent                                                                                                                                                                        | Move `CT-RUNNER` and other NFS rootfs guests to `local-lvm` after an approved plan                                                                              |
-| NAS pools          | `core-components` ONLINE stripe; `main_data_storage` ONLINE internal 1.8 TiB mirror; `usb_snapshots` ONLINE USB 3.6 TiB mirror with ISO/CT/OCI children and snapshot replicas                                                         | HA capacity is now ~1.8 TiB; leftover main CT/OCI datasets remain until PVE remount                                                                             |
-| NFS                | Shares 5-8 export `/mnt/main_data_storage` and children; PVE still mounts those paths. USB shares 9-11 exist. Guest disks remain on the pool root at 128K. Shares still allow the lab `/16` with `maproot` root/root                  | Terraform now declares `main_data_storage/pve` plus host ACLs. Live apply, `truenas-nfs-pve`, disk moves, and root-export retirement still need a reviewed plan |
-| Terraform          | PR #156 merged `stacks/truenas/infra` HCL that adopts USB datasets, replication, ISO share/cron, snapshot tasks, `pve` dataset, and host ACLs                                                                                         | Atlantis apply of PR #156 skipped TrueNAS; this stack still needs a reviewed plan and apply                                                                     |
-| Snapshots / copies | Weekly scrubs 1/3/4 exist; staging dataset `core-components/nas-recreate-20261222` remains; live snapshot tasks restored for core weekly, main 8-hour/daily/weekly, logs daily/weekly; USB snapshot replicas finished their first run | Off-box/S3 copies and restore drill still open                                                                                                                  |
-| Later phases       | Direction locked: Compose on PVE, preprod skipped                                                                                                                                                                                     | Spike, P0 framework release, P1 guests, P2/P4 cutovers, P5 retire                                                                                               |
+| Area               | Done                                                                                                                                                                    | Still open                                                                                                           |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Cluster / HA       | 5/5 online, quorate, QDevice connected, freeze, one vote per node, idle LRMs on `pve-002` and `pve-005`                                                                 | Nightly sleep stays suspended until G0                                                                               |
+| Guests             | Core CTs 230-233, CT 234, and the three K8s VMs running; Compose / edge / Hatchet absent. Guest disks sit on `truenas-nfs-pve`                                          | Root NFS share 5 stays until `k8s-csi` no longer needs it                                                            |
+| NAS pools          | `core-components`, `main_data_storage` (internal 1.8 TiB mirror) and `usb_snapshots` ONLINE                                                                             | Unmanaged `config-restore-drill` remains; destroy needs a NAS-write yes                                              |
+| NFS                | Shares 5, 8-12 use host ACLs for the five PVE nodes; share 5 also allows the K8s workers                                                                                | Retire the root export after CSI is gone                                                                             |
+| Terraform          | TrueNAS stack applied; pve-005 NFS ACL apply completed on PR #177. 2026-12-24 `plan-live` on `main` showed no guest changes for `misc-core`, `k8s-ha` and `k8s-monitor` | Hub-lab state is output-only stale (`last_verified` 2026-09-23). Terraformer live plan still defaults `manage=false` |
+| Snapshots / copies | Snapshot tasks restored; USB replicas succeeding; Postgres restore drill passed; 7-day capture started 2026-12-23 18:10 UTC                                             | Sunday Cloud Backup, SMART/SMTP, G0 sign-off, secrets copy                                                           |
+| Later phases       | Direction locked: Compose on PVE, preprod skipped; P0 framework v0.4.0 shipped                                                                                          | Spike, P1 guests, P2/P4 cutovers, P5 retire                                                                          |
 
 First-week items that are already done: H0 facts merge and node-2 HA membership (PR #154). Still
 do the P-1 blockers in section 3 before the spike.
@@ -66,8 +69,8 @@ Do these in order. None of them changes a live guest.
    inputs. Merge with `merge no apply`.
 2. **Confirm cluster facts, read-only.** `pvecm status`, HA status, free RAM per node. Confirm
    the node-2 address that H0 assumed. Record the date in `last_verified`.
-3. **Let Terraformer plan the existing stacks** on the PR and confirm zero guest changes. This is the
-   live zero-diff check that the offline comparison cannot replace.
+3. **Plan the existing stacks on `main`** (`workflow_dispatch` of `terraform.yml`) and confirm zero
+   guest changes. PR live plans skip S3 state, so they cannot replace this check.
 4. **Close the P-1 items that block everything else** (section 3, step P-1).
 5. **Run the spike** (section 4) before building any app guest.
 
@@ -80,9 +83,9 @@ document (H) and the delivery plan (P).
 
 | #   | Task                                                                                                                                                                                                                                                                                                                                                                                                                    | Repo      | Gate                                                              |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------- |
-| 1   | Confirm 4-node membership, votes, HA state, capacity (read-only MCP)                                                                                                                                                                                                                                                                                                                                                    | hub       | none (read-only)                                                  |
+| 1   | Confirm 5-node membership, votes, HA state, capacity (read-only MCP). 2026-12-24: five nodes, one vote each, QDevice connected                                                                                                                                                                                                                                                                                          | hub       | none (read-only)                                                  |
 | 2   | Merge the H0 facts change; live plan shows zero guest diffs                                                                                                                                                                                                                                                                                                                                                             | hub       | Terraformer plan, approval                                        |
-| 3   | Move CT-RUNNER and other core guest roots to node-local `local-lvm` (NAS tier 0)                                                                                                                                                                                                                                                                                                                                        | hub       | approved plan                                                     |
+| 3   | Core guest roots moved to `truenas-nfs-pve` (done 2026-12-23). Node-local `local-lvm` was not the chosen placement                                                                                                                                                                                                                                                                                                      | hub       | done                                                              |
 | 3b  | NAS pool roles (done live 2026-12-22): HA NFS stays off `core-components`. `main_data_storage` is the internal 1.8 TiB mirror and still holds HA NFS plus `k8s-csi`. `usb_snapshots` is the USB 3.6 TiB pool with ISO/CT/OCI children and shares 9-11. Does not replace tier 1                                                                                                                                          | lab, ops  | done (destroy/recreate after NAS-write yes)                       |
 | 3c  | USB landing zone: `stacks/truenas/infra` adopts USB ISO/CT/OCI datasets, snapshot replica datasets, local snapshot replication, USB shares 9-11, the ISO split cron, and periodic snapshot tasks. Logs stay on `main_data_storage`. PVE media and ISO mount USB. This change retires the old main CT and OCI datasets and shares 6-7 on apply; share 8 keeps exporting logs from main. Apply only after a reviewed plan | lab, ops  | Terraformer plan/apply after human review                         |
 | 3d  | Dedicated `main_data_storage/pve` dataset (64K) and NFS host ACLs are declared in `stacks/truenas/infra`. Live guest disks are on PVE storage `truenas-nfs-pve`. Retire the root export once `k8s-csi` no longer depends on it                                                                                                                                                                                          | lab, ops  | Terraformer plan/apply after human review; disk moves in a window |
@@ -93,15 +96,15 @@ document (H) and the delivery plan (P).
 
 Rollback: revert the PR. No live resources change in this phase.
 
-### H1: Module hardening (done in PR #148, needs live proof)
+### H1: Module hardening (done in PR #148; live proof 2026-12-24)
 
-| #   | Task                                                                                       | Gate                     |
-| --- | ------------------------------------------------------------------------------------------ | ------------------------ |
-| 1   | `lxc-guest` and `qemu-guest` inputs (`keyctl`, `max_relocate`, `startup`, keys, HA values) | done, offline tests pass |
-| 2   | Live plans for every existing stack show zero changes                                      | Terraformer              |
-| 3   | New `pve-firewall` module (security groups, IP sets), as `manage=false` stubs first        | PR, plan                 |
-| 4   | New `pve-access` module: pools, groups, roles, ACLs, one scoped token per environment      | PR, plan                 |
-| 5   | New `compose-guest` profile over the guest modules, pinned golden template                 | PR, plan                 |
+| #   | Task                                                                                                                                         | Gate                     |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| 1   | `lxc-guest` and `qemu-guest` inputs (`keyctl`, `max_relocate`, `startup`, keys, HA values)                                                   | done, offline tests pass |
+| 2   | Live plans for every existing stack show zero changes. 2026-12-24 `plan-live` on `main`: `misc-core`, `k8s-ha`, `k8s-monitor` had no changes | done (plan-live)         |
+| 3   | New `pve-firewall` module (security groups, IP sets), as `manage=false` stubs first                                                          | PR, plan                 |
+| 4   | New `pve-access` module: pools, groups, roles, ACLs, one scoped token per environment                                                        | PR, plan                 |
+| 5   | New `compose-guest` profile over the guest modules, pinned golden template                                                                   | PR, plan                 |
 
 ### Spike (before any app guest)
 

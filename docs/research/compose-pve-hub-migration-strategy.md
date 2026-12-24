@@ -1,10 +1,10 @@
 # Hub strategy: Kubernetes to Compose-on-Proxmox guests
 
-> **Status: in progress** (drafted 2026-12-18; live read 2026-12-24 00:46 UTC). H0 facts and
+> **Status: in progress** (drafted 2026-12-18; live read 2026-12-24 01:07 UTC). H0 facts and
 > node-2 HA membership are applied (PR #154). Cluster is 5/5 after pve-005. NAS `pve` share and
 > host ACLs are live. H1 module inputs landed in PR #148; `pve-firewall`, `pve-access` and
-> `compose-guest` stubs exist with `manage=false`. Live zero-diff plans still need CI.
-> H2–H6 have not started. It is the
+> `compose-guest` stubs exist with `manage=false`. 2026-12-24 `plan-live` on `main`
+> showed no changes for `misc-core`, `k8s-ha` and `k8s-monitor`. H2–H6 have not started. It is the
 > "separate hub plan" that section 9 and the `hub-handoff` item of the cross-repo plan
 > (`docs/architecture/compose-pve-delivery-plan.md` in papita-project-framework, PR #5) call for.
 > Placeholders follow that plan: `node-1`..`node-4`, `CT-PG`, `CT-MON`, `CT-RUNNER`, `CT-SYNC`,
@@ -130,9 +130,9 @@ without the previous exit gate.
 
 ### Phase H0: reconcile facts (applied; PR #154)
 
-Status: live 2026-12-24 00:46 UTC. Five nodes online, quorate, QDevice connected, HA freeze.
-Remaining H0: live zero-diff plans for the existing stacks, SMART/SMTP, G0, and the
-Sunday Cloud Backup copy.
+Status: live 2026-12-24 01:07 UTC. Five nodes online, quorate, QDevice connected, HA freeze,
+one vote per node. Live `plan-live` on `main` showed no guest changes. Remaining H0:
+SMART/SMTP, G0, and the Sunday Cloud Backup copy.
 
 1. Confirm live membership, vote count, HA state and free RAM per node through the Proxmox MCP
    (read tools only).
@@ -155,8 +155,8 @@ Sunday Cloud Backup copy.
    Evidence: `terraform test` with a mocked provider, 3 runs in `lxc-guest` and 2 in `qemu-guest`
    (defaults unchanged, new inputs applied, negative `max_relocate` rejected), all passing;
    `validate` passes on both modules, on `k8s-monitor` and `misc-core` modules and on the four stacks
-   that call them; READMEs regenerated with `terraform-docs`. Still to confirm in CI: `plan-live`
-   per stack shows no guest diff.
+   that call them; READMEs regenerated with `terraform-docs`. 2026-12-24 `plan-live` on
+   `main` showed no guest diff for `misc-core`, `k8s-ha` and `k8s-monitor`. PR plans skip S3 state.
    Open design item: replacing a CT because only `ostemplate` changed is almost never wanted.
    Adding `ignore_changes = [operating_system]` to `lxc-guest` for all callers would encode that
    (section 7a), but it changes semantics for existing guests, so it needs its own approval.
@@ -357,7 +357,7 @@ template CT to clone and keep in sync (app guests are on node-local `local-lvm`)
 - `papita doctor secrets` and `papita doctor project` green; gitleaks green.
 - Firewall negative tests (forbidden source cannot reach app ports; RFC1918 egress blocked except
   the allowed services) before any route flip.
-- Read-only MCP checks before and after each apply: `pve_cluster_health` 4/4 (or 3/3 per D1),
+- Read-only MCP checks before and after each apply: `pve_cluster_health` 5/5,
   `pve_get_ha_status` without `error`, `freeze` or `migrate`.
 - Smoke through CloudFront and LAN after each edge or relay change; compare with the 7-day
   baseline from P-1 step 5.
