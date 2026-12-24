@@ -134,13 +134,9 @@ terraform plan -var='use_fixture=false' -var='use_remote_state=true'
 1. Fix `PVE_HOST` and `TRUENAS_API_KEY` in `~/.cursor/mcp.json`.
 2. Confirm with proxmox-ve + truenas MCP.
 3. Diff against `modules/cluster-facts/main.tf`.
-4. Update locals if needed; then:
-
-```bash
-cd envs/lab
-terraform apply -var='live_reconciled=true' -var='last_verified=YYYY-MM-DD'
-# or copy terraform.tfvars.example → terraform.tfvars
-```
+4. Update locals if needed. Hub-lab stays Terraformer plan-only, so record the date in
+   `modules/cluster-facts` `last_verified` (git is the source of truth). Spokes overlay that
+   git date over hub S3 state. Do not apply hub-lab just to refresh `last_verified`.
 
 ## Non-goals (stay in ops repo)
 

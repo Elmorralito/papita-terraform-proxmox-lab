@@ -70,7 +70,9 @@ or a follow-up PR (the failure comment links the Actions run).
 3. Workflow acks, waits for CI, refuses if Terraform/IaC is in the diff, then merges and deletes the branch.
    Note: `terraformer-apply.yml` runs from **`main`** — gate-policy fixes only apply after that file is on `main`.
 
-Hub project (`hub-lab`) is **plan-only** (no live guest apply). Live spokes today:
+Hub project (`hub-lab`) is **plan-only** (no live guest apply). Git `modules/cluster-facts`
+`last_verified` is the recorded verify date; spokes overlay it and do not wait on a hub-lab apply.
+Live spokes today:
 `misc-core`, `k8s-ha`, `k8s-monitor`. TrueNAS (`truenas`) is also applyable via
 `terraformer apply` on `papita-lab`.
 Cross-repo clients still use `dispatch-apply.yml`.
