@@ -22,8 +22,9 @@ locals {
     : jsonencode(data.terraform_remote_state.papita_lab[0].outputs.spoke_contract)
   )
   lab = merge(local.contract, {
-    nodes    = module.cluster_facts.nodes
-    ha_nodes = module.cluster_facts.ha.nodes
+    nodes         = module.cluster_facts.nodes
+    ha_nodes      = module.cluster_facts.ha.nodes
+    last_verified = module.cluster_facts.meta.last_verified
   })
 }
 

@@ -28,6 +28,7 @@ locals {
     ha_nodes        = module.cluster_facts.ha.nodes
     entry_node      = module.cluster_facts.entry_node
     ha_disk_storage = module.cluster_facts.ha.shared_disk_storage_id
+    last_verified   = module.cluster_facts.meta.last_verified
   })
 
   # PR sandbox: isolate from production guests (docs/SANDBOX-PR-APPLY.md).
