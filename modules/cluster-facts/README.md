@@ -28,7 +28,7 @@ No resources.
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_architecture_source"></a> [architecture\_source](#input\_architecture\_source) | Human-readable pointer to the ops architecture doc this module encodes. | `string` | `"papita-proxmox-lab/docs/ARCHITECTURE.md (snapshot 2026-12-04)"` | no |
-| <a name="input_last_verified"></a> [last\_verified](#input\_last\_verified) | Date of last live confirm (docs or MCP). Update after Tailscale/MCP reconcile. | `string` | `"2026-12-04"` | no |
+| <a name="input_last_verified"></a> [last\_verified](#input\_last\_verified) | Date of last live confirm (docs or MCP). Update after Tailscale/MCP reconcile. | `string` | `"2026-12-24"` | no |
 | <a name="input_live_reconciled"></a> [live\_reconciled](#input\_live\_reconciled) | True only after MCP/docs reconcile. Keep false until re-confirmed. | `bool` | `true` | no |
 
 ## Outputs
