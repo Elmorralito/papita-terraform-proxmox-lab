@@ -89,5 +89,6 @@ output "spoke_contract" {
     k8s              = local.k8s
     # infra 100–199 remains reserved by convention (OPA policy also guards 100/101); CT 232 is tracked in unmanaged_guests.
     live_reconciled = var.live_reconciled
+    last_verified   = var.last_verified
   }
 }
