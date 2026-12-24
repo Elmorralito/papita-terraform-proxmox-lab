@@ -11,15 +11,13 @@
 > **Out of scope (2026-12-21):** Piggies preprod. Do not create `CT-PREPROD`. Ignore the existing
 > K8s preprod environment until P5.
 >
-> **Current state (live read 2026-12-23 03:00 UTC):** P-1 is open. The cluster is 4/4, quorate,
-> QDevice connected, HA `shutdown_policy=freeze`. Guests `CT-PG`, `CT-MON`, `CT-RUNNER`, `CT-SYNC`
-> and the three K8s VMs are running. No Compose app, edge, or Hatchet guest exists. Node-2 is a
-> full HA member. HA NFS still sits on `main_data_storage`. That pool is now the internal 1.8 TiB
-> mirror; `usb_snapshots` is the USB 3.6 TiB mirror with ISO/CT/OCI children, snapshot replica
-> datasets, and USB shares 9-11. Logs stay on `main_data_storage/logs`. Snapshot replication tasks
-> `usb-core-components`, `usb-main-data-storage`, and `usb-logs` are live. PR #156 merged the
-> TrueNAS HCL; apply skipped that stack, so `main_data_storage/pve` and host ACLs are not live.
-> PVE still mounts shares 6-8. P0 through P5 have not started.
+> **Current state (live read 2026-12-24 00:46 UTC):** P-1 / H0 is open. The cluster is 5/5,
+> quorate, QDevice connected, HA `shutdown_policy=freeze`. Guests `CT-PG`, `CT-MON`, `CT-RUNNER`,
+> `CT-SYNC`, CT 234 and the three K8s VMs are running. No Compose app, edge, or Hatchet guest
+> exists. HA NFS guest disks use `main_data_storage/pve` (share 12) with host ACLs. USB shares
+> 9-11 remain. Logs stay on `main_data_storage/logs`. Root share 5 stays for K8s CSI until P5.
+> Unmanaged dataset `config-restore-drill` is still present. P0 shipped in the framework;
+> P1 through P5 have not started. H1 stubs exist with `manage=false`.
 > Operator checklist: `docs/compose-pve-stabilize.md` in `papita-proxmox-lab`.
 
 ## 1. The target in one picture
