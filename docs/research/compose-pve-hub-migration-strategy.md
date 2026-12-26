@@ -3,8 +3,9 @@
 > **Status: in progress** (drafted 2026-12-18; live read 2026-12-26 20:59 UTC). H0 facts and
 > node-2 HA membership are applied (PR #154). Cluster is 5/5 after pve-005. NAS `pve` share and
 > host ACLs are live. H1 module inputs landed in PR #148; `pve-firewall`, `pve-access` and
-> `compose-guest` stubs exist with `manage=false`. 2026-12-24 `plan-live` on `main` and
-> PR #181 apply showed no guest changes. Config Cloud Backup already wrote S3. H2–H6 have not started. It is the
+> `compose-guest` stubs exist with `manage=false`. 2026-12-24 and 2026-12-26 `plan-live` on `main`
+> showed no guest changes (post-recovery: Actions run 52011190829). Config Cloud Backup already wrote S3.
+> H2–H6 have not started. It is the
 > "separate hub plan" that section 9 and the `hub-handoff` item of the cross-repo plan
 > (`docs/architecture/compose-pve-delivery-plan.md` in papita-project-framework, PR #5) call for.
 > Placeholders follow that plan: `node-1`..`node-4`, `CT-PG`, `CT-MON`, `CT-RUNNER`, `CT-SYNC`,
@@ -132,11 +133,12 @@ without the previous exit gate.
 
 Status: live 2026-12-26 20:59 UTC. Five nodes online, quorate, QDevice connected, HA freeze,
 one vote per node. Core guests and the three K8s VMs are running after the reboot recovery.
-Live `plan-live` and PR #181 apply on 2026-12-24 showed no guest changes. Config Cloud
-Backup already wrote `truenas-config/` (newest object 2026-12-24 00:04:50 UTC). Disks ONLINE.
-Remaining H0 follow-ups: SMTP ([issue 168](https://github.com/Elmorralito/papita-terraform-proxmox-lab/issues/168)),
-and confirm whether scratch dataset `config-restore-drill` is gone. Hub-lab stays plan-only;
-spokes read `last_verified` from git cluster-facts (2026-12-26).
+Live `plan-live` on 2026-12-24 and post-recovery 2026-12-26 (Actions run 52011190829) showed no guest
+changes. Config Cloud Backup already wrote `truenas-config/` (newest object 2026-12-24 00:04:50 UTC).
+Disks ONLINE. Scratch dataset `config-restore-drill` was absent from the 2026-12-26 inventory.
+SMTP ([issue 168](https://github.com/Elmorralito/papita-terraform-proxmox-lab/issues/168)) is deferred
+until post-migration follow-ups. Hub-lab stays plan-only; spokes read `last_verified` from git
+cluster-facts (2026-12-26).
 7-day baseline close is deferred to a later phase.
 
 1. Confirm live membership, vote count, HA state and free RAM per node through the Proxmox MCP
@@ -160,7 +162,7 @@ spokes read `last_verified` from git cluster-facts (2026-12-26).
    Evidence: `terraform test` with a mocked provider, 3 runs in `lxc-guest` and 2 in `qemu-guest`
    (defaults unchanged, new inputs applied, negative `max_relocate` rejected), all passing;
    `validate` passes on both modules, on `k8s-monitor` and `misc-core` modules and on the four stacks
-   that call them; READMEs regenerated with `terraform-docs`. 2026-12-24 `plan-live` on
+   that call them; READMEs regenerated with `terraform-docs`. 2026-12-24 and 2026-12-26 `plan-live` on
    `main` showed no guest diff for `misc-core`, `k8s-ha` and `k8s-monitor`. PR plans skip S3 state.
    Design item closed 2026-12-26: **reject** `ignore_changes = [operating_system]` on `lxc-guest`.
    `main` tracks `operating_system` (template + OS type). An `ostemplate` pin change must show in
