@@ -106,6 +106,7 @@ Rollback: revert the PR. No live resources change in this phase.
 | 3   | New `pve-firewall` module (security groups, IP sets), as `manage=false` stubs first                                                          | PR, plan                 |
 | 4   | New `pve-access` module: pools, groups, roles, ACLs, one scoped token per environment                                                        | PR, plan                 |
 | 5   | New `compose-guest` profile over the guest modules, pinned golden template                                                                   | PR, plan                 |
+| 6   | `ignore_changes` on `lxc-guest` `operating_system`: rejected 2026-12-26; `main` tracks template and OS type changes                          | decision recorded        |
 
 ### Spike (before any app guest)
 

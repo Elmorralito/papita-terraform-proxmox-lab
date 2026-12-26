@@ -4,7 +4,7 @@ Thin Compose guest profile over `lxc-guest` or `qemu-guest`.
 
 Stub by default (`manage=false`). LXC guests get `nesting` and `keyctl`. HA is restart-in-place (`max_relocate=0`) with `power-*` and `fw-*` tags. Bootstrap stays in the golden template.
 
-`ignore_changes` on `operating_system` is not set here. Changing that on `lxc-guest` needs a separate approval.
+`lxc-guest` tracks `operating_system`. `ignore_changes` on that block is rejected so template pin changes stay visible in the Terraform plan.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
