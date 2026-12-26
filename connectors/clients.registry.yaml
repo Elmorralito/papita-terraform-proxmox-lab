@@ -60,3 +60,15 @@ clients:
     ostemplate: truenas-nfs-media:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst
     apply_manage: true
     prefer_apply_after_plan: false
+
+  # Throwaway H1 compose-agents spike. Default apply_manage=false so dispatch-apply
+  # without an override destroys the sandbox guest instead of recreating it.
+  spike-compose-agents:
+    repository: Elmorralito/papita-terraform-proxmox-lab
+    env: lab
+    working_directory: stacks/spike-compose-agents/infra
+    manifest: stacks/spike-compose-agents/.papita/iac.yaml
+    guest_kind: lxc
+    ostemplate: truenas-nfs-media:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst
+    apply_manage: false
+    prefer_apply_after_plan: false
