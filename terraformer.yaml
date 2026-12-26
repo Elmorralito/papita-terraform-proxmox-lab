@@ -83,9 +83,16 @@ projects:
   - name: spike-compose-agents
     dir: stacks/spike-compose-agents/infra
     terraform_version: v1.11.4
-    # On demand only: needs `-var sandbox_pr=<n>`; throwaway guest, destroyed after the spike.
+    # Throwaway sandbox guest (default sandbox_pr=1). Plan with manage=true, apply only
+    # after approval, then destroy with manage=false in a second approved apply.
     autoplan:
-      enabled: false
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+        - "backend.hcl.example"
+        - "../../../modules/cluster-facts/**/*.tf"
+        - "../../../modules/lxc-guest/**/*.tf"
     workflow: papita-spoke-live
     apply_requirements: [mergeable]
 
