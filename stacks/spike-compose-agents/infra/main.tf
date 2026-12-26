@@ -1,7 +1,7 @@
 /**
  * Throwaway guest for the app-delivery spike (docs/research/compose-gitops-agent-spike.md).
  * Sandbox band only, node-local storage, no HA, destroyed after the spike.
- * manage=false (default) creates nothing.
+ * manage=false (default) creates nothing. First spike uses the stock Debian 13 vztmpl.
  */
 
 module "cluster_facts" {
