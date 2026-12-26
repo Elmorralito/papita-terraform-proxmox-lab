@@ -162,12 +162,15 @@ and scratch dataset destroy (NAS-write yes). Hub-lab stays plan-only; spokes rea
    `validate` passes on both modules, on `k8s-monitor` and `misc-core` modules and on the four stacks
    that call them; READMEs regenerated with `terraform-docs`. 2026-12-24 `plan-live` on
    `main` showed no guest diff for `misc-core`, `k8s-ha` and `k8s-monitor`. PR plans skip S3 state.
-   Open design item: replacing a CT because only `ostemplate` changed is almost never wanted.
-   Adding `ignore_changes = [operating_system]` to `lxc-guest` for all callers would encode that
-   (section 7a), but it changes semantics for existing guests, so it needs its own approval.
+   Design item closed 2026-12-26: **reject** `ignore_changes = [operating_system]` on `lxc-guest`.
+   `main` tracks `operating_system` (template + OS type). An `ostemplate` pin change must show in
+   the Terraform plan; `ignore_changes` would hide that replacement. Accidental recreate is stopped
+   by reviewing the plan, not by ignoring the block. `lxc-guest` stays without that lifecycle rule.
+   `misc-core` keeps its own `operating_system` ignore for CT-PG import safety; that is a different
+   module and is unchanged.
 3. New `pve-firewall`, `pve-access` and `compose-guest` modules; `manage=false` stubs first.
    Local 2026-12-24: stub tests pass. `compose-guest` takes a pinned `guest_template`.
-   `ignore_changes` on `operating_system` stays a separate approval.
+   `ignore_changes` on `operating_system` is rejected; plans on `main` keep tracking the block.
    3b. **Template spike (one throwaway guest, sandbox VMID band):** build the golden template, create a
    guest from it, prove Docker-in-LXC (`nesting,keyctl`), ssm-sync ordering before Docker, and a
    reconcile dry run; destroy the guest. The real image is built only after this passes.
@@ -330,13 +333,14 @@ template CT to clone and keep in sync (app guests are on node-local `local-lvm`)
 2. The archive is uploaded to the media export. Names are immutable; a new build is a new version.
 3. The registry pins `guest_template: papita-compose-guest-<version>` per guest. Terraform only
    consumes a pinned name, so a template change is an explicit registry PR with a plan.
-4. Template-only changes never recreate a running guest: `ostemplate` changes force replacement in
-   the provider, so `lxc-guest` sets `lifecycle { ignore_changes = [operating_system] }` for Compose
-   guests. Upgrading a running guest is done by the reconcile (apt/Docker pin bump through the
-   bundle) or by deploying a **replacement guest** from the new template, which is also the DR path.
+4. Template pin changes stay visible on `main`. `ostemplate` changes force replacement in the
+   provider, so `lxc-guest` does **not** set `lifecycle { ignore_changes = [operating_system] }`.
+   A registry pin bump must appear as a replace in the plan; apply that replace only after review.
+   In-place package upgrades stay with the reconcile (apt/Docker pin bump through the bundle).
+   Deploying a **replacement guest** from the new template remains the DR path.
 5. QEMU (`PIGGIES_PROD`): the same recipe, built into a qcow2 cloud image and registered as a
    template VM (the repo already clones template 9000 through cloud-init). The prod VM follows
-   the same pinning and `ignore_changes` rules.
+   the same pinning rule: template changes stay tracked in the plan.
 
 **Why it fits this architecture.**
 
