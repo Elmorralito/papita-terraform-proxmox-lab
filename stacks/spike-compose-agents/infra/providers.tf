@@ -1,10 +1,5 @@
 # Placeholder provider for offline validate/plan (manage=false creates no resources, no API calls).
-# For a real plan, supply PROXMOX_VE_ENDPOINT / PROXMOX_VE_API_TOKEN through the environment.
-
-variable "proxmox_endpoint" {
-  type    = string
-  default = null
-}
+# For a real plan, supply PROXMOX_VE_ENDPOINT / PROXMOX_VE_API_TOKEN through TF_VAR_*.
 
 variable "proxmox_api_token" {
   type      = string
