@@ -1,3 +1,8 @@
+variable "proxmox_endpoint" {
+  type    = string
+  default = null
+}
+
 variable "manage" {
   type        = bool
   description = "When true, create the spike LXC on Proxmox (requires ostemplate and an approved plan)."
@@ -6,7 +11,8 @@ variable "manage" {
 
 variable "sandbox_pr" {
   type        = number
-  description = "Sandbox number; selects VMID 850-899 and a sandbox IP. Required."
+  description = "Sandbox number; selects VMID 850-899 and a sandbox IP. Default 1 is the H1 throwaway guest."
+  default     = 1
 
   validation {
     condition     = var.sandbox_pr > 0
@@ -28,9 +34,8 @@ variable "sandbox_vmid" {
 
 variable "ostemplate" {
   type        = string
-  description = "LXC template volume id (the pinned golden template once built; a stock Debian template for the first spike)."
-  default     = null
-  nullable    = true
+  description = "LXC template volume id. Default is the stock Debian 13 vztmpl used for the first spike; pin the golden template later."
+  default     = "truenas-nfs-media:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst"
 }
 
 variable "ssh_public_keys" {

@@ -3,7 +3,7 @@
 <!-- BEGIN_TF_DOCS -->
 Throwaway guest for the app-delivery spike (docs/research/compose-gitops-agent-spike.md).
 Sandbox band only, node-local storage, no HA, destroyed after the spike.
-manage=false (default) creates nothing.
+manage=false (default) creates nothing. First spike uses the stock Debian 13 vztmpl.
 
 ## Requirements
 
@@ -35,10 +35,10 @@ No resources.
 | <a name="input_disk_gb"></a> [disk\_gb](#input\_disk\_gb) | n/a | `number` | `16` | no |
 | <a name="input_manage"></a> [manage](#input\_manage) | When true, create the spike LXC on Proxmox (requires ostemplate and an approved plan). | `bool` | `false` | no |
 | <a name="input_memory_mb"></a> [memory\_mb](#input\_memory\_mb) | n/a | `number` | `2048` | no |
-| <a name="input_ostemplate"></a> [ostemplate](#input\_ostemplate) | LXC template volume id (the pinned golden template once built; a stock Debian template for the first spike). | `string` | `null` | no |
+| <a name="input_ostemplate"></a> [ostemplate](#input\_ostemplate) | LXC template volume id. Default is the stock Debian 13 vztmpl used for the first spike; pin the golden template later. | `string` | `"truenas-nfs-media:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst"` | no |
 | <a name="input_proxmox_api_token"></a> [proxmox\_api\_token](#input\_proxmox\_api\_token) | n/a | `string` | `null` | no |
 | <a name="input_proxmox_endpoint"></a> [proxmox\_endpoint](#input\_proxmox\_endpoint) | n/a | `string` | `null` | no |
-| <a name="input_sandbox_pr"></a> [sandbox\_pr](#input\_sandbox\_pr) | Sandbox number; selects VMID 850-899 and a sandbox IP. Required. | `number` | n/a | yes |
+| <a name="input_sandbox_pr"></a> [sandbox\_pr](#input\_sandbox\_pr) | Sandbox number; selects VMID 850-899 and a sandbox IP. Default 1 is the H1 throwaway guest. | `number` | `1` | no |
 | <a name="input_sandbox_vmid"></a> [sandbox\_vmid](#input\_sandbox\_vmid) | Optional explicit sandbox VMID (850-899). | `number` | `null` | no |
 | <a name="input_ssh_public_keys"></a> [ssh\_public\_keys](#input\_ssh\_public\_keys) | Public keys for root on the spike CT. | `list(string)` | `[]` | no |
 
