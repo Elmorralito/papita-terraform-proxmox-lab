@@ -1,6 +1,6 @@
 # Hub strategy: Kubernetes to Compose-on-Proxmox guests
 
-> **Status: in progress** (drafted 2026-12-18; live read 2026-12-24 02:14 UTC). H0 facts and
+> **Status: in progress** (drafted 2026-12-18; live read 2026-12-26 20:59 UTC). H0 facts and
 > node-2 HA membership are applied (PR #154). Cluster is 5/5 after pve-005. NAS `pve` share and
 > host ACLs are live. H1 module inputs landed in PR #148; `pve-firewall`, `pve-access` and
 > `compose-guest` stubs exist with `manage=false`. 2026-12-24 `plan-live` on `main` and
@@ -130,13 +130,13 @@ without the previous exit gate.
 
 ### Phase H0: reconcile facts (applied; PR #154)
 
-Status: live 2026-12-24 02:14 UTC. Five nodes online, quorate, QDevice connected, HA freeze,
-one vote per node. Live `plan-live` and PR #181 apply showed no guest changes. Config Cloud
-Backup already wrote `truenas-config/` (newest object 2026-12-24 00:04:50 UTC). Disks ONLINE,
-zero ZFS errors, no SMART/disk WARNING. Remaining H0 follow-ups: SMART counter refresh after
-MCP merge/reload, SMTP ([issue 168](https://github.com/Elmorralito/papita-terraform-proxmox-lab/issues/168)),
-and scratch dataset destroy (NAS-write yes). Hub-lab stays plan-only; spokes read
-`last_verified` from git cluster-facts (2026-12-24).
+Status: live 2026-12-26 20:59 UTC. Five nodes online, quorate, QDevice connected, HA freeze,
+one vote per node. Core guests and the three K8s VMs are running after the reboot recovery.
+Live `plan-live` and PR #181 apply on 2026-12-24 showed no guest changes. Config Cloud
+Backup already wrote `truenas-config/` (newest object 2026-12-24 00:04:50 UTC). Disks ONLINE.
+Remaining H0 follow-ups: SMTP ([issue 168](https://github.com/Elmorralito/papita-terraform-proxmox-lab/issues/168)),
+and confirm whether scratch dataset `config-restore-drill` is gone. Hub-lab stays plan-only;
+spokes read `last_verified` from git cluster-facts (2026-12-26).
 7-day baseline close is deferred to a later phase.
 
 1. Confirm live membership, vote count, HA state and free RAM per node through the Proxmox MCP
