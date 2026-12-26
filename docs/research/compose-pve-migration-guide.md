@@ -20,8 +20,9 @@
 > Root share 5 stays for K8s CSI until P5. Unmanaged dataset `config-restore-drill` was not in
 > the live dataset list. P0 shipped in the framework as v0.4.0. The 7-day baseline is deferred
 > to a later phase. P1 through P5 have not started. H1 stubs exist with `manage=false`. PR plans
-> skip S3 state. Git `last_verified` is 2026-12-26. 2026-12-24 `plan-live` on `main`
-> (manage=true) showed no changes for `misc-core`, `k8s-ha` and `k8s-monitor`.
+> skip S3 state. Git `last_verified` is 2026-12-26. 2026-12-24 and 2026-12-26 `plan-live` on `main`
+> showed no changes for `misc-core`, `k8s-ha` and `k8s-monitor` (post-recovery proof:
+> [Actions run 52011190829](https://github.com/Elmorralito/papita-terraform-proxmox-lab/actions/runs/52011190829)).
 > Operator checklist: `docs/compose-pve-stabilize.md` in `papita-proxmox-lab`.
 
 ## 1. The target in one picture
@@ -49,15 +50,15 @@ Rules that never change:
 
 Live 2026-12-26 20:59 UTC. Use this table before the first-week list.
 
-| Area               | Done                                                                                                                                                                                                                                  | Still open                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Cluster / HA       | 5/5 online, quorate, QDevice connected, freeze, one vote per node, idle LRMs on `pve-002` and `pve-005`. G0 signed earlier; 2026-12-26 20:59 UTC still quorate after reboot recovery                                                  | Nightly sleep stays suspended                                                               |
-| Guests             | Core CTs 230-233, CT 234, and the three K8s VMs running after the 2026-12-26 reboot; Compose / edge / Hatchet absent. Guest disks sit on `truenas-nfs-pve`                                                                            | Root NFS share 5 stays until `k8s-csi` no longer needs it                                   |
-| NAS pools          | `core-components`, `main_data_storage` (internal 1.8 TiB mirror) and `usb_snapshots` ONLINE                                                                                                                                           | `config-restore-drill` was absent from the 2026-12-26 dataset list; confirm destroy         |
-| NFS                | Shares 5, 8-12 use host ACLs for the five PVE nodes; share 5 also allows the K8s workers                                                                                                                                              | Retire the root export after CSI is gone                                                    |
-| Terraform          | TrueNAS stack applied; pve-005 NFS ACL apply completed on PR #177. 2026-12-24 `plan-live` and PR #181 apply showed no guest changes. Git `last_verified` is 2026-12-26; spokes overlay that date because hub-lab stays plan-only      | Terraformer live plan still defaults `manage=false`. No new plan-live since 2026-12-24      |
-| Snapshots / copies | Snapshot tasks restored; USB replicas succeeding; Postgres restore drill passed; config Cloud Backup wrote S3 and restored to scratch. Disks ONLINE, zero ZFS errors, no SMART/disk WARNING. 7-day baseline deferred to a later phase | SMART counter refresh after MCP reload, SMTP deferred to issue 168, scratch dataset destroy |
-| Later phases       | Direction locked: Compose on PVE, preprod skipped; P0 framework v0.4.0 shipped                                                                                                                                                        | Spike, P1 guests, P2/P4 cutovers, P5 retire                                                 |
+| Area               | Done                                                                                                                                                                                                                                     | Still open                                                                                                                                                                  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cluster / HA       | 5/5 online, quorate, QDevice connected, freeze, one vote per node, idle LRMs on `pve-002` and `pve-005`. G0 signed earlier; 2026-12-26 20:59 UTC still quorate after reboot recovery                                                     | Nightly sleep stays suspended                                                                                                                                               |
+| Guests             | Core CTs 230-233, CT 234, and the three K8s VMs running after the 2026-12-26 reboot; Compose / edge / Hatchet absent. Guest disks sit on `truenas-nfs-pve`                                                                               | Root NFS share 5 stays until `k8s-csi` no longer needs it                                                                                                                   |
+| NAS pools          | `core-components`, `main_data_storage` (internal 1.8 TiB mirror) and `usb_snapshots` ONLINE                                                                                                                                              | `config-restore-drill` was absent from the 2026-12-26 dataset list; confirm destroy                                                                                         |
+| NFS                | Shares 5, 8-12 use host ACLs for the five PVE nodes; share 5 also allows the K8s workers                                                                                                                                                 | Retire the root export after CSI is gone                                                                                                                                    |
+| Terraform          | TrueNAS stack applied; pve-005 NFS ACL apply completed on PR #177. 2026-12-24 and 2026-12-26 `plan-live` on `main` showed no guest changes. Git `last_verified` is 2026-12-26; spokes overlay that date because hub-lab stays plan-only  | Terraformer live plan still defaults `manage=false` until spike apply                                                                                                       |
+| Snapshots / copies | Snapshot tasks restored; USB replicas succeeding; Postgres restore drill passed; config Cloud Backup wrote S3; scratch destroy confirmed. Disks ONLINE, zero ZFS errors, no SMART/disk WARNING. 7-day baseline deferred to a later phase | SMART counter refresh after MCP reload; SMTP ([issue 168](https://github.com/Elmorralito/papita-terraform-proxmox-lab/issues/168)) deferred until post-migration follow-ups |
+| Later phases       | Direction locked: Compose on PVE, preprod skipped; P0 framework v0.4.0 shipped                                                                                                                                                           | Spike, P1 guests, P2/P4 cutovers, P5 retire                                                                                                                                 |
 
 First-week items that are already done: H0 facts merge and node-2 HA membership (PR #154). Still
 do the P-1 blockers in section 3 before the spike.
@@ -99,14 +100,14 @@ Rollback: revert the PR. No live resources change in this phase.
 
 ### H1: Module hardening (done in PR #148; live proof 2026-12-24)
 
-| #   | Task                                                                                                                                         | Gate                     |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| 1   | `lxc-guest` and `qemu-guest` inputs (`keyctl`, `max_relocate`, `startup`, keys, HA values)                                                   | done, offline tests pass |
-| 2   | Live plans for every existing stack show zero changes. 2026-12-24 `plan-live` on `main`: `misc-core`, `k8s-ha`, `k8s-monitor` had no changes | done (plan-live)         |
-| 3   | New `pve-firewall` module (security groups, IP sets), as `manage=false` stubs first                                                          | PR, plan                 |
-| 4   | New `pve-access` module: pools, groups, roles, ACLs, one scoped token per environment                                                        | PR, plan                 |
-| 5   | New `compose-guest` profile over the guest modules, pinned golden template                                                                   | PR, plan                 |
-| 6   | `ignore_changes` on `lxc-guest` `operating_system`: rejected 2026-12-26; `main` tracks template and OS type changes                          | decision recorded        |
+| #   | Task                                                                                                                                                                      | Gate                     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| 1   | `lxc-guest` and `qemu-guest` inputs (`keyctl`, `max_relocate`, `startup`, keys, HA values)                                                                                | done, offline tests pass |
+| 2   | Live plans for every existing stack show zero changes. 2026-12-24 and post-recovery 2026-12-26 `plan-live` on `main`: `misc-core`, `k8s-ha`, `k8s-monitor` had no changes | done (plan-live)         |
+| 3   | New `pve-firewall` module (security groups, IP sets), as `manage=false` stubs first                                                                                       | PR, plan                 |
+| 4   | New `pve-access` module: pools, groups, roles, ACLs, one scoped token per environment                                                                                     | PR, plan                 |
+| 5   | New `compose-guest` profile over the guest modules, pinned golden template                                                                                                | PR, plan                 |
+| 6   | `ignore_changes` on `lxc-guest` `operating_system`: rejected 2026-12-26; `main` tracks template and OS type changes                                                       | decision recorded        |
 
 ### Spike (before any app guest)
 
