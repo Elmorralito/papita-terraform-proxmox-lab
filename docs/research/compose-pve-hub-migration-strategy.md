@@ -176,6 +176,9 @@ cluster-facts (2026-12-26).
    3b. **Template spike (one throwaway guest, sandbox VMID band):** build the golden template, create a
    guest from it, prove Docker-in-LXC (`nesting,keyctl`), ssm-sync ordering before Docker, and a
    reconcile dry run; destroy the guest. The real image is built only after this passes.
+   2026-12-26: stock Debian guest proved Docker-in-LXC, a reconcile dry run, and ssm-sync before
+   Docker, then was destroyed. Golden template, `keyctl` in Terraform, and T15–T18 remain open.
+   App-delivery matrix results are in `compose-gitops-agent-spike.md`.
 4. Verify: `terraform validate`, `plan` on every existing stack shows **zero changes**; fixture plans
    for the new modules; `.github/scripts/tf_policy_gate.sh`; docs regenerated.
 

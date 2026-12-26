@@ -1,6 +1,7 @@
 # Spike: app delivery, drift correction and self-heal on PVE guests
 
-> **Status: draft, nothing applied or committed.** Rescoped 2026-12-18. Companion to
+> **Status: live spike complete on one throwaway guest (stock Debian 13, not the golden
+> template).** Results recorded 2026-12-26; guest destroyed the same day. Companion to
 > `compose-pve-hub-migration-strategy.md` (phase H1, template spike 3b). Placeholders follow that
 > document; real IPs, VMIDs and hostnames stay in `modules/cluster-facts` and live state.
 > Approval of the candidate list does not cover commit, plan or apply; each needs its own yes.
@@ -57,28 +58,28 @@ restored. Migrations never roll back; schema changes stay outside the auto path.
 
 ## 5. Test matrix
 
-| #   | Scenario                                               | C0  | C1  | Pass criteria                                                                   |
-| --- | ------------------------------------------------------ | --- | --- | ------------------------------------------------------------------------------- |
-| T1  | Deploy a new revision                                  |     |     | Running digests equal the manifest                                              |
-| T2  | Migrate fails                                          |     |     | Old release keeps running, alert                                                |
-| T3  | `up --wait` times out                                  |     |     | Rollback to previous digests                                                    |
-| T4  | Rollback to an older tag                               |     |     | Under 1 minute with cached images                                               |
-| T5  | Manual drift on a stateless service                    |     |     | Detected and auto-corrected within the interval, alert sent                     |
-| T6  | Manual drift on Redis                                  |     |     | Detected and alerted, **not** auto-corrected                                    |
-| T7  | Stack removed from Git                                 |     |     | Prune policy honoured, nothing outside the repo touched                         |
-| T8  | Agent restart mid-sync                                 |     |     | No double deploy, state recovered                                               |
-| T9  | Two deploys race                                       |     |     | Serialised, no half-applied release                                             |
-| T10 | Secrets at boot (ssm-sync before Docker)               |     |     | Only in `/run/papita-secrets`; none in Git, state or logs                       |
-| T11 | Unpinned tag, `privileged`, socket mount, host network |     |     | Rejected by CI `compose-check`; C0 also re-checks on the guest                  |
-| T12 | Process crash                                          |     |     | Restarted by policy, alert on repeat                                            |
-| T13 | Unhealthy but running                                  |     |     | One capped restart, then alert, no loop                                         |
-| T14 | Slow start (long `start_period`)                       |     |     | No false restart                                                                |
-| T15 | Node loss (HA drill, separate window)                  |     |     | Guest restarts in place or on the allowed node; apps recover                    |
-| T16 | Ansible check on a clean guest                         |     |     | Zero `changed` before any drift test                                            |
-| T17 | Ansible check after a hand edit                        |     |     | `changed>0` reported, nothing modified                                          |
-| T18 | Terraform drift plan after a hand edit (CPU or memory) |     |     | Exit code 2, alert, no apply                                                    |
-| T19 | Compromised credential                                 |     |     | Blast radius documented per credential (repo token, webhook secret, deploy key) |
-| T20 | Idle resource use                                      |     |     | RAM and CPU per guest recorded                                                  |
+| #   | Scenario                                               | C0    | C1    | Pass criteria                                                                                                                                                                                                                                                                |
+| --- | ------------------------------------------------------ | ----- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1  | Deploy a new revision                                  | pass  | pass  | C0: digest pins matched. C1: doco-cd deployed the local Git dummy app on the same pins.                                                                                                                                                                                      |
+| T2  | Migrate fails                                          | pass* | n/a   | C0: migrate exit 1 kept `deployed.json` on the previous revision. *Failed release dirs stay on disk. C1 dummy app had no migrate job.                                                                                                                                        |
+| T3  | `up --wait` times out                                  | fail  | fail  | C0 rolled `deployed.json` back, but the failed Compose project stayed running. C1 marked deploy failed and left the unhealthy revision in place.                                                                                                                             |
+| T4  | Rollback to an older tag                               | fail  | pass* | C0 rollback picks the second-newest release dir by mtime, not `current`. C1 Git revert restored health in one poll. *Privileged flag from an earlier commit remained.                                                                                                        |
+| T5  | Manual drift on a stateless service                    | fail  | pass  | C0 has no drift job; a stopped worker stayed down. C1 restarted the worker on the next poll.                                                                                                                                                                                 |
+| T6  | Manual drift on Redis                                  | fail  | fail  | C0 did not detect or alert. C1 auto-restarted Redis, which the policy forbids for stateful services.                                                                                                                                                                         |
+| T7  | Stack removed from Git                                 | fail  | pass* | C0 prune dropped the oldest release dir and left that Compose project running. C1 removed the deleted service. *The prune test also dropped Redis because of a bad edit.                                                                                                     |
+| T8  | Agent restart mid-sync                                 | fail  |       | C0: killing reconcile mid-deploy left a new project running while `deployed.json` stayed on the old revision.                                                                                                                                                                |
+| T9  | Two deploys race                                       | pass  |       | C0: second deploy failed closed on the flock. C1 race was inconclusive.                                                                                                                                                                                                      |
+| T10 | Secrets at boot (ssm-sync before Docker)               | pass  | pass  | Throwaway SecureString under `/papita/lab/spike/lab/probe`. Guest key is path-scoped and `0400`. Boot journal: sync finished, then Docker started. Missing credentials: sync failed, Docker stayed down, no file in `/run/papita-secrets`. Key cannot read another app path. |
+| T11 | Unpinned tag, `privileged`, socket mount, host network | pass  | fail  | C0 rejected unpinned, privileged, host network and `docker.sock`. C1 applied `privileged: true`.                                                                                                                                                                             |
+| T12 | Process crash                                          | pass  | pass  | `kill -9` of the main process restarted under `unless-stopped`. `docker kill` is treated as a manual stop and does not restart.                                                                                                                                              |
+| T13 | Unhealthy but running                                  | fail  | fail  | C0 has no host watcher. C1 restarted the unhealthy container repeatedly.                                                                                                                                                                                                     |
+| T14 | Slow start (long `start_period`)                       | pass  |       | C0 `--wait` succeeded with `start_period: 25s`.                                                                                                                                                                                                                              |
+| T15 | Node loss (HA drill, separate window)                  | skip  | skip  | Separate window; spike guest has HA off.                                                                                                                                                                                                                                     |
+| T16 | Ansible check on a clean guest                         | skip  | skip  | No Ansible baseline in this spike.                                                                                                                                                                                                                                           |
+| T17 | Ansible check after a hand edit                        | skip  | skip  | No Ansible baseline in this spike.                                                                                                                                                                                                                                           |
+| T18 | Terraform drift plan after a hand edit (CPU or memory) | skip  | skip  | Live plan needs Terraformer/`plan-live`; not run in this pass.                                                                                                                                                                                                               |
+| T19 | Compromised credential                                 | pass  | fail  | C0 deploy key is ForceCommand-only (`deploy`/`status`/`rollback`). C1 mounts the Docker socket; a stolen agent is host-root on the guest.                                                                                                                                    |
+| T20 | Idle resource use                                      | pass  | pass  | During the dummy stacks the guest used about 245 MiB of 2 GiB and ~3% of 2 vCPU.                                                                                                                                                                                             |
 
 ## 6. Security checks (must pass to adopt doco-cd)
 
@@ -98,14 +99,24 @@ restored. Migrations never roll back; schema changes stay outside the auto path.
 - If neither passes, keep C0 and shorten the `reusable-compose-drift` interval.
 - Ansible and the Terraform drift plan are adopted regardless of the app-layer result.
 
+**2026-12-26 result:** keep **C0** (push reconcile). doco-cd failed T3, T6, T11 and T19, and it
+auto-corrected Redis. The matrix above is the live guest run. Framework reconcile then gained one
+Compose project name per app/env, teardown of a failed revision, `previous_revision` rollback,
+legacy project prune, and a `check` command; those changes passed unit tests and were not re-run
+on a live guest. The spike guest is destroyed.
+
+Still open: golden template rebuild, Terraform `keyctl` (API token cannot set it), T15 HA, T16/T17
+Ansible, T18 live drift plan, and a second live pass of the C0 fixes.
+
 ## 8. Rollback and cleanup
 
-- Destroy the spike guest (separate plan, shown and approved).
-- Delete the throwaway repo and tokens; rotate any credential pasted into a guest.
+- Spike guest destroyed 2026-12-26 (`manage=false` apply; post-destroy plan clean).
+- Throwaway SSM probe and IAM user `papita-ssm-sync-spike` deleted the same day.
 - Record results here and update the strategy document (caveat C1).
 
 ## 9. Approvals needed
 
-1. Commit of this document (branch needs an issue ID).
-2. Terraform plan and apply for the spike guest.
+1. Commit of this document and the framework reconcile fixes.
+2. Golden-template build (`deploy/` in `papita-proxmox-lab`) and a new throwaway guest if 3b must be re-run on that template.
 3. Any `.github/workflows/` or `deploy/` change for scheduled drift jobs.
+4. T15 HA drill in a separate window.
