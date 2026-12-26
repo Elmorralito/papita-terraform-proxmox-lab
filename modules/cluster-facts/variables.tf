@@ -10,7 +10,7 @@ variable "architecture_source" {
 variable "last_verified" {
   type        = string
   description = "Date of last live confirm (docs or MCP). Update after Tailscale/MCP reconcile."
-  default     = "2026-12-24"
+  default     = "2026-12-26"
 
   validation {
     condition     = can(regex("^\\d{4}-\\d{2}-\\d{2}$", var.last_verified))

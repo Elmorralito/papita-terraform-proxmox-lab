@@ -11,17 +11,17 @@
 > **Out of scope (2026-12-21):** Piggies preprod. Do not create `CT-PREPROD`. Ignore the existing
 > K8s preprod environment until P5.
 >
-> **Current state (live read 2026-12-24 02:14 UTC):** P-1 gate is closed and G0 is signed. The cluster is 5/5,
+> **Current state (live read 2026-12-26 20:59 UTC):** P-1 gate is closed and G0 is signed. The cluster is 5/5,
 > quorate, QDevice connected, HA `shutdown_policy=freeze`. Each node has one quorum vote.
-> Guests `CT-PG`, `CT-MON`, `CT-RUNNER`, `CT-SYNC`, CT 234 and the three K8s VMs are running.
-> No Compose app, edge, or Hatchet guest exists. HA NFS guest disks use `main_data_storage/pve`
-> (share 12) with host ACLs that include all five PVE nodes. USB shares 9-11 remain. Logs stay
-> on `main_data_storage/logs`. Root share 5 stays for K8s CSI until P5. Unmanaged dataset
-> `config-restore-drill` is still present. P0 shipped in the framework as v0.4.0. The 7-day
-> baseline is deferred to a later phase. P1 through P5 have not started. H1 stubs exist with
-> `manage=false`. PR plans skip S3 state.
-> 2026-12-24 `plan-live` on `main` (manage=true) showed no changes for `misc-core`,
-> `k8s-ha` and `k8s-monitor`.
+> After the 2026-12-26 reboot, guests `CT-PG`, `CT-MON`, `CT-RUNNER`, `CT-SYNC`, CT 234 and the
+> three K8s VMs are running again. NFS on `pve-001` is active. No Compose app, edge, or Hatchet
+> guest exists. HA NFS guest disks use `main_data_storage/pve` (share 12) with host ACLs that
+> include all five PVE nodes. USB shares 9-11 remain. Logs stay on `main_data_storage/logs`.
+> Root share 5 stays for K8s CSI until P5. Unmanaged dataset `config-restore-drill` was not in
+> the live dataset list. P0 shipped in the framework as v0.4.0. The 7-day baseline is deferred
+> to a later phase. P1 through P5 have not started. H1 stubs exist with `manage=false`. PR plans
+> skip S3 state. Git `last_verified` is 2026-12-26. 2026-12-24 `plan-live` on `main`
+> (manage=true) showed no changes for `misc-core`, `k8s-ha` and `k8s-monitor`.
 > Operator checklist: `docs/compose-pve-stabilize.md` in `papita-proxmox-lab`.
 
 ## 1. The target in one picture
@@ -47,15 +47,15 @@ Rules that never change:
 
 ## 2. Where we are, and what is left in P-1
 
-Live 2026-12-24 02:14 UTC. Use this table before the first-week list.
+Live 2026-12-26 20:59 UTC. Use this table before the first-week list.
 
 | Area               | Done                                                                                                                                                                                                                                  | Still open                                                                                  |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Cluster / HA       | 5/5 online, quorate, QDevice connected, freeze, one vote per node, idle LRMs on `pve-002` and `pve-005`. G0 signed earlier; 2026-12-24 02:14 UTC still quorate                                                                        | Nightly sleep stays suspended                                                               |
-| Guests             | Core CTs 230-233, CT 234, and the three K8s VMs running; Compose / edge / Hatchet absent. Guest disks sit on `truenas-nfs-pve`                                                                                                        | Root NFS share 5 stays until `k8s-csi` no longer needs it                                   |
-| NAS pools          | `core-components`, `main_data_storage` (internal 1.8 TiB mirror) and `usb_snapshots` ONLINE                                                                                                                                           | Unmanaged `config-restore-drill` remains; owner approved destroy, waiting on MCP reload     |
+| Cluster / HA       | 5/5 online, quorate, QDevice connected, freeze, one vote per node, idle LRMs on `pve-002` and `pve-005`. G0 signed earlier; 2026-12-26 20:59 UTC still quorate after reboot recovery                                                  | Nightly sleep stays suspended                                                               |
+| Guests             | Core CTs 230-233, CT 234, and the three K8s VMs running after the 2026-12-26 reboot; Compose / edge / Hatchet absent. Guest disks sit on `truenas-nfs-pve`                                                                            | Root NFS share 5 stays until `k8s-csi` no longer needs it                                   |
+| NAS pools          | `core-components`, `main_data_storage` (internal 1.8 TiB mirror) and `usb_snapshots` ONLINE                                                                                                                                           | `config-restore-drill` was absent from the 2026-12-26 dataset list; confirm destroy         |
 | NFS                | Shares 5, 8-12 use host ACLs for the five PVE nodes; share 5 also allows the K8s workers                                                                                                                                              | Retire the root export after CSI is gone                                                    |
-| Terraform          | TrueNAS stack applied; pve-005 NFS ACL apply completed on PR #177. 2026-12-24 `plan-live` and PR #181 apply showed no guest changes. Git `last_verified` is 2026-12-24; spokes overlay that date because hub-lab stays plan-only      | Terraformer live plan still defaults `manage=false`                                         |
+| Terraform          | TrueNAS stack applied; pve-005 NFS ACL apply completed on PR #177. 2026-12-24 `plan-live` and PR #181 apply showed no guest changes. Git `last_verified` is 2026-12-26; spokes overlay that date because hub-lab stays plan-only      | Terraformer live plan still defaults `manage=false`. No new plan-live since 2026-12-24      |
 | Snapshots / copies | Snapshot tasks restored; USB replicas succeeding; Postgres restore drill passed; config Cloud Backup wrote S3 and restored to scratch. Disks ONLINE, zero ZFS errors, no SMART/disk WARNING. 7-day baseline deferred to a later phase | SMART counter refresh after MCP reload, SMTP deferred to issue 168, scratch dataset destroy |
 | Later phases       | Direction locked: Compose on PVE, preprod skipped; P0 framework v0.4.0 shipped                                                                                                                                                        | Spike, P1 guests, P2/P4 cutovers, P5 retire                                                 |
 
@@ -84,7 +84,7 @@ document (H) and the delivery plan (P).
 
 | #   | Task                                                                                                                                                                                                                                                                                                                                                                                                                    | Repo      | Gate                                                              |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------- |
-| 1   | Confirm 5-node membership, votes, HA state, capacity (read-only MCP). 2026-12-24: five nodes, one vote each, QDevice connected                                                                                                                                                                                                                                                                                          | hub       | none (read-only)                                                  |
+| 1   | Confirm 5-node membership, votes, HA state, capacity (read-only MCP). 2026-12-26: five nodes, one vote each, QDevice connected                                                                                                                                                                                                                                                                                          | hub       | none (read-only)                                                  |
 | 2   | Merge the H0 facts change; live plan shows zero guest diffs                                                                                                                                                                                                                                                                                                                                                             | hub       | Terraformer plan, approval                                        |
 | 3   | Core guest roots moved to `truenas-nfs-pve` (done 2026-12-23). Node-local `local-lvm` was not the chosen placement                                                                                                                                                                                                                                                                                                      | hub       | done                                                              |
 | 3b  | NAS pool roles (done live 2026-12-22): HA NFS stays off `core-components`. `main_data_storage` is the internal 1.8 TiB mirror and still holds HA NFS plus `k8s-csi`. `usb_snapshots` is the USB 3.6 TiB pool with ISO/CT/OCI children and shares 9-11. Does not replace tier 1                                                                                                                                          | lab, ops  | done (destroy/recreate after NAS-write yes)                       |

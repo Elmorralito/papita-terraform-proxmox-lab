@@ -26,7 +26,7 @@ No resources.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_last_verified"></a> [last\_verified](#input\_last\_verified) | ISO date of last ARCHITECTURE / MCP confirm baked into facts. | `string` | `"2026-12-24"` | no |
+| <a name="input_last_verified"></a> [last\_verified](#input\_last\_verified) | ISO date of last ARCHITECTURE / MCP confirm baked into facts. | `string` | `"2026-12-26"` | no |
 | <a name="input_live_reconciled"></a> [live\_reconciled](#input\_live\_reconciled) | Set true only after proxmox-ve + truenas MCP confirm matches locals. | `bool` | `false` | no |
 
 ## Outputs
