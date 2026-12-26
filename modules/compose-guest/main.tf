@@ -1,7 +1,7 @@
 # Thin Compose guest profile over lxc-guest or qemu-guest.
 # Pins the golden template, restart-in-place HA, Docker-in-LXC flags, and a power tag.
 # Stub by default (manage=false). No provisioners: bootstrap lives in the golden template.
-# ignore_changes on operating_system stays an lxc-guest follow-up that needs its own approval.
+# operating_system stays tracked on lxc-guest; ignore_changes on that block is rejected.
 
 variable "manage" {
   type        = bool
