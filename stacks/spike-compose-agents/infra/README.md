@@ -4,6 +4,8 @@
 Throwaway guest for the app-delivery spike (docs/research/compose-gitops-agent-spike.md).
 Sandbox band only, node-local storage, no HA, destroyed after the spike.
 manage=false (default) creates nothing. First spike uses the stock Debian 13 vztmpl.
+Terraform sets nesting only: Proxmox allows keyctl changes solely for root@pam.
+Enable keyctl on the throwaway guest after create, as a separate approved action.
 
 ## Requirements
 
