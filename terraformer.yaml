@@ -96,6 +96,57 @@ projects:
     workflow: papita-spoke-live
     apply_requirements: [mergeable]
 
+  - name: compose-guests
+    dir: stacks/compose-guests/infra
+    terraform_version: v1.11.4
+    # H2 stub: manage pinned false in the stack so apply cannot create guests.
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+        - "backend.hcl.example"
+        - "../../../modules/cluster-facts/**/*.tf"
+        - "../../../modules/compose-guest/**/*.tf"
+        - "../../../modules/lxc-guest/**/*.tf"
+        - "../../../modules/qemu-guest/**/*.tf"
+        - "../../../connectors/compose.clients.registry.yaml"
+        - "../.papita/iac.yaml"
+    workflow: papita-spoke-live
+    apply_requirements: [mergeable]
+
+  - name: edge-gw
+    dir: stacks/edge-gw/infra
+    terraform_version: v1.11.4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+        - "backend.hcl.example"
+        - "../../../modules/cluster-facts/**/*.tf"
+        - "../../../modules/compose-guest/**/*.tf"
+        - "../../../modules/lxc-guest/**/*.tf"
+        - "../.papita/iac.yaml"
+    workflow: papita-spoke-live
+    apply_requirements: [mergeable]
+
+  - name: hatchet
+    dir: stacks/hatchet/infra
+    terraform_version: v1.11.4
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+        - "backend.hcl.example"
+        - "../../../modules/cluster-facts/**/*.tf"
+        - "../../../modules/compose-guest/**/*.tf"
+        - "../../../modules/lxc-guest/**/*.tf"
+        - "../.papita/iac.yaml"
+    workflow: papita-spoke-live
+    apply_requirements: [mergeable]
+
   - name: aws-bootstrap
     dir: stacks/aws-bootstrap/infra
     terraform_version: v1.11.4

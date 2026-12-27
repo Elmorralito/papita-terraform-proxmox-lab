@@ -117,3 +117,54 @@ stacks:
     sandbox_apply_on_pr: false
     paths:
       - stacks/truenas/
+
+  # H2 stubs: manage pinned false in each stack. No live guests until P1.
+  compose-guests:
+    client_id: compose-guests
+    working_directory: stacks/compose-guests/infra
+    manifest: stacks/compose-guests/.papita/iac.yaml
+    kind: spoke
+    fixture: true
+    live: true
+    hub_plan: false
+    apply_on_main: false
+    sandbox_apply_on_pr: false
+    paths:
+      - stacks/compose-guests/
+      - modules/compose-guest/
+      - modules/lxc-guest/
+      - modules/qemu-guest/
+      - modules/cluster-facts/
+      - connectors/compose.clients.registry.yaml
+
+  edge-gw:
+    client_id: edge-gw
+    working_directory: stacks/edge-gw/infra
+    manifest: stacks/edge-gw/.papita/iac.yaml
+    kind: spoke
+    fixture: true
+    live: true
+    hub_plan: false
+    apply_on_main: false
+    sandbox_apply_on_pr: false
+    paths:
+      - stacks/edge-gw/
+      - modules/compose-guest/
+      - modules/lxc-guest/
+      - modules/cluster-facts/
+
+  hatchet:
+    client_id: hatchet
+    working_directory: stacks/hatchet/infra
+    manifest: stacks/hatchet/.papita/iac.yaml
+    kind: spoke
+    fixture: true
+    live: true
+    hub_plan: false
+    apply_on_main: false
+    sandbox_apply_on_pr: false
+    paths:
+      - stacks/hatchet/
+      - modules/compose-guest/
+      - modules/lxc-guest/
+      - modules/cluster-facts/
