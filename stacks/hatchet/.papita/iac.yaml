@@ -1,0 +1,20 @@
+apiVersion: papita.izkolabs/v1
+kind: WorkloadRequest
+metadata:
+  client_id: hatchet
+  env: lab
+spec:
+  hub_ref: Elmorralito/papita-terraform-proxmox-lab@main
+  assets:
+    - type: lxc_guest
+      name: hatchet
+      vmid: 262
+      cores: 2
+      memory_mb: 2048
+      disk_gb: 32
+      storage: local-lvm
+      bridge: default
+      tags:
+        - papita
+        - compose
+        - h2-stub

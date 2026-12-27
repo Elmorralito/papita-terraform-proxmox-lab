@@ -1,0 +1,32 @@
+apiVersion: papita.izkolabs/v1
+kind: WorkloadRequest
+metadata:
+  client_id: edge-gw
+  env: lab
+spec:
+  hub_ref: Elmorralito/papita-terraform-proxmox-lab@main
+  assets:
+    - type: lxc_guest
+      name: edge-gw-a
+      vmid: 260
+      cores: 2
+      memory_mb: 2048
+      disk_gb: 16
+      storage: local-lvm
+      bridge: default
+      tags:
+        - papita
+        - compose
+        - h2-stub
+    - type: lxc_guest
+      name: edge-gw-b
+      vmid: 261
+      cores: 2
+      memory_mb: 2048
+      disk_gb: 16
+      storage: local-lvm
+      bridge: default
+      tags:
+        - papita
+        - compose
+        - h2-stub
