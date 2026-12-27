@@ -3,14 +3,16 @@
 PVE cluster security groups for Compose-on-PVE (P1). Creates `edge`, `app`,
 `stateful`, `runner`, and `monitor` and attaches them to nothing.
 Fixture plans keep `manage=false`. Terraformer apply sets `TF_VAR_manage=true`
-and creates the five groups attached to nothing. Guest attachment is a later
-P1 step. Cluster firewall enable stays in `papita-proxmox-lab`.
+and updates the five unattached groups. Guest attachment is gated in
+`stacks/edge-gw` (`attach_edge_group=false`). Cluster firewall enable stays in
+`papita-proxmox-lab`.
 
 <!-- BEGIN_TF_DOCS -->
 PVE cluster security groups (P1). Creates edge, app, stateful, runner, monitor
-and attaches them to nothing. Guest attachment is a later P1 step.
+and attaches them to nothing. Guest attachment lives in stacks/edge-gw and
+stays gated by attach\_edge\_group=false until a later approved apply.
 Honour var.manage: fixture/PR plans keep the default false (no API writes);
-Terraformer apply sets TF\_VAR\_manage=true and creates the unattached groups.
+Terraformer apply sets TF\_VAR\_manage=true and updates the unattached groups.
 Cluster firewall enable stays in papita-proxmox-lab (R3).
 
 ## Requirements

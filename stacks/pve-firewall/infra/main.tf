@@ -1,8 +1,9 @@
 /**
  * PVE cluster security groups (P1). Creates edge, app, stateful, runner, monitor
- * and attaches them to nothing. Guest attachment is a later P1 step.
+ * and attaches them to nothing. Guest attachment lives in stacks/edge-gw and
+ * stays gated by attach_edge_group=false until a later approved apply.
  * Honour var.manage: fixture/PR plans keep the default false (no API writes);
- * Terraformer apply sets TF_VAR_manage=true and creates the unattached groups.
+ * Terraformer apply sets TF_VAR_manage=true and updates the unattached groups.
  * Cluster firewall enable stays in papita-proxmox-lab (R3).
  */
 
@@ -11,13 +12,14 @@ module "cluster_facts" {
 }
 
 locals {
-  lab    = module.cluster_facts
-  manage = var.manage
-  lan    = local.lab.network.lan_cidr
-  ts     = local.lab.network.tailscale_cidr
+  lab        = module.cluster_facts
+  manage     = var.manage
+  lan        = local.lab.network.lan_cidr
+  ts         = local.lab.network.tailscale_cidr
+  edge_peers = join(",", [for guest in values(local.lab.compose_edge.guests) : guest.ipv4])
   groups = {
     edge = {
-      comment = "Public or tailnet ingress on 443 only"
+      comment = "Public or tailnet ingress on 443; VRRP between CT-EDGE-A/B"
       rules = [
         {
           action  = "ACCEPT"
@@ -34,6 +36,21 @@ locals {
           dport   = "443"
           source  = local.ts
           comment = "HTTPS from tailnet"
+        },
+        {
+          action  = "ACCEPT"
+          type    = "in"
+          proto   = "vrrp"
+          source  = local.edge_peers
+          comment = "Keepalived VRRP between edge guests"
+        },
+        {
+          action  = "ACCEPT"
+          type    = "in"
+          proto   = "udp"
+          dport   = "41641"
+          source  = local.ts
+          comment = "Tailscale direct UDP from tailnet"
         },
       ]
     }

@@ -1,0 +1,5 @@
+# P1b Caddy routes. Backends stay on the existing K8s ingress until the relay window.
+# Hostnames match live K8s HTTPRoutes. Do not add CT-PREPROD.
+routes:
+  - host: piggies.agroinversionesrbsas.com
+    exposure: public

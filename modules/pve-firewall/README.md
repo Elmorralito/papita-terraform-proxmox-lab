@@ -4,8 +4,8 @@ Compose-on-PVE security groups (`edge`, `app`, `stateful`, `runner`, `monitor`).
 
 Stub by default (`manage=false`). The module records the planned groups and makes
 no Proxmox API calls. `manage=true` creates cluster security groups and attaches
-them to nothing. Guest attachment is a later P1 step after a shown plan.
-Cluster firewall options stay in `papita-proxmox-lab`.
+them to nothing. Guest attachment is `modules/pve-guest-firewall` and stays
+gated. Cluster firewall options stay in `papita-proxmox-lab`.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements

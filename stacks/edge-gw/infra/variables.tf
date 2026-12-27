@@ -17,6 +17,12 @@ variable "use_remote_state" {
 
 variable "manage" {
   type        = bool
-  description = "When true, create CT-EDGE-A/B from golden template 0.1.1. Default false keeps fixture plans offline."
+  description = "When true, manage CT-EDGE-A/B from golden template 0.1.1. Default false keeps fixture plans offline."
+  default     = false
+}
+
+variable "attach_edge_group" {
+  type        = bool
+  description = "When true with manage, attach the edge security group to CT 260/261. Default false keeps attach a later gate."
   default     = false
 }

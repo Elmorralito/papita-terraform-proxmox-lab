@@ -1,0 +1,35 @@
+# Unicast VRRP between CT-EDGE-A/B. Auth secret lives in /etc/keepalived/vrrp.pass.
+global_defs {
+	enable_script_security
+	script_user root
+}
+
+vrrp_script chk_caddy {
+	script "/usr/bin/pidof caddy"
+	interval 2
+	fall 2
+	rise 2
+}
+
+vrrp_instance EDGE {
+	state BACKUP
+	interface eth0
+	virtual_router_id 60
+	priority ${priority}
+	advert_int 1
+	unicast_src ${unicast_src}
+	unicast_peer {
+		${unicast_peer}
+	}
+	authentication {
+		auth_type PASS
+		# Live bootstrap replaces CHANGEME from /etc/keepalived/vrrp.pass (8 char max).
+		auth_pass CHANGEME
+	}
+	virtual_ipaddress {
+		${vip}/${prefix}
+	}
+	track_script {
+		chk_caddy
+	}
+}

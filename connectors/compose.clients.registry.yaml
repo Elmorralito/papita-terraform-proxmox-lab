@@ -40,6 +40,12 @@ reserved:
     - id: qemu-template
       vmid: 9000
       hostname: debian-13-genericcloud
+    - id: edge-a
+      vmid: 260
+      hostname: edge-a
+    - id: edge-b
+      vmid: 261
+      hostname: edge-b
 
 # In-scope apps, not yet registered (need VMID / IPv4 / node / template pin):
 #   save-ma-money (CT-SMM, LXC, tailnet)
