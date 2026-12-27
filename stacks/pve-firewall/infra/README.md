@@ -1,0 +1,55 @@
+# infra
+
+PVE cluster security groups for Compose-on-PVE (P1). Creates `edge`, `app`,
+`stateful`, `runner`, and `monitor` and attaches them to nothing.
+`manage` is pinned false: Terraformer apply sets `TF_VAR_manage=true`, and this
+stack must stay a no-op until a shown plan is approved. Guest attachment is a
+later P1 step. Cluster firewall enable stays in `papita-proxmox-lab`.
+
+<!-- BEGIN_TF_DOCS -->
+PVE cluster security groups (P1). Creates edge, app, stateful, runner, monitor
+and attaches them to nothing. Guest attachment is a later P1 step.
+manage is pinned false: Terraformer apply sets TF\_VAR\_manage=true, and this
+stack must stay a no-op until a shown plan is approved.
+Cluster firewall enable stays in papita-proxmox-lab (R3).
+
+## Requirements
+
+| Name | Version |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.11.0 |
+| <a name="requirement_proxmox"></a> [proxmox](#requirement\_proxmox) | ~> 0.125.1 |
+
+## Providers
+
+No providers.
+
+## Modules
+
+| Name | Source | Version |
+| ---- | ------ | ------- |
+| <a name="module_cluster_facts"></a> [cluster\_facts](#module\_cluster\_facts) | ../../../modules/cluster-facts | n/a |
+| <a name="module_firewall"></a> [firewall](#module\_firewall) | ../../../modules/pve-firewall | n/a |
+
+## Resources
+
+No resources.
+
+## Inputs
+
+| Name | Description | Type | Default | Required |
+| ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_manage"></a> [manage](#input\_manage) | Honoured only after a shown P1 plan. The stack pins create off so Terraformer apply cannot write live groups. | `bool` | `false` | no |
+| <a name="input_proxmox_api_token"></a> [proxmox\_api\_token](#input\_proxmox\_api\_token) | n/a | `string` | `null` | no |
+| <a name="input_proxmox_endpoint"></a> [proxmox\_endpoint](#input\_proxmox\_endpoint) | n/a | `string` | `null` | no |
+| <a name="input_use_fixture"></a> [use\_fixture](#input\_use\_fixture) | Accepted for Terraformer spoke plans; this stack reads cluster-facts locally. | `bool` | `true` | no |
+| <a name="input_use_remote_state"></a> [use\_remote\_state](#input\_use\_remote\_state) | Accepted for Terraformer spoke plans; unused while the stack stays a stub. | `bool` | `false` | no |
+
+## Outputs
+
+| Name | Description |
+| ---- | ----------- |
+| <a name="output_ci_mode"></a> [ci\_mode](#output\_ci\_mode) | n/a |
+| <a name="output_manage_pinned"></a> [manage\_pinned](#output\_manage\_pinned) | n/a |
+| <a name="output_planned_groups"></a> [planned\_groups](#output\_planned\_groups) | n/a |
+<!-- END_TF_DOCS -->

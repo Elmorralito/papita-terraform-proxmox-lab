@@ -1,11 +1,12 @@
-# Cluster and guest firewall groups for Compose-on-PVE.
-# Stub by default (manage=false): planned groups only, no Proxmox API calls.
-# Live security groups attach in P1 after a shown plan and approval.
-# Cluster-level firewall options stay owned by papita-proxmox-lab.
+# Cluster security groups for Compose-on-PVE.
+# manage=false (default): planned groups only, no Proxmox API calls.
+# manage=true: create cluster security groups and attach them to nothing.
+# Guest attachment is a later P1 step. Cluster-level firewall options stay
+# owned by papita-proxmox-lab (R3).
 
 variable "manage" {
   type        = bool
-  description = "When true, create PVE firewall objects. H1 keeps this false."
+  description = "When true, create PVE cluster security groups. Stacks pin this false until an approved P1 plan."
   default     = false
 }
 
@@ -43,16 +44,9 @@ variable "groups" {
 
   validation {
     condition = alltrue([
-      for name in keys(var.groups) : can(regex("^[A-Za-z][A-Za-z0-9_-]{0,17}$", name))
+      for name in keys(var.groups) : can(regex("^[a-z][a-z0-9_-]{0,17}$", name))
     ])
-    error_message = "Each firewall group name must be 1-18 chars of [A-Za-z][A-Za-z0-9_-]."
-  }
-}
-
-check "h1_stub_only" {
-  assert {
-    condition     = !var.manage
-    error_message = "pve-firewall manage=true is P1; keep manage=false until a shown plan is approved."
+    error_message = "Each firewall group name must be 1-18 chars of lowercase [a-z][a-z0-9_-]; PVE lowercases names."
   }
 }
 
@@ -68,6 +62,26 @@ locals {
   }
 }
 
+resource "proxmox_virtual_environment_cluster_firewall_security_group" "group" {
+  for_each = var.manage ? var.groups : {}
+
+  name    = each.key
+  comment = each.value.comment
+
+  dynamic "rule" {
+    for_each = each.value.rules
+    content {
+      action  = rule.value.action
+      type    = rule.value.type
+      dest    = rule.value.dest
+      dport   = rule.value.dport
+      proto   = rule.value.proto
+      source  = rule.value.source
+      comment = rule.value.comment
+    }
+  }
+}
+
 output "planned_groups" {
   description = "Normalized firewall groups (stub or live)."
   value       = local.planned_groups
@@ -76,4 +90,9 @@ output "planned_groups" {
 output "group_names" {
   description = "Sorted firewall group names."
   value       = sort(keys(var.groups))
+}
+
+output "managed_group_names" {
+  description = "Security groups created when manage=true; empty while stubbed."
+  value       = sort(keys(proxmox_virtual_environment_cluster_firewall_security_group.group))
 }
