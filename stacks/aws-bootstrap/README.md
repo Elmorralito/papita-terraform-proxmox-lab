@@ -11,6 +11,26 @@ Manages:
   access keys are created out-of-band and stored only in GitHub Environments).
   `papita-tf-state` can also read the SecureString parameters under
   `/papita/lab/cloud-backup/` for TrueNAS Cloud Backup.
+- `papita-eso` (K8s External Secrets; leave in place until P5).
+- Path-scoped Compose `ssm-sync` users (H3). Keys are created out-of-band and
+  seeded onto guests; they never appear in Git or Terraform state outputs.
+
+| User | SSM prefixes |
+| --- | --- |
+| `papita-ssm-sync-piggies-prod` | `/papita/lab/piggies/prod` |
+| `papita-ssm-sync-smm-prod` | `/papita/lab/save-ma-money/prod` |
+| `papita-ssm-sync-hatchet-prod` | `/papita/lab/hatchet/prod` |
+| `papita-ssm-sync-edge-prod` | `/papita/lab/edge`, `/papita/lab/tailscale` |
+
+Each user can read only those prefixes. A piggies key cannot read the
+save-ma-money path. Caddy DNS-01 lives in `aws-edge` next to the hosted zone.
+TrueNAS Cloud Backup stays on `papita-lab-backup-writer` in `app-object-storage`.
+
+H3 names-only SSM inventory (2026-12-27): `/papita/lab/piggies/prod/*`,
+`/papita/lab/edge/*`, `/papita/lab/tailscale/k8s-public-gw-auth`, and
+`/papita/lab/ghcr-pull` exist. `/papita/lab/save-ma-money/prod/*` and
+`/papita/lab/hatchet/prod/*` are still empty (save-ma-money copy deferred;
+Hatchet Lite copy deferred). Empty prefixes do not block creating the IAM users.
 
 Does **not** create (deferred on Free):
 

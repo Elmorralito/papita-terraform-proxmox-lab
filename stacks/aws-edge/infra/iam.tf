@@ -53,6 +53,58 @@ resource "aws_iam_user_policy" "certmanager" {
   })
 }
 
+# Caddy DNS-01 on edge-gw. Same TXT _acme-challenge scope as cert-manager, separate
+# user so the K8s key is not copied onto the Compose guest. Access key out of band.
+resource "aws_iam_user" "caddy_dns01" {
+  count = local.enabled ? 1 : 0
+
+  name = "papita-caddy-dns01"
+  path = "/"
+
+  permissions_boundary = data.aws_iam_policy.boundary.arn
+
+  tags = {
+    "papita:purpose" = "caddy-dns01"
+  }
+}
+
+resource "aws_iam_user_policy" "caddy_dns01" {
+  count = local.enabled ? 1 : 0
+
+  name = "papita-caddy-dns01-route53"
+  user = aws_iam_user.caddy_dns01[0].name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "ChangeThisZoneOnly"
+        Effect   = "Allow"
+        Action   = ["route53:ChangeResourceRecordSets"]
+        Resource = [aws_route53_zone.public[0].arn]
+        Condition = {
+          "ForAllValues:StringEquals" = {
+            "route53:ChangeResourceRecordSetsNormalizedRecordNames" = ["_acme-challenge.${local.apex}"]
+            "route53:ChangeResourceRecordSetsRecordTypes"           = ["TXT"]
+          }
+        }
+      },
+      {
+        Sid      = "ListZones"
+        Effect   = "Allow"
+        Action   = ["route53:ListHostedZones", "route53:ListHostedZonesByName", "route53:GetChange"]
+        Resource = ["*"]
+      },
+      {
+        Sid      = "ListRecords"
+        Effect   = "Allow"
+        Action   = ["route53:ListResourceRecordSets"]
+        Resource = [aws_route53_zone.public[0].arn]
+      }
+    ]
+  })
+}
+
 # Platform invite principal (Piggies doc §9 Q4) — least-privilege Cognito admin APIs.
 # Access keys are created out of band; never attach these actions to the app Deployment role.
 resource "aws_iam_user" "cognito_invite" {
