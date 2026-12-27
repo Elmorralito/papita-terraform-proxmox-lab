@@ -13,7 +13,6 @@ dnf config-manager --add-repo https://pkgs.tailscale.com/stable/amazon-linux/202
 dnf -y install tailscale
 systemctl enable --now tailscaled
 
-BACKEND="${relay_backend_hosts[0]}"
 TS_KEY="$(printf '%s' '${ts_auth_key_b64}' | base64 -d)"
 TS_TAGS="${ts_advertise_tags}"
 
@@ -43,10 +42,45 @@ else
   echo "WARNING: ts_auth_key empty — Tailscale not joined. Set ts_auth_key and replace the instance."
 fi
 
-# HAProxy: TCP passthrough. One frontend for all app hostnames under the apex.
-# init-addr none keeps backends enabled when MagicDNS is not ready at start;
-# resolvers keep looking the names up after Tailscale DNS comes up.
-cat >/etc/haproxy/haproxy.cfg <<EOF
+# Host list survives reboot; the writer resolves Tailscale IPv4s before HAProxy start.
+cat >/etc/papita-relay-backends.list <<'LIST'
+%{ for host in relay_backend_hosts ~}
+${host}
+%{ endfor ~}
+LIST
+
+# Resolve MagicDNS names to Tailscale IPv4s. Numeric backends avoid HAProxy
+# resolver races. Keep the hostname with init-addr none if no 100.x address yet.
+# Do not log the resolved addresses.
+cat >/usr/local/sbin/papita-relay-write-haproxy.sh <<'WRITE'
+#!/bin/bash
+set -euo pipefail
+list=/etc/papita-relay-backends.list
+cfg=/etc/haproxy/haproxy.cfg
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+
+resolve_backend() {
+  local host="$1"
+  local addr=""
+  local _
+  if [[ "$host" =~ ^100\. ]]; then
+    printf '%s\n' "$host"
+    return 0
+  fi
+  for _ in $(seq 1 30); do
+    addr="$(tailscale ip -4 "$host" 2>/dev/null | head -n1 || true)"
+    if [[ "$addr" =~ ^100\. ]]; then
+      printf '%s\n' "$addr"
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+{
+  cat <<'EOF'
 global
   log stdout format raw local0
   maxconn 1024
@@ -65,22 +99,31 @@ frontend fe_cloudfront
   default_backend be_lab_gateway
 
 backend be_lab_gateway
-  # Ordered MagicDNS backends. First healthy host stays primary; later hosts are backups.
-%{ for i, host in relay_backend_hosts ~}
-  server gw${i} ${host}:443 init-addr none resolvers docker resolve-prefer ipv4 check inter 10s%{ if i > 0 } backup%{ endif }
-%{ endfor ~}
-
-resolvers docker
-  nameserver ts 100.100.100.100:53
-  resolve_retries 3
-  timeout resolve 2s
-  hold valid 10s
+  # Ordered backends. First healthy host stays primary; later hosts are backups.
 EOF
+  i=0
+  while IFS= read -r host || [[ -n "$host" ]]; do
+    [[ -z "$host" ]] && continue
+    backup=""
+    if [[ "$i" -gt 0 ]]; then
+      backup=" backup"
+    fi
+    if addr="$(resolve_backend "$host")"; then
+      echo "resolved backend $host via tailscale ipv4" >&2
+      printf '  server gw%s %s:443 check inter 10s%s\n' "$i" "$addr" "$backup"
+    else
+      echo "WARNING: no tailscale ipv4 for $host; keeping hostname with init-addr none" >&2
+      printf '  server gw%s %s:443 init-addr none check inter 10s%s\n' "$i" "$host" "$backup"
+    fi
+    i=$((i + 1))
+  done <"$list"
+} >"$tmp"
+chmod 0644 "$tmp"
 
-if ! haproxy -c -f /etc/haproxy/haproxy.cfg; then
-  # Fallback without the Tailscale resolver. libc,none still starts if the name
-  # is unresolved; later checks retry through the system resolver.
-  cat >/etc/haproxy/haproxy.cfg <<EOF
+if ! haproxy -c -f "$tmp"; then
+  echo "WARNING: generated HAProxy config failed check; writing hostname fallback"
+  {
+    cat <<'EOF'
 global
   log stdout format raw local0
   maxconn 1024
@@ -97,33 +140,57 @@ frontend fe_cloudfront
   default_backend be_lab_gateway
 
 backend be_lab_gateway
-%{ for i, host in relay_backend_hosts ~}
-  server gw${i} ${host}:443 init-addr libc,none check%{ if i > 0 } backup%{ endif }
-%{ endfor ~}
 EOF
+    i=0
+    while IFS= read -r host || [[ -n "$host" ]]; do
+      [[ -z "$host" ]] && continue
+      backup=""
+      if [[ "$i" -gt 0 ]]; then
+        backup=" backup"
+      fi
+      printf '  server gw%s %s:443 init-addr none check%s\n' "$i" "$host" "$backup"
+      i=$((i + 1))
+    done <"$list"
+  } >"$tmp"
 fi
 
-# Persist a MagicDNS wait across reboot. User-data runs once; the drop-in does not.
-cat >/usr/local/sbin/papita-relay-wait-magicdns.sh <<WAIT
+install -m 0644 "$tmp" "$cfg"
+WRITE
+chmod 0755 /usr/local/sbin/papita-relay-write-haproxy.sh
+
+# Wait until Tailscale has a 100.x address. Numeric backends do not need MagicDNS.
+cat >/usr/local/sbin/papita-relay-wait-magicdns.sh <<'WAIT'
 #!/bin/bash
 set -euo pipefail
-backend="$BACKEND"
-for _ in \$(seq 1 45); do
-  if ip -4 -o addr show dev tailscale0 2>/dev/null | grep -q ' inet 100\\.'; then
-    if getent ahostsv4 "\$backend" >/dev/null 2>&1; then
-      echo "magicdns ready for \$backend"
-      exit 0
-    fi
+for _ in $(seq 1 45); do
+  if ip -4 -o addr show dev tailscale0 2>/dev/null | grep -q ' inet 100\.'; then
+    echo "tailscale ipv4 ready"
+    exit 0
   fi
   sleep 2
 done
-echo "WARNING: MagicDNS not ready for \$backend; HAProxy starts with init-addr none"
+echo "WARNING: tailscale0 has no 100.x address yet; HAProxy starts anyway"
 exit 0
 WAIT
 chmod 0755 /usr/local/sbin/papita-relay-wait-magicdns.sh
 
-# HAProxy must start after Tailscale (MagicDNS / 100.x path). After=tailscaled
-# only waits for the daemon, not for MagicDNS, so ExecStartPre waits as well.
+# Log HAProxy state without addresses.
+cat >/usr/local/sbin/papita-relay-log-haproxy.sh <<'LOG'
+#!/bin/bash
+set -euo pipefail
+echo "haproxy active=$(systemctl is-active haproxy || true)"
+if command -v ss >/dev/null 2>&1; then
+  if ss -lnt | grep -q ':443 '; then
+    echo "haproxy listen 443=yes"
+  else
+    echo "haproxy listen 443=no"
+  fi
+fi
+LOG
+chmod 0755 /usr/local/sbin/papita-relay-log-haproxy.sh
+
+# After=tailscaled only waits for the daemon. ExecStartPre waits for a
+# Tailscale address, rewrites HAProxy backends, then logs listen state.
 mkdir -p /etc/systemd/system/haproxy.service.d
 cat >/etc/systemd/system/haproxy.service.d/after-tailscale.conf <<'UNIT'
 [Unit]
@@ -131,10 +198,14 @@ After=tailscaled.service
 Wants=tailscaled.service
 
 [Service]
-TimeoutStartSec=120
+TimeoutStartSec=300
 ExecStartPre=/usr/local/sbin/papita-relay-wait-magicdns.sh
+ExecStartPre=/usr/local/sbin/papita-relay-write-haproxy.sh
+ExecStartPost=/usr/local/sbin/papita-relay-log-haproxy.sh
 UNIT
 systemctl daemon-reload
+/usr/local/sbin/papita-relay-write-haproxy.sh
 systemctl enable --now haproxy
 systemctl restart haproxy
+/usr/local/sbin/papita-relay-log-haproxy.sh
 echo "relay bootstrap complete"

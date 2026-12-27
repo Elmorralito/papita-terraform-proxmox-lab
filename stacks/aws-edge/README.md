@@ -106,9 +106,10 @@ terraform apply -replace='aws_instance.relay[0]'
 `relay_backend_hosts` is the ordered MagicDNS list. Default keeps `k8s-public-gw`
 primary and adds Compose `edge-a` / `edge-b` as health-checked backups. Empty list
 falls back to `relay_backend_host`. A custom `relay_backend_host` still wins while
-the list remains the default, so older single-host overrides keep working. HAProxy
-uses `init-addr none` and waits for MagicDNS before start, so a boot race does not
-disable the backends. A normal apply does not change the live relay because
+the list remains the default, so older single-host overrides keep working. After
+Tailscale join, HAProxy backends are pinned to each host's Tailscale IPv4. If a
+name has no address yet, the hostname stays with `init-addr none`. A normal apply
+does not change the live relay because
 `user_data` is ignored; replace the instance in its own window. Do not flip the
 primary until CloudFront smoke, latency, and login pass. Host/SNI still selects
 `piggies` vs others.
