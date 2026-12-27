@@ -9,7 +9,7 @@ spec:
     - type: lxc_guest
       name: pve-firewall-stub
       # Placeholder only. This stack creates cluster security groups, not a guest.
-      # Terraform ignores this VMID while manage stays pinned false.
+      # Terraform ignores this VMID; the schema still requires one lxc/qemu asset.
       vmid: 258
       cores: 1
       memory_mb: 512

@@ -169,7 +169,7 @@ stacks:
       - modules/lxc-guest/
       - modules/cluster-facts/
 
-  # P1: cluster security groups, manage pinned false, attached to nothing.
+  # P1: cluster security groups, attached to nothing. Fixture plans keep manage=false.
   pve-firewall:
     client_id: pve-firewall
     working_directory: stacks/pve-firewall/infra

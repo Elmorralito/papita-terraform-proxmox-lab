@@ -2,15 +2,15 @@
 
 PVE cluster security groups for Compose-on-PVE (P1). Creates `edge`, `app`,
 `stateful`, `runner`, and `monitor` and attaches them to nothing.
-`manage` is pinned false: Terraformer apply sets `TF_VAR_manage=true`, and this
-stack must stay a no-op until a shown plan is approved. Guest attachment is a
-later P1 step. Cluster firewall enable stays in `papita-proxmox-lab`.
+Fixture plans keep `manage=false`. Terraformer apply sets `TF_VAR_manage=true`
+and creates the five groups attached to nothing. Guest attachment is a later
+P1 step. Cluster firewall enable stays in `papita-proxmox-lab`.
 
 <!-- BEGIN_TF_DOCS -->
 PVE cluster security groups (P1). Creates edge, app, stateful, runner, monitor
 and attaches them to nothing. Guest attachment is a later P1 step.
-manage is pinned false: Terraformer apply sets TF\_VAR\_manage=true, and this
-stack must stay a no-op until a shown plan is approved.
+Honour var.manage: fixture/PR plans keep the default false (no API writes);
+Terraformer apply sets TF\_VAR\_manage=true and creates the unattached groups.
 Cluster firewall enable stays in papita-proxmox-lab (R3).
 
 ## Requirements
@@ -39,11 +39,11 @@ No resources.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_manage"></a> [manage](#input\_manage) | Honoured only after a shown P1 plan. The stack pins create off so Terraformer apply cannot write live groups. | `bool` | `false` | no |
+| <a name="input_manage"></a> [manage](#input\_manage) | When true, create the five cluster security groups and attach them to nothing. Default false keeps fixture plans offline. | `bool` | `false` | no |
 | <a name="input_proxmox_api_token"></a> [proxmox\_api\_token](#input\_proxmox\_api\_token) | n/a | `string` | `null` | no |
 | <a name="input_proxmox_endpoint"></a> [proxmox\_endpoint](#input\_proxmox\_endpoint) | n/a | `string` | `null` | no |
 | <a name="input_use_fixture"></a> [use\_fixture](#input\_use\_fixture) | Accepted for Terraformer spoke plans; this stack reads cluster-facts locally. | `bool` | `true` | no |
-| <a name="input_use_remote_state"></a> [use\_remote\_state](#input\_use\_remote\_state) | Accepted for Terraformer spoke plans; unused while the stack stays a stub. | `bool` | `false` | no |
+| <a name="input_use_remote_state"></a> [use\_remote\_state](#input\_use\_remote\_state) | Accepted for Terraformer spoke plans; live apply uses remote state. | `bool` | `false` | no |
 
 ## Outputs
 

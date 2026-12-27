@@ -6,7 +6,7 @@
 
 variable "manage" {
   type        = bool
-  description = "When true, create PVE cluster security groups. Stacks pin this false until an approved P1 plan."
+  description = "When true, create PVE cluster security groups. Default false keeps plans offline."
   default     = false
 }
 
