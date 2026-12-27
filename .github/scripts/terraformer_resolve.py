@@ -2,8 +2,11 @@
 """Resolve Terraformer projects that should autoplan for a PR diff.
 
 Reads terraformer.yaml and prints GitHub Actions outputs:
-  matrix  — JSON array of {name,dir,workflow,mode}
+  matrix  — JSON array of {name,dir,workflow,mode,terraform_version,manage}
   count   — number of projects to plan
+
+manage is the registry apply_manage for the project (connectors/clients.registry.yaml),
+"true" when the project has no registry entry.
 
 mode is derived from workflow name:
   papita-hub / papita-aws-* → hub (AWS S3 state; needs AWS creds, no use_fixture vars)
@@ -27,6 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TERRAFORMER_PATH = ROOT / "terraformer.yaml"
+CLIENTS_PATH = ROOT / "connectors" / "clients.registry.yaml"
 
 
 def load_yaml(path: Path) -> dict:
@@ -126,6 +130,16 @@ def raw_terraform_paths(changed: list[str]) -> list[str]:
     return hits
 
 
+def manage_for_project(name: str, clients: dict) -> str:
+    entry = clients.get(name)
+    if not isinstance(entry, dict) or "apply_manage" not in entry:
+        return "true"
+    value = entry["apply_manage"]
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return "true" if str(value).lower() in ("1", "true", "yes") else "false"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="")
@@ -149,6 +163,7 @@ def main() -> int:
 
     doc = load_yaml(TERRAFORMER_PATH)
     projects = doc.get("projects") or []
+    clients = (load_yaml(CLIENTS_PATH) if CLIENTS_PATH.exists() else {}).get("clients") or {}
     select_all = args.all
     changed: list[str] = []
     if not select_all:
@@ -175,6 +190,7 @@ def main() -> int:
                 "workflow": workflow,
                 "mode": mode,
                 "terraform_version": str(p.get("terraform_version") or "1.11.4").lstrip("v"),
+                "manage": manage_for_project(p["name"], clients),
             }
         )
 

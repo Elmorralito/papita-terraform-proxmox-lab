@@ -94,13 +94,14 @@ clients:
     apply_manage: true
     prefer_apply_after_plan: false
 
+  # P1 CT-HATCHET guest exists. apply_manage=false would destroy it on the next apply.
   hatchet:
     repository: Elmorralito/papita-terraform-proxmox-lab
     env: lab
     working_directory: stacks/hatchet/infra
     manifest: stacks/hatchet/.papita/iac.yaml
     guest_kind: lxc
-    apply_manage: false
+    apply_manage: true
     prefer_apply_after_plan: false
 
   # P1 firewall groups. Apply honours manage=true; groups attach to nothing.
