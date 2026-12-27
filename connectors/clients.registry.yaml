@@ -73,7 +73,7 @@ clients:
     apply_manage: false
     prefer_apply_after_plan: false
 
-  # H2 Compose platform stubs. apply_manage=false; stacks also pin manage off.
+  # H2 Compose platform stubs. apply_manage=false until the P1 create window.
   compose-guests:
     repository: Elmorralito/papita-terraform-proxmox-lab
     env: prod

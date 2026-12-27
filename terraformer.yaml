@@ -145,6 +145,7 @@ projects:
         - "../../../modules/cluster-facts/**/*.tf"
         - "../../../modules/compose-guest/**/*.tf"
         - "../../../modules/lxc-guest/**/*.tf"
+        - "../../../modules/pve-guest-firewall/**/*.tf"
         - "../.papita/iac.yaml"
     workflow: papita-spoke-live
     apply_requirements: [mergeable]

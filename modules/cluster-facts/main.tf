@@ -236,6 +236,15 @@ locals {
     ops_blockers   = []
   }
 
+  # Compose CT-HATCHET (P1c). Hostnum follows CT-EDGE-B. Engine cutover stays a later window.
+  compose_hatchet = {
+    hostname = "hatchet"
+    vmid     = 262
+    hostnum  = 62
+    prefix   = split("/", local.network.lan_cidr)[1]
+    ipv4     = cidrhost(local.network.lan_cidr, 20 * 256 + 62)
+  }
+
   # Compose edge-gw (P1b). Guest hostnums match stacks/edge-gw; VIP is LAN-only until the relay window.
   compose_edge = {
     vip_hostnum = 59
