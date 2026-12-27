@@ -276,11 +276,11 @@ resource "aws_instance" "relay" {
   }
 
   user_data = base64encode(templatefile("${path.module}/templates/relay-userdata.sh.tftpl", {
-    domain_name        = var.domain_name
-    aws_region         = var.aws_region
-    ts_auth_key_b64    = base64encode(var.ts_auth_key)
-    ts_advertise_tags  = var.ts_advertise_tags
-    relay_backend_host = var.relay_backend_host
+    domain_name         = var.domain_name
+    aws_region          = var.aws_region
+    ts_auth_key_b64     = base64encode(var.ts_auth_key)
+    ts_advertise_tags   = var.ts_advertise_tags
+    relay_backend_hosts = local.relay_backend_hosts
   }))
   # Replace explicitly when rebuilding bootstrap (terraform apply -replace=aws_instance.relay[0]).
   # Ignoring user_data lets you clear ts_auth_key from tfvars after join without destroying the node.

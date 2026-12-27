@@ -105,7 +105,8 @@ No modules.
 | <a name="input_enable_relay"></a> [enable\_relay](#input\_enable\_relay) | Create the IPv6-only relay VPC and instance. Set false to bring up DNS/ACM/Cognito/CloudFront first. | `bool` | `true` | no |
 | <a name="input_geo_restriction_locations"></a> [geo\_restriction\_locations](#input\_geo\_restriction\_locations) | ISO country codes allowed to reach CloudFront (whitelist). Empty disables geo restriction. | `list(string)` | <pre>[<br/>  "CO",<br/>  "US"<br/>]</pre> | no |
 | <a name="input_origin_verify_secret"></a> [origin\_verify\_secret](#input\_origin\_verify\_secret) | Shared secret for CloudFront custom origin header X-Origin-Verify. Same value goes into the cluster origin-verify Secret. | `string` | `""` | no |
-| <a name="input_relay_backend_host"></a> [relay\_backend\_host](#input\_relay\_backend\_host) | Tailscale MagicDNS name (or 100.x IP) of the lab Envoy Gateway (tag:k8s-public-gw). Shared by all apps; Host/SNI selects piggies vs others. | `string` | `"k8s-public-gw"` | no |
+| <a name="input_relay_backend_host"></a> [relay\_backend\_host](#input\_relay\_backend\_host) | Compatibility primary MagicDNS name (or 100.x IP). Used when relay\_backend\_hosts is empty, or when the list is still the default and this value is not k8s-public-gw. | `string` | `"k8s-public-gw"` | no |
+| <a name="input_relay_backend_hosts"></a> [relay\_backend\_hosts](#input\_relay\_backend\_hosts) | Ordered HAProxy backends. The first healthy host is primary; later hosts are backups. Default keeps K8s first and adds Compose edge-a/edge-b without flipping. | `list(string)` | <pre>[<br/>  "k8s-public-gw",<br/>  "edge-a",<br/>  "edge-b"<br/>]</pre> | no |
 | <a name="input_relay_instance_type"></a> [relay\_instance\_type](#input\_relay\_instance\_type) | Relay instance type. On the Free account plan must be Free Tier–eligible (t4g.nano is denied). Default t3.micro (x86). | `string` | `"t3.micro"` | no |
 | <a name="input_ts_advertise_tags"></a> [ts\_advertise\_tags](#input\_ts\_advertise\_tags) | Comma-separated Tailscale tags for the relay (must exist in ACL tagOwners). Empty skips --advertise-tags. | `string` | `"tag:aws-edge"` | no |
 | <a name="input_ts_auth_key"></a> [ts\_auth\_key](#input\_ts\_auth\_key) | One-off Tailscale auth key. Free-plan SCP blocks SSM; pass via gitignored tfvars or TF\_VAR\_ts\_auth\_key. Clear after join; lifecycle ignores user\_data drift. | `string` | `""` | no |
@@ -134,6 +135,7 @@ No modules.
 | <a name="output_hosted_zone_id"></a> [hosted\_zone\_id](#output\_hosted\_zone\_id) | Route 53 zone ID (set NS at the external registrar to these name\_servers). |
 | <a name="output_name_servers"></a> [name\_servers](#output\_name\_servers) | Delegate the domain to these nameservers at the registrar. |
 | <a name="output_origin_hostname"></a> [origin\_hostname](#output\_origin\_hostname) | n/a |
+| <a name="output_relay_backend_hosts"></a> [relay\_backend\_hosts](#output\_relay\_backend\_hosts) | Ordered HAProxy backends rendered into relay user\_data. First healthy host is primary. |
 | <a name="output_relay_instance_id"></a> [relay\_instance\_id](#output\_relay\_instance\_id) | n/a |
 | <a name="output_relay_ipv4_address"></a> [relay\_ipv4\_address](#output\_relay\_ipv4\_address) | n/a |
 | <a name="output_relay_ipv6_address"></a> [relay\_ipv6\_address](#output\_relay\_ipv6\_address) | n/a |

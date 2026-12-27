@@ -93,7 +93,8 @@ Then put it in gitignored `terraform.tfvars` and replace the instance once:
 
 ```hcl
 ts_auth_key = "tskey-auth-…"
-# optional override; default MagicDNS label shared by all apps:
+# optional override; first host stays primary until a later flip window:
+# relay_backend_hosts = ["k8s-public-gw", "edge-a", "edge-b"]
 # relay_backend_host = "k8s-public-gw"
 ```
 
@@ -102,8 +103,13 @@ terraform apply -replace='aws_instance.relay[0]'
 # after console shows "tailscale joined", remove ts_auth_key from tfvars (user_data is ignored)
 ```
 
-`relay_backend_host` is the MagicDNS name (or `100.x` IP) of the lab Envoy Gateway
-(`tag:k8s-public-gw`). One backend for every app; Host/SNI selects `piggies` vs others.
+`relay_backend_hosts` is the ordered MagicDNS list. Default keeps `k8s-public-gw`
+primary and adds Compose `edge-a` / `edge-b` as health-checked backups. Empty list
+falls back to `relay_backend_host`. A custom `relay_backend_host` still wins while
+the list remains the default, so older single-host overrides keep working. A normal
+apply does not change the live relay because `user_data` is ignored; replace the
+instance in its own window. Do not flip the primary until CloudFront smoke, latency,
+and login pass. Host/SNI still selects `piggies` vs others.
 
 After the first apply with a domain:
 

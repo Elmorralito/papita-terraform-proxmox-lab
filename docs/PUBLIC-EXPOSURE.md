@@ -748,8 +748,10 @@ flowchart LR
   `mode tcp`, or `socat`). TLS terminates **in the lab**, so the relay never holds certificates or
   sees plaintext.
 - **Lab side:** the Tailscale Kubernetes operator exposes only the Envoy Gateway Service to the
-  tailnet as `tag:k8s-public-gw`. The relay can reach that one IP:port and nothing else. No
-  OpenWrt subnet route is involved.
+  tailnet as `tag:k8s-public-gw`. Compose edge-gw guests keep that same tag. After the dual-upstream
+  relay replace, HAProxy prefers MagicDNS `k8s-public-gw` and uses `edge-a`/`edge-b` only as
+  health-checked backups. Until that replace, the live relay still has the single K8s upstream.
+  The relay can reach that tag on TCP/443 and nothing else. No OpenWrt subnet route is involved.
 - **Effect on the rest of this doc:**
   - The home router needs **zero inbound ports**. The OpenWrt DNAT rule, the ipset refresh, the DDNS
     CronJob and its IAM key are all dropped (Phase 3 becomes "no change").
@@ -855,12 +857,12 @@ channel?
 
 Channel split, all at $0 extra:
 
-| Channel                    | Transport                                                 | Identities allowed                                         | Reaches                                   |
-| -------------------------- | --------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------- |
-| **Service (data plane)**   | CloudFront → relay → Tailscale                            | `tag:aws-edge` only (no users)                             | `tag:k8s-public-gw:tcp/443`, nothing else |
-| **Maintenance, lab**       | Tailscale (OpenWrt subnet route, user identities)         | admin users / admin-tagged devices; grants narrowed per T2 | specific lab hosts and ports              |
-| **Maintenance, AWS relay** | **SSM Session Manager** (IAM + CloudTrail), not Tailscale | owner via the MFA-gated `papita-admin` role                | relay shell only                          |
-| **IaC control plane**      | GitHub OIDC → public AWS APIs                             | `papita-tf-plan` / `papita-tf-apply`                       | AWS APIs; no tailnet                      |
+| Channel                    | Transport                                                 | Identities allowed                                         | Reaches                                                              |
+| -------------------------- | --------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------- |
+| **Service (data plane)**   | CloudFront → relay → Tailscale                            | `tag:aws-edge` only (no users)                             | `tag:k8s-public-gw:tcp/443` on K8s and Compose edge-gw; nothing else |
+| **Maintenance, lab**       | Tailscale (OpenWrt subnet route, user identities)         | admin users / admin-tagged devices; grants narrowed per T2 | specific lab hosts and ports                                         |
+| **Maintenance, AWS relay** | **SSM Session Manager** (IAM + CloudTrail), not Tailscale | owner via the MFA-gated `papita-admin` role                | relay shell only                                                     |
+| **IaC control plane**      | GitHub OIDC → public AWS APIs                             | `papita-tf-plan` / `papita-tf-apply`                       | AWS APIs; no tailnet                                                 |
 
 Rules that keep the channels apart:
 
