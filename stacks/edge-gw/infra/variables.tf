@@ -11,12 +11,12 @@ variable "use_fixture" {
 
 variable "use_remote_state" {
   type        = bool
-  description = "Accepted for Terraformer spoke plans; unused while the stack stays a stub."
+  description = "Accepted for Terraformer spoke plans; unused while manage stays pinned false."
   default     = false
 }
 
 variable "manage" {
   type        = bool
-  description = "Honoured only after P1. H2 pins create off so Terraformer apply cannot create guests."
+  description = "Ignored while P1 pins create off. A later approved plan will honour manage."
   default     = false
 }
