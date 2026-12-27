@@ -60,3 +60,15 @@ run "explicit_list_wins" {
     error_message = "an explicit relay_backend_hosts list is the flip/override path"
   }
 }
+
+run "userdata_keeps_unresolved_magicdns_backends" {
+  command = plan
+
+  assert {
+    condition = (
+      strcontains(file("${path.module}/templates/relay-userdata.sh.tftpl"), "init-addr none")
+      && strcontains(file("${path.module}/templates/relay-userdata.sh.tftpl"), "papita-relay-wait-magicdns.sh")
+    )
+    error_message = "relay user_data must keep HAProxy backends enabled when MagicDNS is late at boot"
+  }
+}

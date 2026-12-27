@@ -750,7 +750,8 @@ flowchart LR
 - **Lab side:** the Tailscale Kubernetes operator exposes only the Envoy Gateway Service to the
   tailnet as `tag:k8s-public-gw`. Compose edge-gw guests keep that same tag. After the dual-upstream
   relay replace, HAProxy prefers MagicDNS `k8s-public-gw` and uses `edge-a`/`edge-b` only as
-  health-checked backups. Until that replace, the live relay still has the single K8s upstream.
+  health-checked backups. Backends use `init-addr none` so HAProxy 3 does not disable them when
+  MagicDNS is late at boot. Until that replace, the live relay still has the single K8s upstream.
   The relay can reach that tag on TCP/443 and nothing else. No OpenWrt subnet route is involved.
 - **Effect on the rest of this doc:**
   - The home router needs **zero inbound ports**. The OpenWrt DNAT rule, the ipset refresh, the DDNS

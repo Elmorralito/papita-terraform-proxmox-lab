@@ -44,6 +44,8 @@ else
 fi
 
 # HAProxy: TCP passthrough. One frontend for all app hostnames under the apex.
+# init-addr none keeps backends enabled when MagicDNS is not ready at start;
+# resolvers keep looking the names up after Tailscale DNS comes up.
 cat >/etc/haproxy/haproxy.cfg <<EOF
 global
   log stdout format raw local0
@@ -65,7 +67,7 @@ frontend fe_cloudfront
 backend be_lab_gateway
   # Ordered MagicDNS backends. First healthy host stays primary; later hosts are backups.
 %{ for i, host in relay_backend_hosts ~}
-  server gw${i} ${host}:443 resolvers docker resolve-prefer ipv4 check inter 10s%{ if i > 0 } backup%{ endif }
+  server gw${i} ${host}:443 init-addr none resolvers docker resolve-prefer ipv4 check inter 10s%{ if i > 0 } backup%{ endif }
 %{ endfor ~}
 
 resolvers docker
@@ -76,7 +78,8 @@ resolvers docker
 EOF
 
 if ! haproxy -c -f /etc/haproxy/haproxy.cfg; then
-  # Fallback without resolvers section (still hostname/IP from terraform).
+  # Fallback without the Tailscale resolver. libc,none still starts if the name
+  # is unresolved; later checks retry through the system resolver.
   cat >/etc/haproxy/haproxy.cfg <<EOF
 global
   log stdout format raw local0
@@ -95,18 +98,41 @@ frontend fe_cloudfront
 
 backend be_lab_gateway
 %{ for i, host in relay_backend_hosts ~}
-  server gw${i} ${host}:443 check%{ if i > 0 } backup%{ endif }
+  server gw${i} ${host}:443 init-addr libc,none check%{ if i > 0 } backup%{ endif }
 %{ endfor ~}
 EOF
 fi
 
-# HAProxy must start after Tailscale (MagicDNS / 100.x path). On reboot the
-# unit ordering matters more than this first-boot sequence.
+# Persist a MagicDNS wait across reboot. User-data runs once; the drop-in does not.
+cat >/usr/local/sbin/papita-relay-wait-magicdns.sh <<WAIT
+#!/bin/bash
+set -euo pipefail
+backend="$BACKEND"
+for _ in \$(seq 1 45); do
+  if ip -4 -o addr show dev tailscale0 2>/dev/null | grep -q ' inet 100\\.'; then
+    if getent ahostsv4 "\$backend" >/dev/null 2>&1; then
+      echo "magicdns ready for \$backend"
+      exit 0
+    fi
+  fi
+  sleep 2
+done
+echo "WARNING: MagicDNS not ready for \$backend; HAProxy starts with init-addr none"
+exit 0
+WAIT
+chmod 0755 /usr/local/sbin/papita-relay-wait-magicdns.sh
+
+# HAProxy must start after Tailscale (MagicDNS / 100.x path). After=tailscaled
+# only waits for the daemon, not for MagicDNS, so ExecStartPre waits as well.
 mkdir -p /etc/systemd/system/haproxy.service.d
 cat >/etc/systemd/system/haproxy.service.d/after-tailscale.conf <<'UNIT'
 [Unit]
 After=tailscaled.service
 Wants=tailscaled.service
+
+[Service]
+TimeoutStartSec=120
+ExecStartPre=/usr/local/sbin/papita-relay-wait-magicdns.sh
 UNIT
 systemctl daemon-reload
 systemctl enable --now haproxy
