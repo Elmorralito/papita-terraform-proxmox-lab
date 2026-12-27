@@ -2,7 +2,8 @@
 
 > **Status: live spike complete.** The first throwaway guest was stock Debian 13
 > (2026-12-26). A second throwaway guest from golden template `0.1.0` ran the same day:
-> Docker-in-LXC, C0 retest, T16–T18, then destroy. T15 HA stays in a separate window.
+> Docker-in-LXC, C0 retest, T16–T18, then destroy. T16 was retested on template `0.1.1`
+> and passed. T15 HA stays in a separate window.
 > Companion to `compose-pve-hub-migration-strategy.md` (phase H1, template spike 3b).
 > Placeholders follow that document; real IPs, VMIDs and hostnames stay in
 > `modules/cluster-facts` and live state. Approval of the candidate list does not cover
@@ -77,7 +78,7 @@ restored. Migrations never roll back; schema changes stay outside the auto path.
 | T13 | Unhealthy but running                                  | fail  | fail  | C0 has no host watcher. C1 restarted the unhealthy container repeatedly.                                                                                                                                                                                                     |
 | T14 | Slow start (long `start_period`)                       | pass  |       | C0 `--wait` succeeded with `start_period: 25s`.                                                                                                                                                                                                                              |
 | T15 | Node loss (HA drill, separate window)                  | skip  | skip  | Separate window; spike guest has HA off.                                                                                                                                                                                                                                     |
-| T16 | Ansible check on a clean guest                         | fail* | n/a   | Golden guest `--check` reported `changed=2` because the template wrote compact `daemon.json` and the playbook wants pretty JSON. Recipe now matches the playbook; live retest still needed.                                                                                  |
+| T16 | Ansible check on a clean guest                         | pass  | n/a   | First golden guest `--check` reported `changed=2` on compact `daemon.json`. After the recipe matched Ansible, a throwaway guest from `0.1.1` reported `changed=0`.                                                                                                           |
 | T17 | Ansible check after a hand edit                        | pass  | n/a   | After a `max-size` 10m to 1m hand edit, `--check --diff` reported the drift.                                                                                                                                                                                                 |
 | T18 | Terraform drift plan after a hand edit (CPU or memory) | pass* | n/a   | Live plan detected `cores` 1 to 2. The same plan also wanted `keyctl` true to false after the root enable; `lxc-guest` now ignores that flag.                                                                                                                                |
 | T19 | Compromised credential                                 | pass  | fail  | C0 deploy key is ForceCommand-only (`deploy`/`status`/`rollback`). C1 mounts the Docker socket; a stolen agent is host-root on the guest.                                                                                                                                    |
@@ -111,19 +112,21 @@ rev1, and `check` all passed on one Compose project. T17 and T18 detected the ha
 failed the clean-guest bar until the template `daemon.json` matches Ansible. The guest was
 destroyed; the post-destroy plan was clean.
 
-Still open: T15 HA in a separate window, and a T16 live retest on a new throwaway guest after
-the recipe and `keyctl` ignore land.
+**T16 retest (same day):** a throwaway guest from `papita-compose-guest-0.1.1.tar.zst`
+booted with nesting, then root `keyctl`. Ansible `--check --diff` reported `changed=0`.
+The guest was destroyed; the post-destroy plan was clean.
+
+Still open: T15 HA in a separate window.
 
 ## 8. Rollback and cleanup
 
 - First spike guest destroyed 2026-12-26 (`manage=false` apply; post-destroy plan clean).
 - Golden-template guest destroyed the same day (`manage=false` apply; post-destroy plan clean).
+- T16 retest guest from template `0.1.1` destroyed the same day (`manage=false` apply; post-destroy plan clean).
 - Throwaway SSM probe and IAM user `papita-ssm-sync-spike` deleted the same day.
 - Record results here and update the strategy document (caveat C1).
 
 ## 9. Approvals needed
 
-1. Commit of the recipe, `keyctl` ignore, and these result notes.
-2. T16 live retest on a new throwaway guest after those changes land.
-3. Any `.github/workflows/` or `deploy/` change for scheduled drift jobs.
-4. T15 HA drill in a separate window.
+1. Any `.github/workflows/` or `deploy/` change for scheduled drift jobs.
+2. T15 HA drill in a separate window.
