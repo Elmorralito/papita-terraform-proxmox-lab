@@ -11,12 +11,18 @@ variable "use_fixture" {
 
 variable "use_remote_state" {
   type        = bool
-  description = "Accepted for Terraformer spoke plans; unused while the stack stays a stub."
+  description = "Accepted for Terraformer spoke plans; live apply uses remote state."
   default     = false
 }
 
 variable "manage" {
   type        = bool
-  description = "Honoured only after P1. H2 pins create off so Terraformer apply cannot create guests."
+  description = "When true, manage CT-HATCHET from golden template 0.1.1. Default false keeps fixture plans offline."
+  default     = false
+}
+
+variable "attach_stateful_group" {
+  type        = bool
+  description = "When true with manage, attach the stateful security group to CT-HATCHET. Default false keeps create and attach in separate windows."
   default     = false
 }

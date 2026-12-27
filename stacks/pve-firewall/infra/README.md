@@ -10,7 +10,7 @@ enable stays in `papita-proxmox-lab`.
 <!-- BEGIN_TF_DOCS -->
 PVE cluster security groups (P1). Creates edge, app, stateful, runner, monitor
 and attaches them to nothing. Guest attachment lives in stacks/edge-gw and
-stays gated by attach\_edge\_group=false until a later approved apply.
+stacks/hatchet, gated until a later approved apply.
 Honour var.manage: fixture/PR plans keep the default false (no API writes);
 Terraformer apply sets TF\_VAR\_manage=true and updates the unattached groups.
 Cluster firewall enable stays in papita-proxmox-lab (R3).
