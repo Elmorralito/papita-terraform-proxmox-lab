@@ -41,6 +41,11 @@
           "minLength": 3,
           "description": "Hub pin, e.g. Elmorralito/papita-terraform-proxmox-lab@v1"
         },
+        "sandbox": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, assets must use the ephemeral CI VMID band 850–899."
+        },
         "assets": {
           "type": "array",
           "minItems": 1,
