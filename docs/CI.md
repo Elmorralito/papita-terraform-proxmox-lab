@@ -105,7 +105,7 @@ Private Free repos cannot enable rulesets; treat comment-only merge as policy un
 
 Manual / cross-repo break-glass: `gh workflow run dispatch-apply.yml -f client_id=misc-core -f command=plan|apply`
 
-Edge SG attach stays off unless the same dispatch also sets `-f attach_edge_group=true`. `manage=true` alone does not attach.
+Edge SG attach stays on unless the same dispatch sets `-f attach_edge_group=false`. Empty keeps the live attach.
 
 ## Adding a stack
 

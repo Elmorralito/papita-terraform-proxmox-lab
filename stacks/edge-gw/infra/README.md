@@ -6,7 +6,7 @@ so later applies keep the live edge group. Terraformer apply honours
 `manage=true` for the guests. Caddy and Keepalived templates live in
 `stacks/edge-gw/config`. P1b Caddy uses a wildcard cert and proxies to the
 Envoy public gateway LAN VIP. Set `attach_edge_group=false` only to detach.
-The relay flip stays a later gate.
+The relay flip stays a later gate. CI live plans and dispatch-apply keep attach on unless `attach_edge_group=false`.
 
 <!-- BEGIN_TF_DOCS -->
 edge-gw CT-EDGE-A/B (P1). Pins golden template 0.1.1, VMID, and LAN address.
