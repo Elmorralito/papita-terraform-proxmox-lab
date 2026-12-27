@@ -1,9 +1,10 @@
 /**
  * edge-gw CT-EDGE-A/B (P1). Pins golden template 0.1.1, VMID, and LAN address.
  * Honour var.manage: fixture/PR plans keep the default false (no API writes);
- * Terraformer apply sets TF_VAR_manage=true and creates the two guests.
- * Caddy routes, Keepalived, and the relay flip land after the guests exist.
- * The edge security group is tagged here; NIC group attach is a later step.
+ * Terraformer apply sets TF_VAR_manage=true and keeps the two guests.
+ * Caddy and Keepalived templates live under stacks/edge-gw/config.
+ * Guest SG attach stays off until var.attach_edge_group is true.
+ * The relay flip lands in a later window.
  */
 
 module "cluster_facts" {
@@ -13,12 +14,11 @@ module "cluster_facts" {
 locals {
   lab            = module.cluster_facts
   manage         = var.manage
-  prefix         = split("/", local.lab.network.lan_cidr)[1]
+  attach         = var.attach_edge_group
+  prefix         = local.lab.compose_edge.prefix
   guest_template = "truenas-nfs-media:vztmpl/papita-compose-guest-0.1.1.tar.zst"
-  edges = {
-    edge-a = { hostname = "edge-a", vmid = 260, hostnum = 60 }
-    edge-b = { hostname = "edge-b", vmid = 261, hostnum = 61 }
-  }
+  edges          = local.lab.compose_edge.guests
+  routes         = yamldecode(file("${path.module}/../config/routes.yaml")).routes
 }
 
 module "edge" {
@@ -36,17 +36,62 @@ module "edge" {
   disk_gb        = 16
   firewall_group = "edge"
   power          = "core"
-  ipv4_address   = "${cidrhost(local.lab.network.lan_cidr, 20 * 256 + each.value.hostnum)}/${local.prefix}"
+  ipv4_address   = "${each.value.ipv4}/${local.prefix}"
   ipv4_gateway   = local.lab.network.lan_gateway
   dns_servers    = [local.lab.network.lan_gateway]
+}
+
+module "edge_firewall" {
+  source = "../../../modules/pve-guest-firewall"
+
+  manage = local.manage
+  attach = local.attach
+  guests = {
+    for name, guest in local.edges : name => {
+      node_name    = local.lab.entry_node
+      container_id = guest.vmid
+      group        = "edge"
+    }
+  }
 }
 
 output "planned_guests" {
   value = { for key, guest in module.edge : key => guest.planned_guest }
 }
 
+output "planned_vip" {
+  value = local.lab.compose_edge.vip
+}
+
+output "planned_caddyfile" {
+  value = templatefile("${path.module}/../config/Caddyfile.tftpl", {
+    routes      = local.routes
+    ingress_vip = local.lab.k8s.ingress_vip
+  })
+}
+
+output "planned_keepalived" {
+  value = {
+    for name, guest in local.edges : name => templatefile("${path.module}/../config/keepalived.conf.tftpl", {
+      priority     = guest.priority
+      unicast_src  = guest.ipv4
+      unicast_peer = one([for other, peer in local.edges : peer.ipv4 if other != name])
+      vip          = local.lab.compose_edge.vip
+      prefix       = local.prefix
+    })
+  }
+}
+
+output "planned_attachments" {
+  value = module.edge_firewall.planned_attachments
+}
+
 output "manage_pinned" {
   value = local.manage
+}
+
+output "attach_pinned" {
+  value = local.attach
 }
 
 output "ci_mode" {
@@ -54,5 +99,6 @@ output "ci_mode" {
     use_fixture      = var.use_fixture
     use_remote_state = var.use_remote_state
     requested_manage = var.manage
+    requested_attach = var.attach_edge_group
   }
 }
