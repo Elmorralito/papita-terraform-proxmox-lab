@@ -2,7 +2,7 @@
 
 Thin Compose guest profile over `lxc-guest` or `qemu-guest`.
 
-Stub by default (`manage=false`). LXC guests get `nesting` and `keyctl`. HA is restart-in-place (`max_relocate=0`) with `power-*` and `fw-*` tags. Bootstrap stays in the golden template.
+Stub by default (`manage=false`). LXC guests get `nesting`. Terraform leaves `keyctl` unset because Proxmox allows that flag only for `root@pam`; enable it after create as a separate approved root action. HA is restart-in-place (`max_relocate=0`) with `power-*` and `fw-*` tags. Bootstrap stays in the golden template.
 
 `lxc-guest` tracks `operating_system`. `ignore_changes` on that block is rejected so template pin changes stay visible in the Terraform plan.
 

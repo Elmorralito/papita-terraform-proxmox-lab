@@ -177,7 +177,9 @@ cluster-facts (2026-12-26).
    guest from it, prove Docker-in-LXC (`nesting,keyctl`), ssm-sync ordering before Docker, and a
    reconcile dry run; destroy the guest. The real image is built only after this passes.
    2026-12-26: stock Debian guest proved Docker-in-LXC, a reconcile dry run, and ssm-sync before
-   Docker, then was destroyed. Golden template, `keyctl` in Terraform, and T15–T18 remain open.
+   Docker, then was destroyed. Terraform now creates Compose guests with nesting only; keyctl
+   stays a root action. Template recipe, Ansible baseline, T15–T18 and a live C0 retest remain
+   gated on a new throwaway guest.
    App-delivery matrix results are in `compose-gitops-agent-spike.md`.
 4. Verify: `terraform validate`, `plan` on every existing stack shows **zero changes**; fixture plans
    for the new modules; `.github/scripts/tf_policy_gate.sh`; docs regenerated.
