@@ -5,18 +5,19 @@
 One orchestrator workflow drives **generic** actions over **changed stacks**
 (not one-off jobs per spoke):
 
-| Layer             | File                                      | Role                                                                |
-| ----------------- | ----------------------------------------- | ------------------------------------------------------------------- |
-| Catalog           | `connectors/stacks.registry.yaml`         | Which roots exist, path triggers, fixture/live/apply flags          |
-| Resolver          | `.github/scripts/resolve_stacks.py`       | Diff → JSON matrices                                                |
-| Orchestrator      | `.github/workflows/terraform.yml`         | Wire detect → validate → plan → policy → terraformer-plan → gate    |
-| Validate          | `.github/workflows/tf-validate.yml`       | `fmt` + schema + `terraform validate` (matrix)                      |
-| Plan              | `.github/workflows/tf-plan.yml`           | Fixture (ubuntu) + hub S3 state (papita-lab)                        |
-| Live plan         | `.github/workflows/reusable-iac.yml`      | S3 state + Proxmox spoke plan (matrix)                              |
-| Policy            | `.github/workflows/tf-policy.yml`         | OPA/Conftest + Checkov + Trivy (FOSS)                               |
-| Terraformer plan  | `.github/workflows/terraformer-plan.yml`  | GHA-native autoplan from `terraformer.yaml`                         |
-| Terraformer apply | `.github/workflows/terraformer-apply.yml` | Comment `terraformer apply` → merge → apply on main → delete branch |
-| Merge no apply    | same workflow                             | Comment `merge no apply` → merge only if no Terraform/IaC           |
+| Layer             | File                                        | Role                                                                |
+| ----------------- | ------------------------------------------- | ------------------------------------------------------------------- |
+| Catalog           | `connectors/stacks.registry.yaml`           | Which roots exist, path triggers, fixture/live/apply flags          |
+| Resolver          | `.github/scripts/resolve_stacks.py`         | Diff → JSON matrices                                                |
+| Orchestrator      | `.github/workflows/terraform.yml`           | Wire detect → validate → plan → policy → terraformer-plan → gate    |
+| Validate          | `.github/workflows/tf-validate.yml`         | `fmt` + schema + `terraform validate` (matrix)                      |
+| Compose registry  | `.github/scripts/compose_registry_check.py` | `compose.clients.registry.yaml` schema and VMID/IP/host collisions  |
+| Plan              | `.github/workflows/tf-plan.yml`             | Fixture (ubuntu) + hub S3 state (papita-lab)                        |
+| Live plan         | `.github/workflows/reusable-iac.yml`        | S3 state + Proxmox spoke plan (matrix)                              |
+| Policy            | `.github/workflows/tf-policy.yml`           | OPA/Conftest + Checkov + Trivy (FOSS)                               |
+| Terraformer plan  | `.github/workflows/terraformer-plan.yml`    | GHA-native autoplan from `terraformer.yaml`                         |
+| Terraformer apply | `.github/workflows/terraformer-apply.yml`   | Comment `terraformer apply` → merge → apply on main → delete branch |
+| Merge no apply    | same workflow                               | Comment `merge no apply` → merge only if no Terraform/IaC           |
 
 Cross-repo clients still use `connectors/clients.registry.yaml` + `dispatch-apply.yml`.
 
@@ -33,6 +34,7 @@ Ephemeral sandbox apply was **removed** (archive: [SANDBOX-PR-APPLY.md](./SANDBO
 
 ```text
 detect-stacks
+    ├─ compose-registry  (always; schema + VMID/IP/host collisions)
     └─ validate          (only if tf=true)
            ├─ plan-fixture   (if fixture_count≠0; skipped if validate failed)
            ├─ plan-hub       (if hub_count≠0; skipped if validate failed)
