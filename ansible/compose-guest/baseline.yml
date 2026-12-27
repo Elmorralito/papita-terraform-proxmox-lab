@@ -1,0 +1,81 @@
+---
+# Compose guest OS baseline. Safe in --check; apply only in an approved window.
+- name: Compose guest baseline
+  hosts: compose_guests
+  gather_facts: true
+  vars:
+    papita_docker_packages:
+      - name: docker.io
+        version: "26.1.5+dfsg1-9+deb13u1+b1"
+      - name: docker-compose
+        version: "2.26.1-4"
+      - name: python3-yaml
+        version: "6.0.2-1+b2"
+    papita_reconcile_path: /usr/local/sbin/papita-compose-reconcile.sh
+    papita_daemon_json: /etc/docker/daemon.json
+  tasks:
+    - name: Require Debian 13
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == "Debian"
+          - ansible_distribution_major_version == "13"
+        fail_msg: compose guests must be Debian 13
+
+    - name: Pin Docker, Compose and PyYAML
+      ansible.builtin.apt:
+        name: "{{ item.name }}={{ item.version }}"
+        state: present
+        update_cache: false
+      loop: "{{ papita_docker_packages }}"
+
+    - name: Install Docker daemon defaults
+      ansible.builtin.copy:
+        dest: "{{ papita_daemon_json }}"
+        mode: "0644"
+        content: |
+          {
+            "userland-proxy": false,
+            "log-driver": "json-file",
+            "log-opts": {
+              "max-size": "10m",
+              "max-file": "3"
+            }
+          }
+      notify: Restart docker
+
+    - name: Ensure docker compose plugin path
+      ansible.builtin.file:
+        path: /usr/local/lib/docker/cli-plugins
+        state: directory
+        mode: "0755"
+
+    - name: Expose docker-compose as the compose plugin
+      ansible.builtin.file:
+        src: /usr/bin/docker-compose
+        dest: /usr/local/lib/docker/cli-plugins/docker-compose
+        state: link
+        force: true
+
+    - name: Require the pinned reconcile script
+      ansible.builtin.stat:
+        path: "{{ papita_reconcile_path }}"
+      register: reconcile_stat
+
+    - name: Fail when the reconcile script is missing
+      ansible.builtin.assert:
+        that:
+          - reconcile_stat.stat.exists
+          - reconcile_stat.stat.executable
+        fail_msg: "{{ papita_reconcile_path }} must be installed and executable"
+
+    - name: Docker is enabled
+      ansible.builtin.systemd:
+        name: docker
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Restart docker
+      ansible.builtin.systemd:
+        name: docker
+        state: restarted
