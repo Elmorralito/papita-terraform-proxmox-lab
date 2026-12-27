@@ -1,0 +1,22 @@
+apiVersion: papita.izkolabs/v1
+kind: WorkloadRequest
+metadata:
+  client_id: pve-firewall
+  env: lab
+spec:
+  hub_ref: Elmorralito/papita-terraform-proxmox-lab@main
+  assets:
+    - type: lxc_guest
+      name: pve-firewall-stub
+      # Placeholder only. This stack creates cluster security groups, not a guest.
+      # Terraform ignores this VMID while manage stays pinned false.
+      vmid: 258
+      cores: 1
+      memory_mb: 512
+      disk_gb: 8
+      storage: local-lvm
+      bridge: default
+      tags:
+        - papita
+        - compose
+        - p1-stub
