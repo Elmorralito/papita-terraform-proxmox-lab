@@ -12,7 +12,7 @@ Amendment A + §19.3).
 | CDN | CloudFront pay-as-you-go (no WAF, no flat-rate plan): geo restriction, `X-Origin-Verify`, managed cache/origin/response policies |
 | Identity | Cognito user pool (admin-create-only, TOTP MFA), prefix domain, confidential app client. Google / GitHub (OIDC shim) + PreSignUp opt-in: [FEDERATION.md](./FEDERATION.md) |
 | Relay | IPv6-only VPC + Free-plan–eligible instance (default `t3.micro`), SG limited to CloudFront origin-facing IPv6 prefix list, `papita-relay` instance role |
-| IAM | `papita-certmanager` user (Route 53 record-scoped; **no** access key in Terraform) |
+| IAM | `papita-certmanager` user (Route 53 record-scoped; **no** access key in Terraform); `papita-caddy-dns01` for Compose edge-gw (same TXT scope, separate key) |
 
 ## Out of scope (Amendment A)
 
