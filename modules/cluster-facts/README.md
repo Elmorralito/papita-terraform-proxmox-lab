@@ -37,6 +37,7 @@ No resources.
 | ---- | ----------- |
 | <a name="output_cluster_name"></a> [cluster\_name](#output\_cluster\_name) | Proxmox cluster name. |
 | <a name="output_compose_edge"></a> [compose\_edge](#output\_compose\_edge) | Compose edge-gw VIP, prefix, CT-EDGE-A/B addresses, and Envoy public gateway LAN VIP. |
+| <a name="output_compose_hatchet"></a> [compose\_hatchet](#output\_compose\_hatchet) | Compose CT-HATCHET hostname, VMID, prefix, and LAN address. |
 | <a name="output_entry_node"></a> [entry\_node](#output\_entry\_node) | Preferred entry / deploy target node. |
 | <a name="output_ha"></a> [ha](#output\_ha) | HA group name, node order, auto-enroll flag, shared-disk storage. |
 | <a name="output_k8s"></a> [k8s](#output\_k8s) | Planned Kubernetes HA topology (IPs, VMIDs, ops blockers). Additive to spoke\_contract. |

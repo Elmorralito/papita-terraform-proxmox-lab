@@ -1,4 +1,4 @@
-# Live AWS S3 state for CT-HATCHET (H2 stub).
+# Live AWS S3 state for CT-HATCHET (P1).
 # Fixture mode: terraform init -backend=false (ignores this).
 # Live: cp backend.hcl.example backend.hcl && terraform init -backend-config=backend.hcl
 # Credentials come from the environment (AWS_PROFILE locally, GitHub Actions secrets in CI).

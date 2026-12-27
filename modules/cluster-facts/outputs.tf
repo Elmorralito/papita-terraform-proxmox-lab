@@ -70,6 +70,11 @@ output "compose_edge" {
   value       = local.compose_edge
 }
 
+output "compose_hatchet" {
+  description = "Compose CT-HATCHET hostname, VMID, prefix, and LAN address."
+  value       = local.compose_hatchet
+}
+
 output "meta" {
   description = "Provenance: architecture source, verify date, reconcile flag."
   value       = local.meta
@@ -93,6 +98,7 @@ output "spoke_contract" {
     vmid_bands       = local.vmid_bands
     k8s              = local.k8s
     compose_edge     = local.compose_edge
+    compose_hatchet  = local.compose_hatchet
     # infra 100–199 remains reserved by convention (OPA policy also guards 100/101); CT 232 is tracked in unmanaged_guests.
     live_reconciled = var.live_reconciled
     last_verified   = var.last_verified
