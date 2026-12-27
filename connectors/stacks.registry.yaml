@@ -168,6 +168,7 @@ stacks:
       - stacks/hatchet/
       - modules/compose-guest/
       - modules/lxc-guest/
+      - modules/pve-guest-firewall/
       - modules/cluster-facts/
 
   # P1: cluster security groups, attached to nothing. Fixture plans keep manage=false.
