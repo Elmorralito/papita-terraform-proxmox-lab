@@ -6,15 +6,45 @@ import rego.v1
 
 assets := object.get(object.get(input, "spec", {}), "assets", [])
 
+sandbox_manifest if {
+	object.get(object.get(input, "spec", {}), "sandbox", false) == true
+}
+
 # Production manifests must not reserve the PR sandbox VMID band (850–899).
 deny contains msg if {
 	input.kind == "WorkloadRequest"
+	not sandbox_manifest
 	some asset in assets
 	is_number(asset.vmid)
 	asset.vmid >= 850
 	asset.vmid <= 899
 	msg := sprintf(
 		"asset %q uses sandbox VMID band 850–899 (vmid=%v); reserve that band for ephemeral CI only",
+		[object.get(asset, "name", "<unnamed>"), asset.vmid],
+	)
+}
+
+# Sandbox manifests must stay inside 850–899 so they cannot claim production VMIDs.
+deny contains msg if {
+	input.kind == "WorkloadRequest"
+	sandbox_manifest
+	some asset in assets
+	is_number(asset.vmid)
+	asset.vmid < 850
+	msg := sprintf(
+		"sandbox asset %q must use VMID band 850–899 (vmid=%v)",
+		[object.get(asset, "name", "<unnamed>"), asset.vmid],
+	)
+}
+
+deny contains msg if {
+	input.kind == "WorkloadRequest"
+	sandbox_manifest
+	some asset in assets
+	is_number(asset.vmid)
+	asset.vmid > 899
+	msg := sprintf(
+		"sandbox asset %q must use VMID band 850–899 (vmid=%v)",
 		[object.get(asset, "name", "<unnamed>"), asset.vmid],
 	)
 }
