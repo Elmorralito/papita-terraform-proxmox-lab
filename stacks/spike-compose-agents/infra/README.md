@@ -2,7 +2,9 @@
 
 <!-- BEGIN_TF_DOCS -->
 Throwaway guest for the app-delivery spike (docs/research/compose-gitops-agent-spike.md).
-Sandbox band only, node-local storage, no HA, destroyed after the spike.
+Sandbox band only, node-local storage, destroyed after the spike.
+T15 places the guest on the first non-entry HA member and enrolls restart-in-place
+HA (`max_relocate=0`) so a node-loss drill does not take down the entry node.
 manage=false (default) creates nothing. First spike uses the stock Debian 13 vztmpl.
 Terraform sets nesting only: Proxmox allows keyctl changes solely for root@pam.
 Enable keyctl on the throwaway guest after create, as a separate approved action.
