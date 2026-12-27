@@ -5,6 +5,7 @@ metadata:
   env: lab
 spec:
   hub_ref: Elmorralito/papita-terraform-proxmox-lab@main
+  sandbox: true
   assets:
     - type: lxc_guest
       name: spike-compose-agents
