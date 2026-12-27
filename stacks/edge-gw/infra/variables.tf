@@ -11,12 +11,12 @@ variable "use_fixture" {
 
 variable "use_remote_state" {
   type        = bool
-  description = "Accepted for Terraformer spoke plans; unused while manage stays pinned false."
+  description = "Accepted for Terraformer spoke plans; live apply uses remote state."
   default     = false
 }
 
 variable "manage" {
   type        = bool
-  description = "Ignored while P1 pins create off. A later approved plan will honour manage."
+  description = "When true, create CT-EDGE-A/B from golden template 0.1.1. Default false keeps fixture plans offline."
   default     = false
 }
