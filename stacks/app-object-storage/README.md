@@ -34,6 +34,8 @@ requires an on-prem endpoint.
   `s3:ListAllMyBuckets`, and it can prune current objects but cannot delete
   object versions. Restic `keep_last` owns current-object retention. The
   `pg-basebackup/` prefix is not writable.
+  H3 keeps this writer. A Postgres WAL prefix writer waits until CT-PG archives
+  to S3; do not widen `papita-lab-backup-writer` for that.
 
 Tenant isolation under `ri/*` / `po/*` is **application-enforced** (one workload IAM identity).
 Rotate `papita-piggies-docs` keys ≤ 90 d; treat Secret compromise as full-prefix exposure.
