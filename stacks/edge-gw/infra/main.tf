@@ -1,7 +1,7 @@
 /**
  * edge-gw CT-EDGE-A/B (P1). Pins golden template 0.1.1, VMID, and LAN address.
- * manage stays pinned false: Terraformer apply sets TF_VAR_manage=true, and
- * this stack must stay a no-op until a shown create plan is approved.
+ * Honour var.manage: fixture/PR plans keep the default false (no API writes);
+ * Terraformer apply sets TF_VAR_manage=true and creates the two guests.
  * Caddy routes, Keepalived, and the relay flip land after the guests exist.
  * The edge security group is tagged here; NIC group attach is a later step.
  */
@@ -12,7 +12,7 @@ module "cluster_facts" {
 
 locals {
   lab            = module.cluster_facts
-  manage         = false
+  manage         = var.manage
   prefix         = split("/", local.lab.network.lan_cidr)[1]
   guest_template = "truenas-nfs-media:vztmpl/papita-compose-guest-0.1.1.tar.zst"
   edges = {
