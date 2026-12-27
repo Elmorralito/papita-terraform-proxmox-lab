@@ -236,6 +236,21 @@ locals {
     ops_blockers   = []
   }
 
+  # Compose edge-gw (P1b). Guest hostnums match stacks/edge-gw; VIP is LAN-only until the relay window.
+  compose_edge = {
+    vip_hostnum = 59
+    vip         = cidrhost(local.network.lan_cidr, 20 * 256 + 59)
+    prefix      = split("/", local.network.lan_cidr)[1]
+    guests = {
+      for name, spec in {
+        edge-a = { hostname = "edge-a", vmid = 260, hostnum = 60, priority = 150 }
+        edge-b = { hostname = "edge-b", vmid = 261, hostnum = 61, priority = 100 }
+        } : name => merge(spec, {
+          ipv4 = cidrhost(local.network.lan_cidr, 20 * 256 + spec.hostnum)
+      })
+    }
+  }
+
   meta = {
     architecture_source = var.architecture_source
     last_verified       = var.last_verified

@@ -1,0 +1,22 @@
+# P1b: terminate TLS on edge-gw and reverse-proxy to the existing K8s ingress.
+# Origin-verify is read from the guest file at runtime; never commit the value.
+# DNS-01 credentials are copied onto the guest as 0400 files in a later live step.
+{
+	email {$CADDY_ACME_EMAIL}
+}
+
+%{ for route in routes ~}
+${route.host} {
+	tls {
+		dns route53
+	}
+	reverse_proxy https://${ingress_vip}:443 {
+		header_up Host {host}
+		header_up X-Origin-Verify {file./etc/caddy/origin-verify}
+		transport http {
+			tls_server_name {host}
+		}
+	}
+}
+
+%{ endfor ~}

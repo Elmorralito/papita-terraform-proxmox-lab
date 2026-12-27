@@ -151,6 +151,7 @@ stacks:
       - stacks/edge-gw/
       - modules/compose-guest/
       - modules/lxc-guest/
+      - modules/pve-guest-firewall/
       - modules/cluster-facts/
 
   hatchet:
