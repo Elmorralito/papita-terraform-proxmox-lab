@@ -241,6 +241,8 @@ locals {
     vip_hostnum = 59
     vip         = cidrhost(local.network.lan_cidr, 20 * 256 + 59)
     prefix      = split("/", local.network.lan_cidr)[1]
+    # Envoy public gateway LAN VIP. Not ingress-nginx. Never WAN-forward.
+    k8s_public_gateway_vip = cidrhost(local.network.lan_cidr, 20 * 256 + 51)
     guests = {
       for name, spec in {
         edge-a = { hostname = "edge-a", vmid = 260, hostnum = 60, priority = 150 }
