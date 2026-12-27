@@ -474,7 +474,8 @@ jobs:
           TRUENAS_ENDPOINT: ${{ secrets.TRUENAS_ENDPOINT || vars.TRUENAS_ENDPOINT }}
           TRUENAS_NFS_HOSTS: ${{ secrets.TRUENAS_NFS_HOSTS || vars.TRUENAS_NFS_HOSTS }}
           TRUENAS_NFS_DIRECT_HOSTS: ${{ secrets.TRUENAS_NFS_DIRECT_HOSTS || vars.TRUENAS_NFS_DIRECT_HOSTS }}
-          TF_VAR_manage: "true"
+          # Registry apply_manage per project; "true" when the project has no registry entry.
+          TF_VAR_manage: ${{ matrix.manage || 'true' }}
           PROJECT_NAME: ${{ matrix.name }}
           PROJECT_DIR: ${{ matrix.dir }}
           MODE: ${{ matrix.mode }}
