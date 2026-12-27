@@ -3,7 +3,8 @@
 P1 edge-gw stack for CT-EDGE-A/B. Pins golden template `0.1.1`, VMIDs, and LAN
 addresses. Fixture plans keep `manage=false` and `attach_edge_group=false`.
 Terraformer apply honours `manage=true` for the guests. Caddy and Keepalived
-templates live in `stacks/edge-gw/config`. SG attach and the relay flip stay
+templates live in `stacks/edge-gw/config`. P1b Caddy uses a wildcard cert and
+proxies to the Envoy public gateway LAN VIP. SG attach and the relay flip stay
 later gates.
 
 <!-- BEGIN_TF_DOCS -->
