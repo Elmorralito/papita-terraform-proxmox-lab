@@ -1,19 +1,21 @@
 # infra
 
 P1 edge-gw stack for CT-EDGE-A/B. Pins golden template `0.1.1`, VMIDs, and LAN
-addresses. Fixture plans keep `manage=false` and `attach_edge_group=false`.
-Terraformer apply honours `manage=true` for the guests. Caddy and Keepalived
-templates live in `stacks/edge-gw/config`. P1b Caddy uses a wildcard cert and
-proxies to the Envoy public gateway LAN VIP. SG attach and the relay flip stay
-later gates.
+addresses. Fixture plans keep `manage=false`. `attach_edge_group` defaults true
+so later applies keep the live edge group. Terraformer apply honours
+`manage=true` for the guests. Caddy and Keepalived templates live in
+`stacks/edge-gw/config`. P1b Caddy uses a wildcard cert and proxies to the
+Envoy public gateway LAN VIP. Set `attach_edge_group=false` only to detach.
+The relay flip stays a later gate. CI live plans and dispatch-apply keep attach on unless `attach_edge_group=false`.
 
 <!-- BEGIN_TF_DOCS -->
 edge-gw CT-EDGE-A/B (P1). Pins golden template 0.1.1, VMID, and LAN address.
 Honour var.manage: fixture/PR plans keep the default false (no API writes);
 Terraformer apply sets TF\_VAR\_manage=true and keeps the two guests.
 Caddy and Keepalived templates live under stacks/edge-gw/config.
-Guest SG attach stays off until var.attach\_edge\_group is true.
-The relay flip lands in a later window.
+Guest SG attach defaults on so later applies keep the live edge group.
+Set attach\_edge\_group=false only for an approved detach. The relay flip
+lands in a later window.
 
 ## Requirements
 
@@ -42,7 +44,7 @@ No resources.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_attach_edge_group"></a> [attach\_edge\_group](#input\_attach\_edge\_group) | When true with manage, attach the edge security group to CT 260/261. Default false keeps attach a later gate. | `bool` | `false` | no |
+| <a name="input_attach_edge_group"></a> [attach\_edge\_group](#input\_attach\_edge\_group) | When true with manage, attach the edge security group to CT 260/261. Default true keeps the live attach. Set false only to detach. | `bool` | `true` | no |
 | <a name="input_manage"></a> [manage](#input\_manage) | When true, manage CT-EDGE-A/B from golden template 0.1.1. Default false keeps fixture plans offline. | `bool` | `false` | no |
 | <a name="input_proxmox_api_token"></a> [proxmox\_api\_token](#input\_proxmox\_api\_token) | n/a | `string` | `null` | no |
 | <a name="input_proxmox_endpoint"></a> [proxmox\_endpoint](#input\_proxmox\_endpoint) | n/a | `string` | `null` | no |
