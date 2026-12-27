@@ -68,7 +68,9 @@ run "userdata_keeps_unresolved_magicdns_backends" {
     condition = (
       strcontains(file("${path.module}/templates/relay-userdata.sh.tftpl"), "init-addr none")
       && strcontains(file("${path.module}/templates/relay-userdata.sh.tftpl"), "papita-relay-wait-magicdns.sh")
+      && strcontains(file("${path.module}/templates/relay-userdata.sh.tftpl"), "tailscale ip -4")
+      && strcontains(file("${path.module}/templates/relay-userdata.sh.tftpl"), "papita-relay-write-haproxy.sh")
     )
-    error_message = "relay user_data must keep HAProxy backends enabled when MagicDNS is late at boot"
+    error_message = "relay user_data must pin Tailscale IPv4 backends and keep unresolved names enabled"
   }
 }
