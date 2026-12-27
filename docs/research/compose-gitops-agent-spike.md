@@ -1,10 +1,12 @@
 # Spike: app delivery, drift correction and self-heal on PVE guests
 
-> **Status: live spike complete on one throwaway guest (stock Debian 13, not the golden
-> template).** Results recorded 2026-12-26; guest destroyed the same day. Companion to
-> `compose-pve-hub-migration-strategy.md` (phase H1, template spike 3b). Placeholders follow that
-> document; real IPs, VMIDs and hostnames stay in `modules/cluster-facts` and live state.
-> Approval of the candidate list does not cover commit, plan or apply; each needs its own yes.
+> **Status: live spike complete.** The first throwaway guest was stock Debian 13
+> (2026-12-26). A second throwaway guest from golden template `0.1.0` ran the same day:
+> Docker-in-LXC, C0 retest, T16–T18, then destroy. T15 HA stays in a separate window.
+> Companion to `compose-pve-hub-migration-strategy.md` (phase H1, template spike 3b).
+> Placeholders follow that document; real IPs, VMIDs and hostnames stay in
+> `modules/cluster-facts` and live state. Approval of the candidate list does not cover
+> commit, plan or apply; each needs its own yes.
 
 ## 1. Scope and ownership
 
@@ -75,9 +77,9 @@ restored. Migrations never roll back; schema changes stay outside the auto path.
 | T13 | Unhealthy but running                                  | fail  | fail  | C0 has no host watcher. C1 restarted the unhealthy container repeatedly.                                                                                                                                                                                                     |
 | T14 | Slow start (long `start_period`)                       | pass  |       | C0 `--wait` succeeded with `start_period: 25s`.                                                                                                                                                                                                                              |
 | T15 | Node loss (HA drill, separate window)                  | skip  | skip  | Separate window; spike guest has HA off.                                                                                                                                                                                                                                     |
-| T16 | Ansible check on a clean guest                         | skip  | skip  | No Ansible baseline in this spike.                                                                                                                                                                                                                                           |
-| T17 | Ansible check after a hand edit                        | skip  | skip  | No Ansible baseline in this spike.                                                                                                                                                                                                                                           |
-| T18 | Terraform drift plan after a hand edit (CPU or memory) | skip  | skip  | Live plan needs Terraformer/`plan-live`; not run in this pass.                                                                                                                                                                                                               |
+| T16 | Ansible check on a clean guest                         | fail* | n/a   | Golden guest `--check` reported `changed=2` because the template wrote compact `daemon.json` and the playbook wants pretty JSON. Recipe now matches the playbook; live retest still needed.                                                                                  |
+| T17 | Ansible check after a hand edit                        | pass  | n/a   | After a `max-size` 10m to 1m hand edit, `--check --diff` reported the drift.                                                                                                                                                                                                 |
+| T18 | Terraform drift plan after a hand edit (CPU or memory) | pass* | n/a   | Live plan detected `cores` 1 to 2. The same plan also wanted `keyctl` true to false after the root enable; `lxc-guest` now ignores that flag.                                                                                                                                |
 | T19 | Compromised credential                                 | pass  | fail  | C0 deploy key is ForceCommand-only (`deploy`/`status`/`rollback`). C1 mounts the Docker socket; a stolen agent is host-root on the guest.                                                                                                                                    |
 | T20 | Idle resource use                                      | pass  | pass  | During the dummy stacks the guest used about 245 MiB of 2 GiB and ~3% of 2 vCPU.                                                                                                                                                                                             |
 
@@ -100,26 +102,28 @@ restored. Migrations never roll back; schema changes stay outside the auto path.
 - Ansible and the Terraform drift plan are adopted regardless of the app-layer result.
 
 **2026-12-26 result:** keep **C0** (push reconcile). doco-cd failed T3, T6, T11 and T19, and it
-auto-corrected Redis. The matrix above is the live guest run. Framework reconcile then gained one
-Compose project name per app/env, teardown of a failed revision, `previous_revision` rollback,
-legacy project prune, and a `check` command; those changes passed unit tests and were not re-run
-on a live guest. The spike guest is destroyed.
+auto-corrected Redis. The matrix above is the first live guest run.
 
-Code now in tree, live pass still gated: Ansible baseline (`ansible/compose-guest`), golden
-template recipe (`papita-proxmox-lab` `tools/compose-guest-template`), `compose-guest` nesting
-only with keyctl as a later root action, and framework `reusable-compose-heal`. Still open on a
-new throwaway guest: template build and upload, keyctl root set, C0 live retest, T15 HA, T16/T17
-Ansible `--check`, T18 live drift plan, then destroy.
+**Golden-template pass (same day):** archive `papita-compose-guest-0.1.0.tar.zst` was built and
+uploaded. A second throwaway guest booted from it with nesting, then root `keyctl`. Docker
+26.1.5, Compose 2.26.1 and PyYAML 6.0.2 were present. C0 deploy of rev1 then rev2, rollback to
+rev1, and `check` all passed on one Compose project. T17 and T18 detected the hand edits. T16
+failed the clean-guest bar until the template `daemon.json` matches Ansible. The guest was
+destroyed; the post-destroy plan was clean.
+
+Still open: T15 HA in a separate window, and a T16 live retest on a new throwaway guest after
+the recipe and `keyctl` ignore land.
 
 ## 8. Rollback and cleanup
 
-- Spike guest destroyed 2026-12-26 (`manage=false` apply; post-destroy plan clean).
+- First spike guest destroyed 2026-12-26 (`manage=false` apply; post-destroy plan clean).
+- Golden-template guest destroyed the same day (`manage=false` apply; post-destroy plan clean).
 - Throwaway SSM probe and IAM user `papita-ssm-sync-spike` deleted the same day.
 - Record results here and update the strategy document (caveat C1).
 
 ## 9. Approvals needed
 
-1. Commit of this document and the framework reconcile fixes.
-2. Golden-template build (`deploy/` in `papita-proxmox-lab`) and a new throwaway guest if 3b must be re-run on that template.
+1. Commit of the recipe, `keyctl` ignore, and these result notes.
+2. T16 live retest on a new throwaway guest after those changes land.
 3. Any `.github/workflows/` or `deploy/` change for scheduled drift jobs.
 4. T15 HA drill in a separate window.

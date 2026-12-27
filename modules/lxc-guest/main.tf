@@ -106,7 +106,7 @@ variable "nesting" {
 
 variable "keyctl" {
   type        = bool
-  description = "Enable LXC keyctl (needed with nesting for Docker-in-LXC). Unset (null) when false to keep existing guests unchanged."
+  description = "Enable LXC keyctl (needed with nesting for Docker-in-LXC). Unset (null) when false to keep existing guests unchanged. Live keyctl drift is ignored because only root@pam can change the flag."
   default     = false
 }
 
@@ -311,6 +311,13 @@ resource "proxmox_virtual_environment_container" "guest" {
   operating_system {
     template_file_id = var.ostemplate
     type             = var.os_type
+  }
+
+  lifecycle {
+    # Proxmox allows keyctl changes only for root@pam. Terraform creates with
+    # keyctl unset; a later root enable must not show up as drift the API token
+    # cannot revert. Nesting stays tracked.
+    ignore_changes = [features[0].keyctl]
   }
 }
 

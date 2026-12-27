@@ -56,7 +56,7 @@ No modules.
 | <a name="input_ha_nodes"></a> [ha\_nodes](#input\_ha\_nodes) | PVE nodes for HA node-affinity when ha\_enabled (PVE 9+; replaces legacy ha\_group). | `list(string)` | `null` | no |
 | <a name="input_ipv4_address"></a> [ipv4\_address](#input\_ipv4\_address) | Static IPv4 CIDR on LAN (e.g. 172.16.20.10/16), or "dhcp". | `string` | `"dhcp"` | no |
 | <a name="input_ipv4_gateway"></a> [ipv4\_gateway](#input\_ipv4\_gateway) | IPv4 gateway; required when ipv4\_address is static. Omit for dhcp. | `string` | `null` | no |
-| <a name="input_keyctl"></a> [keyctl](#input\_keyctl) | Enable LXC keyctl (needed with nesting for Docker-in-LXC). Unset (null) when false to keep existing guests unchanged. | `bool` | `false` | no |
+| <a name="input_keyctl"></a> [keyctl](#input\_keyctl) | Enable LXC keyctl (needed with nesting for Docker-in-LXC). Unset (null) when false to keep existing guests unchanged. Live keyctl drift is ignored because only root@pam can change the flag. | `bool` | `false` | no |
 | <a name="input_manage"></a> [manage](#input\_manage) | When true, create proxmox\_virtual\_environment\_container (requires ostemplate). | `bool` | `false` | no |
 | <a name="input_max_relocate"></a> [max\_relocate](#input\_max\_relocate) | HA max\_relocate when ha\_enabled. Use 0 for node-local storage (e.g. local-lvm) so HA restarts in place and never attempts a migration. null keeps the provider default. | `number` | `null` | no |
 | <a name="input_max_restart"></a> [max\_restart](#input\_max\_restart) | HA max\_restart when ha\_enabled. | `number` | `10` | no |
