@@ -1,5 +1,7 @@
 # Thin Compose guest profile over lxc-guest or qemu-guest.
-# Pins the golden template, restart-in-place HA, Docker-in-LXC flags, and a power tag.
+# Pins the golden template, restart-in-place HA, nesting, and a power tag.
+# Terraform sets nesting only: Proxmox allows keyctl changes solely for root@pam.
+# Enable keyctl after create as a separate approved root action.
 # Stub by default (manage=false). No provisioners: bootstrap lives in the golden template.
 # operating_system stays tracked on lxc-guest; ignore_changes on that block is rejected.
 
@@ -160,7 +162,7 @@ module "lxc" {
   manage          = var.manage
   ostemplate      = var.guest_template
   nesting         = true
-  keyctl          = true
+  keyctl          = false
   ssh_public_keys = var.ssh_public_keys
   ipv4_address    = var.ipv4_address
   ipv4_gateway    = var.ipv4_gateway

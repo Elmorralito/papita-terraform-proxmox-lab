@@ -105,8 +105,11 @@ Compose project name per app/env, teardown of a failed revision, `previous_revis
 legacy project prune, and a `check` command; those changes passed unit tests and were not re-run
 on a live guest. The spike guest is destroyed.
 
-Still open: golden template rebuild, Terraform `keyctl` (API token cannot set it), T15 HA, T16/T17
-Ansible, T18 live drift plan, and a second live pass of the C0 fixes.
+Code now in tree, live pass still gated: Ansible baseline (`ansible/compose-guest`), golden
+template recipe (`papita-proxmox-lab` `tools/compose-guest-template`), `compose-guest` nesting
+only with keyctl as a later root action, and framework `reusable-compose-heal`. Still open on a
+new throwaway guest: template build and upload, keyctl root set, C0 live retest, T15 HA, T16/T17
+Ansible `--check`, T18 live drift plan, then destroy.
 
 ## 8. Rollback and cleanup
 
