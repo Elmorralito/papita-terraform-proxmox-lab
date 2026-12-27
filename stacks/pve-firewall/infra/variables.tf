@@ -11,12 +11,12 @@ variable "use_fixture" {
 
 variable "use_remote_state" {
   type        = bool
-  description = "Accepted for Terraformer spoke plans; unused while the stack stays a stub."
+  description = "Accepted for Terraformer spoke plans; live apply uses remote state."
   default     = false
 }
 
 variable "manage" {
   type        = bool
-  description = "Honoured only after a shown P1 plan. The stack pins create off so Terraformer apply cannot write live groups."
+  description = "When true, create the five cluster security groups and attach them to nothing. Default false keeps fixture plans offline."
   default     = false
 }
