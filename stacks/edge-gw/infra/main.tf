@@ -1,7 +1,9 @@
 /**
- * edge-gw CT-EDGE-A/B (H2 stub). Placeholder VMID/IP until P1 assigns facts.
- * manage is pinned false: Terraformer apply sets TF_VAR_manage=true, and H2
- * must stay a no-op. Caddy routes and Keepalived land in P1, not here.
+ * edge-gw CT-EDGE-A/B (P1). Pins golden template 0.1.1, VMID, and LAN address.
+ * manage stays pinned false: Terraformer apply sets TF_VAR_manage=true, and
+ * this stack must stay a no-op until a shown create plan is approved.
+ * Caddy routes, Keepalived, and the relay flip land after the guests exist.
+ * The edge security group is tagged here; NIC group attach is a later step.
  */
 
 module "cluster_facts" {
@@ -9,10 +11,10 @@ module "cluster_facts" {
 }
 
 locals {
-  lab    = module.cluster_facts
-  manage = false
-  prefix = split("/", local.lab.network.lan_cidr)[1]
-  # H2 placeholders only; P1 replaces VMID, node and address from facts.
+  lab            = module.cluster_facts
+  manage         = false
+  prefix         = split("/", local.lab.network.lan_cidr)[1]
+  guest_template = "truenas-nfs-media:vztmpl/papita-compose-guest-0.1.1.tar.zst"
   edges = {
     edge-a = { hostname = "edge-a", vmid = 260, hostnum = 60 }
     edge-b = { hostname = "edge-b", vmid = 261, hostnum = 61 }
@@ -25,11 +27,13 @@ module "edge" {
 
   manage         = local.manage
   guest_kind     = "lxc"
-  guest_template = null
+  guest_template = local.guest_template
   vmid           = each.value.vmid
   name           = each.value.hostname
   node           = local.lab.entry_node
   bridge         = local.lab.network.bridges.lan.name
+  storage        = "local-lvm"
+  disk_gb        = 16
   firewall_group = "edge"
   power          = "core"
   ipv4_address   = "${cidrhost(local.lab.network.lan_cidr, 20 * 256 + each.value.hostnum)}/${local.prefix}"

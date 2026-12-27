@@ -17,7 +17,7 @@ spec:
       tags:
         - papita
         - compose
-        - h2-stub
+        - p1
     - type: lxc_guest
       name: edge-gw-b
       vmid: 261
@@ -29,4 +29,4 @@ spec:
       tags:
         - papita
         - compose
-        - h2-stub
+        - p1
