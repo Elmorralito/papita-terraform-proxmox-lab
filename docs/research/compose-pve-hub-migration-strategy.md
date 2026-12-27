@@ -181,7 +181,8 @@ cluster-facts (2026-12-26).
    with root `keyctl`, a live C0 retest, T17 and T18, then was destroyed. Terraform creates
    Compose guests with nesting only; keyctl stays a root action and is ignored in later plans.
    T16 first failed on compact `daemon.json`; a retest on template `0.1.1` reported
-   `changed=0`. T15 HA stays in a separate window.
+   `changed=0`. T15 restart-in-place HA passed on a later throwaway guest; that guest
+   was destroyed.
    App-delivery matrix results are in `compose-gitops-agent-spike.md`.
 4. Verify: `terraform validate`, `plan` on every existing stack shows **zero changes**; fixture plans
    for the new modules; `.github/scripts/tf_policy_gate.sh`; docs regenerated.
