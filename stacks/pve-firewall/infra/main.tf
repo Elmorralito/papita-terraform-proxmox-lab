@@ -1,8 +1,8 @@
 /**
  * PVE cluster security groups (P1). Creates edge, app, stateful, runner, monitor
  * and attaches them to nothing. Guest attachment is a later P1 step.
- * manage is pinned false: Terraformer apply sets TF_VAR_manage=true, and this
- * stack must stay a no-op until a shown plan is approved.
+ * Honour var.manage: fixture/PR plans keep the default false (no API writes);
+ * Terraformer apply sets TF_VAR_manage=true and creates the unattached groups.
  * Cluster firewall enable stays in papita-proxmox-lab (R3).
  */
 
@@ -12,7 +12,7 @@ module "cluster_facts" {
 
 locals {
   lab    = module.cluster_facts
-  manage = false
+  manage = var.manage
   lan    = local.lab.network.lan_cidr
   ts     = local.lab.network.tailscale_cidr
   groups = {

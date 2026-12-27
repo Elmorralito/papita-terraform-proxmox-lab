@@ -101,12 +101,12 @@ clients:
     apply_manage: false
     prefer_apply_after_plan: false
 
-  # P1 firewall groups. apply_manage=false; stack also pins manage off.
+  # P1 firewall groups. Apply honours manage=true; groups attach to nothing.
   pve-firewall:
     repository: Elmorralito/papita-terraform-proxmox-lab
     env: lab
     working_directory: stacks/pve-firewall/infra
     manifest: stacks/pve-firewall/.papita/iac.yaml
     guest_kind: lxc
-    apply_manage: false
+    apply_manage: true
     prefer_apply_after_plan: false

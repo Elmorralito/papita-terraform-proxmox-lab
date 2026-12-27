@@ -150,7 +150,7 @@ projects:
   - name: pve-firewall
     dir: stacks/pve-firewall/infra
     terraform_version: v1.11.4
-    # P1 stub: manage pinned false so apply cannot write live security groups.
+    # P1 live groups: apply sets manage=true; fixture plans keep manage=false.
     autoplan:
       enabled: true
       when_modified:
