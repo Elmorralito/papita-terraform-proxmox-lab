@@ -66,7 +66,7 @@ output "k8s" {
 }
 
 output "compose_edge" {
-  description = "Compose edge-gw VIP, prefix, and CT-EDGE-A/B addresses."
+  description = "Compose edge-gw VIP, prefix, CT-EDGE-A/B addresses, and Envoy public gateway LAN VIP."
   value       = local.compose_edge
 }
 
