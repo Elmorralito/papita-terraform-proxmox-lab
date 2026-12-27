@@ -1,0 +1,22 @@
+# CT-HATCHET: LAN-only TLS in front of Hatchet Lite on loopback.
+# DNS-01 uses the hatchet-only IAM user (papita-caddy-dns01-hatchet), scoped to these two
+# names. The access key and ACME email stay on the guest; never commit them.
+{
+	email {$CADDY_ACME_EMAIL}
+}
+
+${dashboard_host} {
+	tls {
+		dns route53
+	}
+	reverse_proxy 127.0.0.1:8888
+}
+
+${grpc_host} {
+	tls {
+		dns route53
+	}
+	reverse_proxy h2c://127.0.0.1:7070 {
+		flush_interval -1
+	}
+}

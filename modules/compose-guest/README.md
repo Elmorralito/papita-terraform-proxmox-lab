@@ -37,7 +37,7 @@ No resources.
 | <a name="input_cores"></a> [cores](#input\_cores) | n/a | `number` | `2` | no |
 | <a name="input_disk_gb"></a> [disk\_gb](#input\_disk\_gb) | n/a | `number` | `32` | no |
 | <a name="input_dns_servers"></a> [dns\_servers](#input\_dns\_servers) | n/a | `list(string)` | <pre>[<br/>  "192.0.2.1"<br/>]</pre> | no |
-| <a name="input_firewall_group"></a> [firewall\_group](#input\_firewall\_group) | PVE firewall security group attached in P1 (edge, app, stateful, runner, monitor). | `string` | n/a | yes |
+| <a name="input_firewall_group"></a> [firewall\_group](#input\_firewall\_group) | PVE firewall security group attached in P1 (edge, app, stateful, hatchet, runner, monitor). | `string` | n/a | yes |
 | <a name="input_guest_kind"></a> [guest\_kind](#input\_guest\_kind) | lxc for CT-SMM and LXC services; qemu for PIGGIES\_PROD. | `string` | `"lxc"` | no |
 | <a name="input_guest_template"></a> [guest\_template](#input\_guest\_template) | Pinned golden template: LXC vztmpl volume id, or unused when qemu uses template\_vmid. | `string` | `null` | no |
 | <a name="input_ha_nodes"></a> [ha\_nodes](#input\_ha\_nodes) | n/a | `list(string)` | `null` | no |

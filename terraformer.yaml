@@ -146,6 +146,8 @@ projects:
         - "../../../modules/compose-guest/**/*.tf"
         - "../../../modules/lxc-guest/**/*.tf"
         - "../../../modules/pve-guest-firewall/**/*.tf"
+        - "../config/**"
+        - "../../edge-gw/config/routes.yaml"
         - "../.papita/iac.yaml"
     workflow: papita-spoke-live
     apply_requirements: [mergeable]

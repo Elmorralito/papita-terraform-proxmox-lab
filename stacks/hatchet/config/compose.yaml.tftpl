@@ -1,0 +1,70 @@
+# CT-HATCHET window 2 rehearsal. Throwaway Postgres and keysets; never the live hatchet DB.
+# Hatchet listens on loopback only; Caddy on the guest terminates TLS on 443.
+# Env files are generated on the guest (0400): /etc/papita-hatchet/postgres.env holds
+# POSTGRES_PASSWORD; /etc/papita-hatchet/hatchet.env holds DATABASE_URL, ADMIN_EMAIL and
+# ADMIN_PASSWORD. Teardown: docker compose down -v.
+name: hatchet-rehearsal
+
+services:
+  postgres:
+    image: docker.io/library/postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    restart: unless-stopped
+    env_file: [/etc/papita-hatchet/postgres.env]
+    environment:
+      POSTGRES_DB: hatchet
+      POSTGRES_USER: hatchet
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - pgdata-rehearsal:/var/lib/postgresql
+    networks: [db]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hatchet -d hatchet"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  hatchet-lite:
+    image: ghcr.io/hatchet-dev/hatchet/hatchet-lite:v0.114.2@sha256:a205018e4ec2c35af4df9c86cf1e36d4b74b36ebbc849c3b33ca18815cf22d6b
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: [/etc/papita-hatchet/hatchet.env]
+    environment:
+      SERVER_MSGQUEUE_KIND: postgres
+      DATABASE_MAX_CONNS: "80"
+      DATABASE_MIN_CONNS: "5"
+      SERVER_URL: https://${dashboard_host}
+      SERVER_AUTH_COOKIE_DOMAIN: ${dashboard_host}
+      SERVER_AUTH_COOKIE_INSECURE: "f"
+      SERVER_AUTH_SET_EMAIL_VERIFIED: "t"
+      SERVER_ALLOW_SIGNUP: "f"
+      SERVER_ENFORCE_LIMITS: "f"
+      SERVER_GRPC_BIND_ADDRESS: 0.0.0.0
+      SERVER_GRPC_PORT: "7070"
+      SERVER_GRPC_INSECURE: "t"
+      SERVER_GRPC_BROADCAST_ADDRESS: ${grpc_host}:443
+      # Lite is in-process; keep the internal client on loopback.
+      SERVER_INTERNAL_CLIENT_INTERNAL_GRPC_BROADCAST_ADDRESS: 127.0.0.1:7070
+      SERVER_DEFAULT_ENGINE_VERSION: V1
+      SERVER_PROMETHEUS_ENABLED: "t"
+      SERVER_PROMETHEUS_ADDRESS: ":9090"
+    ports:
+      - 127.0.0.1:8888:8888
+      - 127.0.0.1:7070:7070
+    volumes:
+      - config-rehearsal:/config
+    tmpfs: [/tmp]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [db, default]
+
+networks:
+  db:
+    internal: true
+
+volumes:
+  pgdata-rehearsal:
+  config-rehearsal:
