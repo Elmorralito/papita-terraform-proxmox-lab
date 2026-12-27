@@ -116,7 +116,8 @@ Run the plan in `compose-gitops-agent-spike.md`:
 1. Plan the throwaway guest from `stacks/spike-compose-agents` through Terraformer (sandbox number,
    `manage=true`). Show the plan, get approval, apply.
 2. Build the golden template, prove Docker-in-LXC (`nesting=1,keyctl=1`), secret fetch before
-   Docker, and a reconcile dry run.
+   Docker, and a reconcile dry run. 2026-12-26: template `0.1.0` built; second guest proved
+   Docker, C0, T17 and T18, then was destroyed. T16 retest and T15 HA remain.
 3. Run the 20-scenario matrix for the push reconcile and doco-cd. Record results in the spike doc.
 4. Decide the app-delivery tool using the decision rules in the spike doc.
 5. Destroy the spike guest in its own approved plan.

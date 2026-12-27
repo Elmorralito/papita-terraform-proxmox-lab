@@ -4,6 +4,7 @@
  * manage=false (default) creates nothing. First spike uses the stock Debian 13 vztmpl.
  * Terraform sets nesting only: Proxmox allows keyctl changes solely for root@pam.
  * Enable keyctl on the throwaway guest after create, as a separate approved action.
+ * lxc-guest ignores later keyctl drift so that root action does not plan a revert.
  */
 
 module "cluster_facts" {

@@ -2,6 +2,7 @@
 # Pins the golden template, restart-in-place HA, nesting, and a power tag.
 # Terraform sets nesting only: Proxmox allows keyctl changes solely for root@pam.
 # Enable keyctl after create as a separate approved root action.
+# lxc-guest ignores later keyctl drift so that root action does not plan a revert.
 # Stub by default (manage=false). No provisioners: bootstrap lives in the golden template.
 # operating_system stays tracked on lxc-guest; ignore_changes on that block is rejected.
 
