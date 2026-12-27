@@ -3,7 +3,7 @@
 > **Status: live spike complete.** The first throwaway guest was stock Debian 13
 > (2026-12-26). A second throwaway guest from golden template `0.1.0` ran the same day:
 > Docker-in-LXC, C0 retest, T16–T18, then destroy. T16 was retested on template `0.1.1`
-> and passed. T15 HA stays in a separate window.
+> and passed. T15 HA restart-in-place passed on a later throwaway guest the same day.
 > Companion to `compose-pve-hub-migration-strategy.md` (phase H1, template spike 3b).
 > Placeholders follow that document; real IPs, VMIDs and hostnames stay in
 > `modules/cluster-facts` and live state. Approval of the candidate list does not cover
@@ -54,7 +54,8 @@ restored. Migrations never roll back; schema changes stay outside the auto path.
 ## 4. Environment (needs approval before creation)
 
 - One throwaway guest in the sandbox VMID band from the golden template (`nesting=1,keyctl=1`),
-  `local-lvm`, `ha_mode=none`, firewall group `app`, tag `spike`.
+  `local-lvm`, `ha_mode=none`, firewall group `app`, tag `spike`. T15 used a later throwaway
+  guest with restart-in-place HA on a non-entry member.
 - A throwaway Git repo with a dummy app (stateless web plus worker, a stateful Redis, a migrate
   job, healthchecks) and digest-pinned images. No real data or production secrets.
 - Destroy the guest at the end. The Terraform plan for it is shown and approved separately.
@@ -77,7 +78,7 @@ restored. Migrations never roll back; schema changes stay outside the auto path.
 | T12 | Process crash                                          | pass  | pass  | `kill -9` of the main process restarted under `unless-stopped`. `docker kill` is treated as a manual stop and does not restart.                                                                                                                                              |
 | T13 | Unhealthy but running                                  | fail  | fail  | C0 has no host watcher. C1 restarted the unhealthy container repeatedly.                                                                                                                                                                                                     |
 | T14 | Slow start (long `start_period`)                       | pass  |       | C0 `--wait` succeeded with `start_period: 25s`.                                                                                                                                                                                                                              |
-| T15 | Node loss (HA drill, separate window)                  | skip  | skip  | Separate window; spike guest has HA off.                                                                                                                                                                                                                                     |
+| T15 | Node loss (HA drill, separate window)                  | pass  | n/a   | Restart-in-place on a non-entry HA member (`max_relocate=0`). Node shutdown froze the guest; no migrate. After wake, HA restarted it in place. Cluster stayed quorate.                                                                                                       |
 | T16 | Ansible check on a clean guest                         | pass  | n/a   | First golden guest `--check` reported `changed=2` on compact `daemon.json`. After the recipe matched Ansible, a throwaway guest from `0.1.1` reported `changed=0`.                                                                                                           |
 | T17 | Ansible check after a hand edit                        | pass  | n/a   | After a `max-size` 10m to 1m hand edit, `--check --diff` reported the drift.                                                                                                                                                                                                 |
 | T18 | Terraform drift plan after a hand edit (CPU or memory) | pass* | n/a   | Live plan detected `cores` 1 to 2. The same plan also wanted `keyctl` true to false after the root enable; `lxc-guest` now ignores that flag.                                                                                                                                |
@@ -116,17 +117,22 @@ destroyed; the post-destroy plan was clean.
 booted with nesting, then root `keyctl`. Ansible `--check --diff` reported `changed=0`.
 The guest was destroyed; the post-destroy plan was clean.
 
-Still open: T15 HA in a separate window.
+**T15 HA (same day):** a throwaway guest on a non-entry HA member used restart-in-place
+(`ha_enabled`, affinity to that node, `max_relocate=0`, `local-lvm`). The drill used the
+stock Debian guest already on that node. An approved node shutdown left the cluster
+quorate; HA froze the guest on that node and did not migrate it; other HA guests stayed
+started. After Wake-on-LAN the node returned and HA restarted the guest in place. The
+guest, HA resource and affinity rule were destroyed; the post-destroy plan was clean.
 
 ## 8. Rollback and cleanup
 
 - First spike guest destroyed 2026-12-26 (`manage=false` apply; post-destroy plan clean).
 - Golden-template guest destroyed the same day (`manage=false` apply; post-destroy plan clean).
 - T16 retest guest from template `0.1.1` destroyed the same day (`manage=false` apply; post-destroy plan clean).
+- T15 HA guest destroyed the same day (`manage=false` apply; HA resource and rule gone; post-destroy plan clean).
 - Throwaway SSM probe and IAM user `papita-ssm-sync-spike` deleted the same day.
 - Record results here and update the strategy document (caveat C1).
 
 ## 9. Approvals needed
 
 1. Any `.github/workflows/` or `deploy/` change for scheduled drift jobs.
-2. T15 HA drill in a separate window.
