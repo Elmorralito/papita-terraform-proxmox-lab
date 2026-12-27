@@ -20,6 +20,17 @@ output "ci_users" {
   }
 }
 
+output "ssm_sync_users" {
+  description = "Path-scoped Compose ssm-sync IAM users. Create access keys out-of-band; never put keys in state outputs."
+  value = {
+    for key, principal in local.ssm_sync_principals : key => {
+      name     = aws_iam_user.ssm_sync[key].name
+      arn      = aws_iam_user.ssm_sync[key].arn
+      prefixes = [for prefix in principal.prefixes : "/${prefix}"]
+    }
+  }
+}
+
 output "github_repo" {
   description = "GitHub repository documented for CI key scope (no OIDC on Free plan)."
   value       = var.github_repo

@@ -3,6 +3,11 @@ output "enabled" {
   value       = local.enabled
 }
 
+output "caddy_dns01_user_arn" {
+  description = "IAM user for Caddy DNS-01 on edge-gw. Create the access key out-of-band."
+  value       = try(aws_iam_user.caddy_dns01[0].arn, null)
+}
+
 output "domain_name" {
   value = var.domain_name
 }
