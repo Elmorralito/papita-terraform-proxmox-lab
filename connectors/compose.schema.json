@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://papita.izkolabs/schemas/compose-clients-registry-v1.json",
+  "title": "Papita Compose clients registry",
+  "description": "Hub registry for Compose-on-PVE guests. One clients map entry per app/env. Collision checks (VMID, IPv4, hostname, ingress host) run in compose_registry_check.py because JSON Schema cannot unique-check those fields across entries.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "reserved", "clients"],
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "const": "papita.izkolabs/v1"
+    },
+    "kind": {
+      "type": "string",
+      "const": "ComposeClientsRegistry"
+    },
+    "reserved": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["guests"],
+      "properties": {
+        "guests": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reservedGuest" }
+        }
+      }
+    },
+    "clients": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]{1,62}-(lab|staging|prod)$"
+      },
+      "additionalProperties": { "$ref": "#/$defs/clientEntry" }
+    }
+  },
+  "$defs": {
+    "ipv4": {
+      "type": "string",
+      "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$"
+    },
+    "hostname": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9]([A-Za-z0-9_-]{0,38}[A-Za-z0-9])?$"
+    },
+    "dnsHost": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 253,
+      "pattern": "^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$"
+    },
+    "reservedGuest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "vmid", "hostname"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "vmid": { "type": "integer", "minimum": 100, "maximum": 999999 },
+        "hostname": { "$ref": "#/$defs/hostname" }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["service", "port", "host", "exposure"],
+      "properties": {
+        "service": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,39}$"
+        },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "host": { "$ref": "#/$defs/dnsHost" },
+        "exposure": { "enum": ["public", "tailnet"] }
+      }
+    },
+    "guest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "hostname",
+        "vmid",
+        "ipv4",
+        "node",
+        "guest_template"
+      ],
+      "properties": {
+        "kind": { "enum": ["lxc", "qemu"] },
+        "hostname": { "$ref": "#/$defs/hostname" },
+        "vmid": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 849,
+          "description": "Apps band excluding the 850-899 sandbox range."
+        },
+        "ipv4": { "$ref": "#/$defs/ipv4" },
+        "node": {
+          "type": "string",
+          "pattern": "^pve-00[1-5]$"
+        },
+        "guest_template": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Pinned golden template name, for example papita-compose-guest-<version>."
+        }
+      }
+    },
+    "clientEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "client_id",
+        "env",
+        "repository",
+        "target",
+        "manage",
+        "guest",
+        "exposure",
+        "ingress",
+        "secrets_prefix",
+        "power"
+      ],
+      "properties": {
+        "client_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$"
+        },
+        "env": {
+          "type": "string",
+          "enum": ["lab", "staging", "prod"],
+          "description": "preprod is out of scope; do not add CT-PREPROD."
+        },
+        "repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "target": { "const": "compose-pve" },
+        "manage": {
+          "type": "boolean",
+          "description": "Keep false until a later approved apply."
+        },
+        "guest": { "$ref": "#/$defs/guest" },
+        "exposure": { "enum": ["public", "tailnet"] },
+        "ingress": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/ingress" }
+        },
+        "secrets_prefix": {
+          "type": "string",
+          "pattern": "^/papita/lab/[a-z][a-z0-9-]{1,62}/(lab|staging|prod)$"
+        },
+        "power": { "enum": ["core", "daytime", "on-demand"] },
+        "registry_prefix": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

@@ -78,3 +78,17 @@ repos:
         language: system
         pass_filenames: false
         files: ^(\.github/scripts/terraformer_apply_parse_test\.sh|\.github/workflows/terraformer-apply\.yml)$
+      - id: compose-registry-check
+        name: Compose clients registry schema and collisions
+        entry: python3 .github/scripts/compose_registry_check.py
+        language: python
+        additional_dependencies: ["pyyaml>=6", "jsonschema>=4"]
+        pass_filenames: false
+        files: ^(connectors/compose\.(clients\.registry\.yaml|schema\.json)|\.github/scripts/compose_registry_check\.py|modules/cluster-facts/main\.tf|stacks/.*/infra/variables\.tf)$
+      - id: compose-registry-check-self-test
+        name: Compose registry collision self-test
+        entry: python3 .github/scripts/compose_registry_check.py --self-test
+        language: python
+        additional_dependencies: ["pyyaml>=6", "jsonschema>=4"]
+        pass_filenames: false
+        files: ^(connectors/compose\.(clients\.registry\.yaml|schema\.json)|\.github/scripts/compose_registry_check\.py)$
