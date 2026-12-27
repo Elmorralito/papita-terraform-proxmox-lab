@@ -3,6 +3,11 @@ output "enabled" {
   value       = local.enabled
 }
 
+output "relay_backend_hosts" {
+  description = "Ordered HAProxy backends rendered into relay user_data. First healthy host is primary."
+  value       = tolist(local.relay_backend_hosts)
+}
+
 output "caddy_dns01_user_arn" {
   description = "IAM user for Caddy DNS-01 on edge-gw. Create the access key out-of-band."
   value       = try(aws_iam_user.caddy_dns01[0].arn, null)
