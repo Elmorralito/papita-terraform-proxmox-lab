@@ -48,7 +48,7 @@ on:
         required: false
         default: ""
       attach_edge_group:
-        description: Override TF_VAR_attach_edge_group (empty → false; never implied by manage)
+        description: Override TF_VAR_attach_edge_group (empty → true; set false only to detach)
         type: string
         required: false
         default: ""
@@ -184,8 +184,8 @@ jobs:
               # Live plan shows create/diff when apply_manage is intended.
               manage_b = as_bool(manage, default=as_bool(entry.get("apply_manage"), False))
 
-          # Attach stays a separate gate. manage=true must not imply attach.
-          attach_b = as_bool(attach, default=False)
+          # Attach is live. Empty keeps it on. Pass false only for an approved detach.
+          attach_b = as_bool(attach, default=True)
 
           if cmd == "apply" and manage_b:
               if guest_kind == "lxc":

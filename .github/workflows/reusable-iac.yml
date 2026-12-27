@@ -53,10 +53,10 @@ on:
         required: false
         default: false
       attach_edge_group:
-        description: TF_VAR_attach_edge_group — attach the edge security group when true
+        description: TF_VAR_attach_edge_group — keep the live edge attach unless false
         type: boolean
         required: false
-        default: false
+        default: true
       clone_vmid:
         description: QEMU template VMID when manage=true (guest_kind=qemu)
         type: string
