@@ -47,6 +47,11 @@ on:
         type: string
         required: false
         default: ""
+      attach_edge_group:
+        description: Override TF_VAR_attach_edge_group (empty → false; never implied by manage)
+        type: string
+        required: false
+        default: ""
       clone_vmid:
         description: Override QEMU template VMID (empty → registry)
         type: string
@@ -76,6 +81,7 @@ jobs:
       manifest: ${{ steps.out.outputs.manifest }}
       command: ${{ steps.out.outputs.command }}
       manage: ${{ steps.out.outputs.manage }}
+      attach_edge_group: ${{ steps.out.outputs.attach_edge_group }}
       clone_vmid: ${{ steps.out.outputs.clone_vmid }}
       ostemplate: ${{ steps.out.outputs.ostemplate }}
       oci_self_pull: ${{ steps.out.outputs.oci_self_pull }}
@@ -100,6 +106,7 @@ jobs:
           DISP_SHA: ${{ github.event.client_payload.sha }}
           DISP_WD: ${{ github.event.client_payload.working_directory }}
           DISP_MANAGE: ${{ github.event.client_payload.manage }}
+          DISP_ATTACH: ${{ github.event.client_payload.attach_edge_group }}
           DISP_CLONE: ${{ github.event.client_payload.clone_vmid }}
           DISP_OSTEMPLATE: ${{ github.event.client_payload.ostemplate }}
           WD_REPO: ${{ inputs.repository }}
@@ -109,6 +116,7 @@ jobs:
           WD_WD: ${{ inputs.working_directory }}
           WD_CMD: ${{ inputs.command }}
           WD_MANAGE: ${{ inputs.manage }}
+          WD_ATTACH: ${{ inputs.attach_edge_group }}
           WD_CLONE: ${{ inputs.clone_vmid }}
           WD_OSTEMPLATE: ${{ inputs.ostemplate }}
         run: |
@@ -129,6 +137,7 @@ jobs:
               wd = os.environ.get("DISP_WD") or ""
               cmd = "apply" if os.environ.get("EVENT_TYPE") == "papita-iac-apply" else "plan"
               manage = os.environ.get("DISP_MANAGE") or ""
+              attach = os.environ.get("DISP_ATTACH") or ""
               clone = os.environ.get("DISP_CLONE") or ""
               ostemplate = os.environ.get("DISP_OSTEMPLATE") or ""
           else:
@@ -139,6 +148,7 @@ jobs:
               wd = os.environ.get("WD_WD") or ""
               cmd = os.environ.get("WD_CMD") or "plan"
               manage = os.environ.get("WD_MANAGE") or ""
+              attach = os.environ.get("WD_ATTACH") or ""
               clone = os.environ.get("WD_CLONE") or ""
               ostemplate = os.environ.get("WD_OSTEMPLATE") or ""
 
@@ -174,6 +184,9 @@ jobs:
               # Live plan shows create/diff when apply_manage is intended.
               manage_b = as_bool(manage, default=as_bool(entry.get("apply_manage"), False))
 
+          # Attach stays a separate gate. manage=true must not imply attach.
+          attach_b = as_bool(attach, default=False)
+
           if cmd == "apply" and manage_b:
               if guest_kind == "lxc":
                   oci_self = as_bool(entry.get("oci_self_pull"), False)
@@ -200,6 +213,7 @@ jobs:
               "manifest": manifest,
               "command": cmd,
               "manage": "true" if manage_b else "false",
+              "attach_edge_group": "true" if attach_b else "false",
               "clone_vmid": clone,
               "ostemplate": ostemplate,
               "oci_self_pull": "true" if oci_self_pull else "false",
@@ -208,7 +222,7 @@ jobs:
           for k, v in lines.items():
               print(f"{k}={v}")
           print(
-              f"Resolved: {cmd} {client}@{repo}@{ref} kind={guest_kind} manage={lines['manage']} clone={clone or '-'} ostemplate={ostemplate or '-'}",
+              f"Resolved: {cmd} {client}@{repo}@{ref} kind={guest_kind} manage={lines['manage']} attach={lines['attach_edge_group']} clone={clone or '-'} ostemplate={ostemplate or '-'}",
               file=sys.stderr,
           )
           PY
@@ -227,6 +241,7 @@ jobs:
       source_repository: ${{ needs.resolve.outputs.repository }}
       source_ref: ${{ needs.resolve.outputs.ref }}
       manage: ${{ needs.resolve.outputs.manage == 'true' }}
+      attach_edge_group: ${{ needs.resolve.outputs.attach_edge_group == 'true' }}
       clone_vmid: ${{ needs.resolve.outputs.clone_vmid }}
       ostemplate: ${{ needs.resolve.outputs.ostemplate }}
       oci_self_pull: ${{ needs.resolve.outputs.oci_self_pull == 'true' }}
@@ -248,6 +263,7 @@ jobs:
       source_repository: ${{ needs.resolve.outputs.repository }}
       source_ref: ${{ needs.resolve.outputs.ref }}
       manage: ${{ needs.resolve.outputs.manage == 'true' }}
+      attach_edge_group: ${{ needs.resolve.outputs.attach_edge_group == 'true' }}
       clone_vmid: ${{ needs.resolve.outputs.clone_vmid }}
       ostemplate: ${{ needs.resolve.outputs.ostemplate }}
       oci_self_pull: ${{ needs.resolve.outputs.oci_self_pull == 'true' }}
