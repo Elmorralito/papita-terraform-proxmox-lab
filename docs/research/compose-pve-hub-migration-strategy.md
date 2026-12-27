@@ -68,8 +68,8 @@ groups no longer exist (they became HA rules), and `modules/lxc-guest` already s
     Default keeps `k8s-public-gw` primary and adds Compose `edge-a`/`edge-b` as backups. Roll it
     with a deliberate `-replace=aws_instance.relay[0]` in a low-traffic window. The EIP, security
     groups and IAM role are kept; the node re-registers on the tailnet (needs a fresh auth key at
-    apply time, then clear it). Expect a short origin gap. HAProxy keeps unresolved MagicDNS
-    backends with `init-addr none` and waits for Tailscale DNS before start. Do not flip the
+    apply time, then clear it). Expect a short origin gap. HAProxy pins backends to Tailscale
+    IPv4 addresses after join, and keeps unresolved names with `init-addr none`. Do not flip the
     primary until CloudFront smoke, latency, and login pass.
   - (b) Run a second relay instance and weight at DNS or CloudFront origin group level. No gap, but
     more cost and a larger Terraform change.
