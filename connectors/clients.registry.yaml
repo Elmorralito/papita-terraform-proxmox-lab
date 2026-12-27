@@ -89,6 +89,7 @@ clients:
     working_directory: stacks/edge-gw/infra
     manifest: stacks/edge-gw/.papita/iac.yaml
     guest_kind: lxc
+    ostemplate: truenas-nfs-media:vztmpl/papita-compose-guest-0.1.1.tar.zst
     apply_manage: false
     prefer_apply_after_plan: false
 
