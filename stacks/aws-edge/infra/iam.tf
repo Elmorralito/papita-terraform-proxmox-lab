@@ -105,6 +105,67 @@ resource "aws_iam_user_policy" "caddy_dns01" {
   })
 }
 
+# Caddy DNS-01 on CT-HATCHET. TXT only, and only the two hatchet challenge names, so a
+# leaked guest key cannot issue the apex wildcard. Access key out of band.
+locals {
+  caddy_dns01_hatchet_names = local.enabled ? [
+    "_acme-challenge.hatchet.${local.apex}",
+    "_acme-challenge.hatchet-grpc.${local.apex}",
+  ] : []
+  caddy_dns01_hatchet_change_condition = {
+    "ForAllValues:StringEquals" = {
+      "route53:ChangeResourceRecordSetsNormalizedRecordNames" = local.caddy_dns01_hatchet_names
+      "route53:ChangeResourceRecordSetsRecordTypes"           = ["TXT"]
+    }
+  }
+}
+
+resource "aws_iam_user" "caddy_dns01_hatchet" {
+  count = local.enabled ? 1 : 0
+
+  name = "papita-caddy-dns01-hatchet"
+  path = "/"
+
+  permissions_boundary = data.aws_iam_policy.boundary.arn
+
+  tags = {
+    "papita:purpose" = "caddy-dns01"
+    "papita:scope"   = "hatchet"
+  }
+}
+
+resource "aws_iam_user_policy" "caddy_dns01_hatchet" {
+  count = local.enabled ? 1 : 0
+
+  name = "papita-caddy-dns01-hatchet-route53"
+  user = aws_iam_user.caddy_dns01_hatchet[0].name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "ChangeHatchetChallengesOnly"
+        Effect    = "Allow"
+        Action    = ["route53:ChangeResourceRecordSets"]
+        Resource  = [aws_route53_zone.public[0].arn]
+        Condition = local.caddy_dns01_hatchet_change_condition
+      },
+      {
+        Sid      = "ListZones"
+        Effect   = "Allow"
+        Action   = ["route53:ListHostedZones", "route53:ListHostedZonesByName", "route53:GetChange"]
+        Resource = ["*"]
+      },
+      {
+        Sid      = "ListRecords"
+        Effect   = "Allow"
+        Action   = ["route53:ListResourceRecordSets"]
+        Resource = [aws_route53_zone.public[0].arn]
+      }
+    ]
+  })
+}
+
 # Platform invite principal (Piggies doc §9 Q4) — least-privilege Cognito admin APIs.
 # Access keys are created out of band; never attach these actions to the app Deployment role.
 resource "aws_iam_user" "cognito_invite" {
