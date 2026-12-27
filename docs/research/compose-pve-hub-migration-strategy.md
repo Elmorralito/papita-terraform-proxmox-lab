@@ -180,8 +180,8 @@ cluster-facts (2026-12-26).
    Docker, then was destroyed. A second guest from golden template `0.1.0` proved Docker-in-LXC
    with root `keyctl`, a live C0 retest, T17 and T18, then was destroyed. Terraform creates
    Compose guests with nesting only; keyctl stays a root action and is ignored in later plans.
-   T16 failed on compact `daemon.json` and needs a retest after the recipe matches Ansible.
-   T15 HA stays in a separate window.
+   T16 first failed on compact `daemon.json`; a retest on template `0.1.1` reported
+   `changed=0`. T15 HA stays in a separate window.
    App-delivery matrix results are in `compose-gitops-agent-spike.md`.
 4. Verify: `terraform validate`, `plan` on every existing stack shows **zero changes**; fixture plans
    for the new modules; `.github/scripts/tf_policy_gate.sh`; docs regenerated.
