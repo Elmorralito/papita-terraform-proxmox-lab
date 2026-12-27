@@ -65,8 +65,31 @@ variable "allowed_ssh_ipv6_cidrs" {
 
 variable "relay_backend_host" {
   type        = string
-  description = "Tailscale MagicDNS name (or 100.x IP) of the lab Envoy Gateway (tag:k8s-public-gw). Shared by all apps; Host/SNI selects piggies vs others."
+  description = "Compatibility primary MagicDNS name (or 100.x IP). Used when relay_backend_hosts is empty, or when the list is still the default and this value is not k8s-public-gw."
   default     = "k8s-public-gw"
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9.-]*$", var.relay_backend_host))
+    error_message = "relay_backend_host must be a MagicDNS label, hostname, or IPv4 address."
+  }
+}
+
+variable "relay_backend_hosts" {
+  type        = list(string)
+  description = "Ordered HAProxy backends. The first healthy host is primary; later hosts are backups. Default keeps K8s first and adds Compose edge-a/edge-b without flipping."
+  default     = ["k8s-public-gw", "edge-a", "edge-b"]
+
+  validation {
+    condition = length(var.relay_backend_hosts) == 0 || alltrue([
+      for host in var.relay_backend_hosts : can(regex("^[A-Za-z0-9][A-Za-z0-9.-]*$", host))
+    ])
+    error_message = "relay_backend_hosts entries must be MagicDNS labels, hostnames, or IPv4 addresses."
+  }
+
+  validation {
+    condition     = length(var.relay_backend_hosts) == length(distinct(var.relay_backend_hosts))
+    error_message = "relay_backend_hosts must not contain duplicate hosts."
+  }
 }
 
 variable "ts_auth_key" {
