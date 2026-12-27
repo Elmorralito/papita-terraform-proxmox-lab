@@ -52,6 +52,11 @@ on:
         type: boolean
         required: false
         default: false
+      attach_edge_group:
+        description: TF_VAR_attach_edge_group — attach the edge security group when true
+        type: boolean
+        required: false
+        default: false
       clone_vmid:
         description: QEMU template VMID when manage=true (guest_kind=qemu)
         type: string
@@ -238,6 +243,7 @@ jobs:
             echo "TF_VAR_use_fixture=${{ inputs.use_fixture }}"
             echo "TF_VAR_use_remote_state=${{ inputs.use_fixture && 'false' || 'true' }}"
             echo "TF_VAR_manage=${{ inputs.manage }}"
+            echo "TF_VAR_attach_edge_group=${{ inputs.attach_edge_group }}"
           } >> "$GITHUB_ENV"
           if [[ -n "${{ inputs.clone_vmid }}" ]]; then
             echo "TF_VAR_clone_vmid=${{ inputs.clone_vmid }}" >> "$GITHUB_ENV"
