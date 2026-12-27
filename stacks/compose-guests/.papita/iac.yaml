@@ -1,0 +1,22 @@
+apiVersion: papita.izkolabs/v1
+kind: WorkloadRequest
+metadata:
+  client_id: compose-guests
+  env: prod
+spec:
+  hub_ref: Elmorralito/papita-terraform-proxmox-lab@main
+  assets:
+    - type: lxc_guest
+      name: compose-guests
+      # H2 placeholder only; compose-guests Terraform reads the empty registry.
+      # Replace when the first app/env guest is pinned. Not a P1 identity.
+      vmid: 259
+      cores: 2
+      memory_mb: 2048
+      disk_gb: 32
+      storage: local-lvm
+      bridge: default
+      tags:
+        - papita
+        - compose
+        - h2-stub
