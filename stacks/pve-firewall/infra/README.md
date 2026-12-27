@@ -1,16 +1,18 @@
 # infra
 
 PVE cluster security groups for Compose-on-PVE (P1). Creates `edge`, `app`,
-`stateful`, `runner`, and `monitor` and attaches them to nothing.
-Fixture plans keep `manage=false`. Terraformer apply sets `TF_VAR_manage=true`
-and updates the five groups. Guest attachment lives in `stacks/edge-gw`
-(`attach_edge_group` defaults true after the approved attach). Cluster firewall
-enable stays in `papita-proxmox-lab`.
+`stateful`, `hatchet`, `runner`, and `monitor` and attaches them to nothing.
+`hatchet` accepts 443 only from K8s nodes, the Compose /24 band, the tailnet and
+the LAN gateway; `stateful` (CT-PG) is 5432 only.
+Fixture plans keep `manage=false`. Terraformer apply passes the registry
+`apply_manage` and updates the six groups. Guest attachment lives in
+`stacks/edge-gw` (`attach_edge_group` defaults true after the approved attach)
+and `stacks/hatchet`. Cluster firewall enable stays in `papita-proxmox-lab`.
 
 <!-- BEGIN_TF_DOCS -->
-PVE cluster security groups (P1). Creates edge, app, stateful, runner, monitor
-and attaches them to nothing. Guest attachment lives in stacks/edge-gw and
-stacks/hatchet, gated until a later approved apply.
+PVE cluster security groups (P1). Creates edge, app, stateful, hatchet, runner,
+monitor and attaches them to nothing. Guest attachment lives in stacks/edge-gw
+and stacks/hatchet, gated until a later approved apply.
 Honour var.manage: fixture/PR plans keep the default false (no API writes);
 Terraformer apply sets TF\_VAR\_manage=true and updates the unattached groups.
 Cluster firewall enable stays in papita-proxmox-lab (R3).

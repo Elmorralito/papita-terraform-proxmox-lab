@@ -1,7 +1,7 @@
 /**
- * PVE cluster security groups (P1). Creates edge, app, stateful, runner, monitor
- * and attaches them to nothing. Guest attachment lives in stacks/edge-gw and
- * stacks/hatchet, gated until a later approved apply.
+ * PVE cluster security groups (P1). Creates edge, app, stateful, hatchet, runner,
+ * monitor and attaches them to nothing. Guest attachment lives in stacks/edge-gw
+ * and stacks/hatchet, gated until a later approved apply.
  * Honour var.manage: fixture/PR plans keep the default false (no API writes);
  * Terraformer apply sets TF_VAR_manage=true and updates the unattached groups.
  * Cluster firewall enable stays in papita-proxmox-lab (R3).
@@ -17,6 +17,11 @@ locals {
   lan        = local.lab.network.lan_cidr
   ts         = local.lab.network.tailscale_cidr
   edge_peers = join(",", [for guest in values(local.lab.compose_edge.guests) : guest.ipv4])
+  k8s_nodes = join(",", sort(concat(
+    [for node in values(local.lab.k8s.control_planes) : node.ip],
+    [for node in values(local.lab.k8s.workers) : node.ip],
+  )))
+  compose_band = "${cidrhost(local.lan, 20 * 256)}/24"
   groups = {
     edge = {
       comment = "Public or tailnet ingress on 443; VRRP between CT-EDGE-A/B"
@@ -75,7 +80,7 @@ locals {
       ]
     }
     stateful = {
-      comment = "CT-PG and CT-HATCHET: app guests only"
+      comment = "CT-PG: app guests only"
       rules = [
         {
           action  = "ACCEPT"
@@ -85,13 +90,42 @@ locals {
           source  = local.lan
           comment = "Postgres from LAN; tighten at guest attach"
         },
+      ]
+    }
+    hatchet = {
+      comment = "CT-HATCHET: TLS 443 from Hatchet clients and tailnet admins only"
+      rules = [
         {
           action  = "ACCEPT"
           type    = "in"
           proto   = "tcp"
           dport   = "443"
-          source  = local.lan
-          comment = "Hatchet TLS from LAN; unused on CT-PG"
+          source  = local.k8s_nodes
+          comment = "Hatchet TLS from K8s nodes (pod egress is node-SNAT)"
+        },
+        {
+          action  = "ACCEPT"
+          type    = "in"
+          proto   = "tcp"
+          dport   = "443"
+          source  = local.compose_band
+          comment = "Hatchet TLS from Compose guests"
+        },
+        {
+          action  = "ACCEPT"
+          type    = "in"
+          proto   = "tcp"
+          dport   = "443"
+          source  = local.ts
+          comment = "Hatchet TLS from tailnet"
+        },
+        {
+          action  = "ACCEPT"
+          type    = "in"
+          proto   = "tcp"
+          dport   = "443"
+          source  = local.lab.network.lan_gateway
+          comment = "Hatchet TLS from tailnet admins via the subnet router (SNAT)"
         },
       ]
     }
