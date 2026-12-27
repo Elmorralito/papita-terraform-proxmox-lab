@@ -1,0 +1,47 @@
+# Hub registry for Compose-on-PVE app guests.
+# One clients map entry per app/env. Future compose-guests stacks yamldecode this
+# file and filter on env (D6). Adding an app is a registry PR only.
+# Preprod is out of scope: do not add CT-PREPROD or env preprod.
+# App entries stay empty until VMID, IPv4, node and template pin are chosen.
+# IPv4 collision uses modules/cluster-facts and stack ipv4_address defaults.
+# Validate: python3 .github/scripts/compose_registry_check.py
+
+apiVersion: papita.izkolabs/v1
+kind: ComposeClientsRegistry
+
+# Live guests already claimed on the cluster. Compose entries must not reuse
+# these VMIDs or hostnames. IPv4s are read from existing hub facts, not copied here.
+reserved:
+  guests:
+    - id: misc-core-postgres
+      vmid: 230
+      hostname: misc-core-postgres
+    - id: k8s-monitor
+      vmid: 231
+      hostname: k8s-monitor
+    - id: papita-lab-runner
+      vmid: 232
+      hostname: papita-lab-runner
+    - id: argocd-sync-runner
+      vmid: 233
+      hostname: argocd-sync-runner
+    - id: kev-005
+      vmid: 234
+      hostname: kev-005
+    - id: k8s-cp-01
+      vmid: 242
+      hostname: k8s-cp-01
+    - id: k8s-worker-01
+      vmid: 245
+      hostname: k8s-worker-01
+    - id: k8s-worker-02
+      vmid: 246
+      hostname: k8s-worker-02
+    - id: qemu-template
+      vmid: 9000
+      hostname: debian-13-genericcloud
+
+# In-scope apps, not yet registered (need VMID / IPv4 / node / template pin):
+#   save-ma-money (CT-SMM, LXC, tailnet)
+#   piggies-vetpharma-track prod (PIGGIES_PROD, QEMU, public)
+clients: {}
