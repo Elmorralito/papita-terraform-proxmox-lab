@@ -147,6 +147,22 @@ projects:
     workflow: papita-spoke-live
     apply_requirements: [mergeable]
 
+  - name: pve-firewall
+    dir: stacks/pve-firewall/infra
+    terraform_version: v1.11.4
+    # P1 stub: manage pinned false so apply cannot write live security groups.
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+        - "backend.hcl.example"
+        - "../../../modules/cluster-facts/**/*.tf"
+        - "../../../modules/pve-firewall/**/*.tf"
+        - "../.papita/iac.yaml"
+    workflow: papita-spoke-live
+    apply_requirements: [mergeable]
+
   - name: aws-bootstrap
     dir: stacks/aws-bootstrap/infra
     terraform_version: v1.11.4

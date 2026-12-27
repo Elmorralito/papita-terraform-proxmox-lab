@@ -168,3 +168,19 @@ stacks:
       - modules/compose-guest/
       - modules/lxc-guest/
       - modules/cluster-facts/
+
+  # P1: cluster security groups, manage pinned false, attached to nothing.
+  pve-firewall:
+    client_id: pve-firewall
+    working_directory: stacks/pve-firewall/infra
+    manifest: stacks/pve-firewall/.papita/iac.yaml
+    kind: spoke
+    fixture: true
+    live: true
+    hub_plan: false
+    apply_on_main: false
+    sandbox_apply_on_pr: false
+    paths:
+      - stacks/pve-firewall/
+      - modules/pve-firewall/
+      - modules/cluster-facts/
