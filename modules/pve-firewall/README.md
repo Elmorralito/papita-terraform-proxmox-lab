@@ -36,7 +36,7 @@ No modules.
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_groups"></a> [groups](#input\_groups) | Named security groups. Defaults cover edge, app, stateful, runner and monitor. | <pre>map(object({<br/>    comment = optional(string, "")<br/>    rules = optional(list(object({<br/>      action  = string<br/>      type    = string<br/>      dest    = optional(string)<br/>      dport   = optional(string)<br/>      proto   = optional(string)<br/>      source  = optional(string)<br/>      comment = optional(string, "")<br/>    })), [])<br/>  }))</pre> | <pre>{<br/>  "app": {<br/>    "comment": "App guest: LAN DNS, CT-PG, CT-HATCHET, registry pulls"<br/>  },<br/>  "edge": {<br/>    "comment": "Public or tailnet ingress on 443 only"<br/>  },<br/>  "monitor": {<br/>    "comment": "CT-MON: scrape targets on the LAN"<br/>  },<br/>  "runner": {<br/>    "comment": "CT-RUNNER: SSH from CI, registry and package egress"<br/>  },<br/>  "stateful": {<br/>    "comment": "CT-PG and CT-HATCHET: app guests only"<br/>  }<br/>}</pre> | no |
-| <a name="input_manage"></a> [manage](#input\_manage) | When true, create PVE cluster security groups. Stacks pin this false until an approved P1 plan. | `bool` | `false` | no |
+| <a name="input_manage"></a> [manage](#input\_manage) | When true, create PVE cluster security groups. Default false keeps plans offline. | `bool` | `false` | no |
 
 ## Outputs
 
