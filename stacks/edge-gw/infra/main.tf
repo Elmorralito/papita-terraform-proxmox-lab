@@ -3,8 +3,9 @@
  * Honour var.manage: fixture/PR plans keep the default false (no API writes);
  * Terraformer apply sets TF_VAR_manage=true and keeps the two guests.
  * Caddy and Keepalived templates live under stacks/edge-gw/config.
- * Guest SG attach stays off until var.attach_edge_group is true.
- * The relay flip lands in a later window.
+ * Guest SG attach defaults on so later applies keep the live edge group.
+ * Set attach_edge_group=false only for an approved detach. The relay flip
+ * lands in a later window.
  */
 
 module "cluster_facts" {

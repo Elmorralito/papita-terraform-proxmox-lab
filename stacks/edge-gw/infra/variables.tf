@@ -23,6 +23,6 @@ variable "manage" {
 
 variable "attach_edge_group" {
   type        = bool
-  description = "When true with manage, attach the edge security group to CT 260/261. Default false keeps attach a later gate."
-  default     = false
+  description = "When true with manage, attach the edge security group to CT 260/261. Default true keeps the live attach. Set false only to detach."
+  default     = true
 }
