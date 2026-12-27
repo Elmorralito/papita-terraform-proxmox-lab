@@ -2,7 +2,9 @@
 
 Hub templates for Caddy, Keepalived, and Tailscale on CT-EDGE-A/B.
 
-P1b backends stay on the existing K8s ingress VIP from cluster-facts.
+P1b backends stay on the Envoy public gateway LAN VIP from cluster-facts.
+That VIP presents a trusted wildcard cert. Do not proxy to ingress-nginx.
+Caddy obtains a wildcard cert so DNS-01 matches the apex ACME IAM scope.
 The Compose edge VIP is LAN-only until a later relay window.
 
 Live install, key copy, tun/capability exceptions, and SG attach each need a

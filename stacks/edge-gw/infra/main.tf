@@ -19,6 +19,7 @@ locals {
   guest_template = "truenas-nfs-media:vztmpl/papita-compose-guest-0.1.1.tar.zst"
   edges          = local.lab.compose_edge.guests
   routes         = yamldecode(file("${path.module}/../config/routes.yaml")).routes
+  apex           = join(".", slice(split(".", local.routes[0].host), 1, length(split(".", local.routes[0].host))))
 }
 
 module "edge" {
@@ -65,8 +66,9 @@ output "planned_vip" {
 
 output "planned_caddyfile" {
   value = templatefile("${path.module}/../config/Caddyfile.tftpl", {
-    routes      = local.routes
-    ingress_vip = local.lab.k8s.ingress_vip
+    routes             = local.routes
+    apex               = local.apex
+    public_gateway_vip = local.lab.compose_edge.k8s_public_gateway_vip
   })
 }
 
