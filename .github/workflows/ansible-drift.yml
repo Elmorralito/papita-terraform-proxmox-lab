@@ -62,13 +62,15 @@ jobs:
           [ -n "$ANSIBLE_SSH_PRIVATE_KEY" ] || { echo "::error::ANSIBLE_PVE_SSH_KEY is required"; exit 1; }
           [ -n "$ANSIBLE_KNOWN_HOSTS" ] || { echo "::error::ANSIBLE_PVE_KNOWN_HOSTS is required"; exit 1; }
           key="$(mktemp)"
-          known="$(mktemp)"
           docker_log="$(mktemp)"
           safe_log="$(mktemp)"
-          trap 'rm -f -- "$key" "$known" "$docker_log" "$safe_log"' EXIT
+          trap 'rm -f -- "$key" "$docker_log" "$safe_log"' EXIT
           printf '%s\n' "$ANSIBLE_SSH_PRIVATE_KEY" >"$key"
-          printf '%s\n' "$ANSIBLE_KNOWN_HOSTS" >"$known"
           chmod 600 "$key"
+          # proxmox_pct_remote uses Paramiko, which reads ~/.ssh/known_hosts (not --ssh-common-args).
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$ANSIBLE_KNOWN_HOSTS" >"$HOME/.ssh/known_hosts"
+          chmod 644 "$HOME/.ssh/known_hosts"
 
           write_metrics() {
             local drift="$1"
@@ -100,7 +102,6 @@ jobs:
           active_sha="$(git rev-parse HEAD)"
           inv="ansible/compose-guest/inventory/pve.proxmox.yml"
           pb="ansible/compose-guest/baseline.yml"
-          ssh_args="-o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes"
           extra_vars=(-e "papita_baseline_release=$ACTIVE_TAG" -e "papita_baseline_sha=$active_sha")
 
           # Parse PLAY RECAP because `ansible-playbook --check` exits 0 even when changed > 0.
@@ -116,7 +117,7 @@ jobs:
 
           # 1. Check docker_runtime separately — never auto-healed (may restart Docker).
           ansible-playbook -i "$inv" "$pb" --tags docker_runtime --check --diff \
-            --private-key "$key" --ssh-common-args="$ssh_args" "${extra_vars[@]}" | tee "$docker_log"
+            --private-key "$key" "${extra_vars[@]}" | tee "$docker_log"
           if grep -Eq "skipping: no hosts matched|Unable to parse .*pve\.proxmox\.yml" "$docker_log"; then
             echo "::error::Ansible inventory matched no hosts or failed to parse."
             exit 1
@@ -129,7 +130,7 @@ jobs:
 
           # 2. Check safe_heal scope.
           ansible-playbook -i "$inv" "$pb" --tags safe_heal --check --diff \
-            --private-key "$key" --ssh-common-args="$ssh_args" "${extra_vars[@]}" | tee "$safe_log"
+            --private-key "$key" "${extra_vars[@]}" | tee "$safe_log"
           if ! has_changed "$safe_log"; then
             write_metrics 0 0 0
             echo "Baseline matches $ACTIVE_TAG (changed=0)."
@@ -139,7 +140,7 @@ jobs:
           if [ "$AUTO_HEAL" = "true" ]; then
             echo "Running safe_heal auto-remediation against $ACTIVE_TAG..."
             if ansible-playbook -i "$inv" "$pb" --tags safe_heal \
-              --private-key "$key" --ssh-common-args="$ssh_args" "${extra_vars[@]}"; then
+              --private-key "$key" "${extra_vars[@]}"; then
               write_metrics 0 0 0
             else
               write_metrics 1 0 1
