@@ -29,7 +29,15 @@ run "hatchet_group_is_443_from_named_sources_only" {
 
   assert {
     condition     = length(output.planned_groups.hatchet.rules) == 4
-    error_message = "hatchet sources are K8s nodes, the Compose band, the tailnet and the LAN gateway"
+    error_message = "hatchet sources are K8s nodes, the Compose band, the tailnet and the subnet routers"
+  }
+
+  assert {
+    condition = anytrue([
+      for rule in output.planned_groups.hatchet.rules :
+      contains(split(",", rule.source), module.cluster_facts.network.lan_gateway) && length(split(",", rule.source)) >= 2
+    ])
+    error_message = "tailnet admins reach hatchet through the gateway and the backup subnet router"
   }
 }
 

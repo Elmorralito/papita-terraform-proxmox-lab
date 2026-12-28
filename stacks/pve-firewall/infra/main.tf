@@ -22,6 +22,10 @@ locals {
     [for node in values(local.lab.k8s.workers) : node.ip],
   )))
   compose_band = "${cidrhost(local.lan, 20 * 256)}/24"
+  # Tailscale subnet routers for the LAN (main router and backup OpenWrt Pi). They SNAT
+  # tailnet traffic to their LAN address. Kept here, not in cluster-facts, because a
+  # cluster-facts change selects every live stack for apply.
+  tailnet_subnet_routers = join(",", [local.lab.network.lan_gateway, "172.16.0.3"])
   groups = {
     edge = {
       comment = "Public or tailnet ingress on 443; VRRP between CT-EDGE-A/B"
@@ -124,8 +128,8 @@ locals {
           type    = "in"
           proto   = "tcp"
           dport   = "443"
-          source  = local.lab.network.lan_gateway
-          comment = "Hatchet TLS from tailnet admins via the subnet router (SNAT)"
+          source  = local.tailnet_subnet_routers
+          comment = "Hatchet TLS from tailnet admins via the subnet routers (SNAT)"
         },
       ]
     }
