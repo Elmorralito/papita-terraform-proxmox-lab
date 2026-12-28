@@ -3,7 +3,8 @@
 PVE cluster security groups for Compose-on-PVE (P1). Creates `edge`, `app`,
 `stateful`, `hatchet`, `runner`, and `monitor` and attaches them to nothing.
 `hatchet` accepts 443 only from K8s nodes, the Compose /24 band, the tailnet and
-the LAN gateway; `stateful` (CT-PG) is 5432 only.
+the tailnet subnet routers (main router and backup OpenWrt Pi, which SNAT tailnet
+traffic); `stateful` (CT-PG) is 5432 only.
 Fixture plans keep `manage=false`. Terraformer apply passes the registry
 `apply_manage` and updates the six groups. Guest attachment lives in
 `stacks/edge-gw` (`attach_edge_group` defaults true after the approved attach)
