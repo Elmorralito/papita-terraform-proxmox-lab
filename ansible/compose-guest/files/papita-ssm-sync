@@ -65,7 +65,12 @@ def main() -> int:
         print("papita-ssm-sync: PAPITA_SSM_PREFIX must look like /papita/lab/<app>/<env>", file=sys.stderr)
         return 2
 
-    client = boto3.client("ssm")
+    region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
+    if not region:
+        print("papita-ssm-sync: AWS_REGION is required", file=sys.stderr)
+        return 2
+    # Debian's botocore reads AWS_DEFAULT_REGION, not AWS_REGION.
+    client = boto3.client("ssm", region_name=region)
     params: dict[str, str] = {}
     for page in client.get_paginator("get_parameters_by_path").paginate(
         Path=prefix, Recursive=False, WithDecryption=True
@@ -79,13 +84,21 @@ def main() -> int:
 
     OUT_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(OUT_DIR, 0o700)
+    rendered = 0
     for name, raw in sorted(params.items()):
-        write_atomic(OUT_DIR / f"{name}.env", render(raw))
+        try:
+            content = render(raw)
+        except ValueError as exc:
+            # One parameter with non-env JSON keys must not block the rest.
+            print(f"papita-ssm-sync: skipping {name}: {exc}", file=sys.stderr)
+            continue
+        write_atomic(OUT_DIR / f"{name}.env", content)
+        rendered += 1
     for stale in OUT_DIR.glob("*.env"):
         if stale.stem not in params:
             stale.unlink()
 
-    print(f"papita-ssm-sync: wrote {len(params)} file(s) from {prefix}")
+    print(f"papita-ssm-sync: wrote {rendered} file(s) from {prefix}")
     return 0
 
 
