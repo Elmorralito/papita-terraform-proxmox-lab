@@ -26,8 +26,10 @@ locals {
   # tailnet traffic to their LAN address. Kept here, not in cluster-facts, because a
   # cluster-facts change selects every live stack for apply.
   tailnet_subnet_routers = join(",", [local.lab.network.lan_gateway, "172.16.0.3"])
-  # CT-MON (CT 231) address; same default as stacks/k8s-monitor ipv4_address.
-  ct_mon = "172.16.20.11"
+  # CT-MON (CT 231) and CT-RUNNER (CT 232) addresses; match cluster-facts defaults without
+  # modifying cluster-facts (which would select every live stack for apply).
+  ct_mon    = "172.16.20.11"
+  ct_runner = "172.16.20.12"
   mon_scrape = {
     action  = "ACCEPT"
     type    = "in"
@@ -75,8 +77,32 @@ locals {
       ]
     }
     app = {
-      comment = "App guest: LAN DNS, CT-PG, CT-HATCHET, registry pulls"
+      comment = "App guest: LAN DNS, CT-PG, CT-HATCHET, registry pulls, runner reconcile SSH, edge-gw ingress"
       rules = [
+        {
+          action  = "ACCEPT"
+          type    = "in"
+          proto   = "tcp"
+          dport   = "22"
+          source  = local.ct_runner
+          comment = "Compose reconcile SSH from CT-RUNNER"
+        },
+        {
+          action  = "ACCEPT"
+          type    = "in"
+          proto   = "tcp"
+          dport   = "3000"
+          source  = local.edge_peers
+          comment = "Piggies frontend from edge-a/edge-b"
+        },
+        {
+          action  = "ACCEPT"
+          type    = "in"
+          proto   = "tcp"
+          dport   = "8000"
+          source  = local.edge_peers
+          comment = "SMM API from edge-a/edge-b"
+        },
         {
           action  = "ACCEPT"
           type    = "out"
