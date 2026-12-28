@@ -18,6 +18,7 @@ jobs:
     name: Drift check (active tag)
     runs-on: ["self-hosted"]
     timeout-minutes: 15
+    environment: prod
     permissions:
       contents: read
     steps:
