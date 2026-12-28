@@ -50,9 +50,11 @@ No modules.
 | [aws_iam_role_policy_attachment.cognito_github_oidc_basic](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy_attachment) | resource |
 | [aws_iam_role_policy_attachment.cognito_presignup_basic](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy_attachment) | resource |
 | [aws_iam_user.caddy_dns01](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_user) | resource |
+| [aws_iam_user.caddy_dns01_hatchet](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_user) | resource |
 | [aws_iam_user.certmanager](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_user) | resource |
 | [aws_iam_user.cognito_invite](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_user) | resource |
 | [aws_iam_user_policy.caddy_dns01](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_user_policy) | resource |
+| [aws_iam_user_policy.caddy_dns01_hatchet](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_user_policy) | resource |
 | [aws_iam_user_policy.certmanager](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_user_policy) | resource |
 | [aws_iam_user_policy.cognito_invite](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_user_policy) | resource |
 | [aws_instance.relay](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/instance) | resource |
@@ -116,6 +118,8 @@ No modules.
 | Name | Description |
 | ---- | ----------- |
 | <a name="output_acm_certificate_arn"></a> [acm\_certificate\_arn](#output\_acm\_certificate\_arn) | n/a |
+| <a name="output_caddy_dns01_hatchet_names"></a> [caddy\_dns01\_hatchet\_names](#output\_caddy\_dns01\_hatchet\_names) | TXT challenge names the CT-HATCHET DNS-01 user may change. |
+| <a name="output_caddy_dns01_hatchet_user_arn"></a> [caddy\_dns01\_hatchet\_user\_arn](#output\_caddy\_dns01\_hatchet\_user\_arn) | IAM user for Caddy DNS-01 on CT-HATCHET (hatchet challenge names only). Create the access key out-of-band. |
 | <a name="output_caddy_dns01_user_arn"></a> [caddy\_dns01\_user\_arn](#output\_caddy\_dns01\_user\_arn) | IAM user for Caddy DNS-01 on edge-gw. Create the access key out-of-band. |
 | <a name="output_certmanager_user_arn"></a> [certmanager\_user\_arn](#output\_certmanager\_user\_arn) | Create an access key out of band for the cert-manager ClusterIssuer. |
 | <a name="output_cloudfront_distribution_id"></a> [cloudfront\_distribution\_id](#output\_cloudfront\_distribution\_id) | n/a |
