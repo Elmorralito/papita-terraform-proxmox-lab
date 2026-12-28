@@ -166,6 +166,7 @@ stacks:
     sandbox_apply_on_pr: false
     paths:
       - stacks/hatchet/
+      - stacks/edge-gw/config/routes.yaml
       - modules/compose-guest/
       - modules/lxc-guest/
       - modules/pve-guest-firewall/

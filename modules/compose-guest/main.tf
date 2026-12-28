@@ -61,11 +61,11 @@ variable "storage" {
 
 variable "firewall_group" {
   type        = string
-  description = "PVE firewall security group attached in P1 (edge, app, stateful, runner, monitor)."
+  description = "PVE firewall security group attached in P1 (edge, app, stateful, hatchet, runner, monitor)."
 
   validation {
-    condition     = contains(["edge", "app", "stateful", "runner", "monitor"], var.firewall_group)
-    error_message = "firewall_group must be edge, app, stateful, runner or monitor."
+    condition     = contains(["edge", "app", "stateful", "hatchet", "runner", "monitor"], var.firewall_group)
+    error_message = "firewall_group must be edge, app, stateful, hatchet, runner or monitor."
   }
 }
 
