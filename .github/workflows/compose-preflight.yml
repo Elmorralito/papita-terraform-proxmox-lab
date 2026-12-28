@@ -122,15 +122,16 @@ jobs:
           [ -n "$ANSIBLE_SSH_PRIVATE_KEY" ] || { echo "::error::ANSIBLE_PVE_SSH_KEY is required"; exit 1; }
           [ -n "$ANSIBLE_KNOWN_HOSTS" ] || { echo "::error::ANSIBLE_PVE_KNOWN_HOSTS is required"; exit 1; }
           key="$(mktemp)"
-          known="$(mktemp)"
           log="$(mktemp)"
-          trap 'rm -f -- "$key" "$known" "$log"' EXIT
+          trap 'rm -f -- "$key" "$log"' EXIT
           printf '%s\n' "$ANSIBLE_SSH_PRIVATE_KEY" >"$key"
-          printf '%s\n' "$ANSIBLE_KNOWN_HOSTS" >"$known"
           chmod 600 "$key"
+          # proxmox_pct_remote uses Paramiko, which reads ~/.ssh/known_hosts (not --ssh-common-args).
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$ANSIBLE_KNOWN_HOSTS" >"$HOME/.ssh/known_hosts"
+          chmod 644 "$HOME/.ssh/known_hosts"
 
           active_sha="$(git rev-parse HEAD)"
-          ssh_args="-o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes"
           ansible-playbook \
             -i ansible/compose-guest/inventory/pve.proxmox.yml \
             ansible/compose-guest/baseline.yml \
@@ -138,7 +139,6 @@ jobs:
             --limit "$GUEST" \
             --check --diff \
             --private-key "$key" \
-            --ssh-common-args="$ssh_args" \
             -e "papita_baseline_release=$ACTIVE_TAG" \
             -e "papita_baseline_sha=$active_sha" | tee "$log"
 
