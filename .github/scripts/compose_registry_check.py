@@ -122,6 +122,7 @@ def collect_collisions(
     hostnames: dict[str, str] = {}
     ingress_hosts: dict[str, str] = {}
     client_envs: dict[tuple[str, str], str] = {}
+    secret_prefixes: dict[str, str] = {}
 
     reserved = doc.get("reserved") or {}
     for guest in reserved.get("guests") or []:
@@ -147,12 +148,14 @@ def collect_collisions(
             errors.append(f"{owner}: map key must be {expected_key!r}")
         _claim(client_envs, (client_id, env), owner, "client_id/env", errors)
 
-        expected_prefix = f"/papita/lab/{client_id}/{env}"
-        if entry["secrets_prefix"] != expected_prefix:
+        # The app slug may differ from client_id (Piggies lives under /papita/lab/piggies/<env>);
+        # it must match the aws-bootstrap ssm-sync principal for that app.
+        secrets_prefix = entry["secrets_prefix"]
+        if not secrets_prefix.endswith(f"/{env}"):
             errors.append(
-                f"{owner}: secrets_prefix must be {expected_prefix!r}, "
-                f"got {entry['secrets_prefix']!r}"
+                f"{owner}: secrets_prefix must end with '/{env}', got {secrets_prefix!r}"
             )
+        _claim(secret_prefixes, secrets_prefix, owner, "secrets_prefix", errors)
 
         guest = entry["guest"]
         hostname = _norm_host(guest["hostname"])
@@ -328,6 +331,69 @@ def self_test() -> None:
                 },
             },
             False,
+        ),
+        (
+            "app-slug-prefix-ok",
+            {
+                **reserved_doc,
+                "clients": {
+                    "save-ma-money-prod": _client_entry(
+                        secrets_prefix="/papita/lab/smm/prod"
+                    )
+                },
+            },
+            True,
+        ),
+        (
+            "prefix-env-mismatch",
+            {
+                **reserved_doc,
+                "clients": {
+                    "save-ma-money-prod": _client_entry(
+                        secrets_prefix="/papita/lab/save-ma-money/lab"
+                    )
+                },
+            },
+            False,
+        ),
+        (
+            "dup-secrets-prefix",
+            {
+                **reserved_doc,
+                "clients": {
+                    "save-ma-money-prod": _client_entry(),
+                    "other-app-prod": _client_entry(
+                        client_id="other-app",
+                        repository="example-org/other-app",
+                        guest={
+                            "hostname": "CT-OTHER",
+                            "vmid": 261,
+                            "ipv4": "192.0.2.41",
+                        },
+                        ingress=[
+                            {
+                                "service": "web",
+                                "port": 8080,
+                                "host": "other.example.com",
+                                "exposure": "tailnet",
+                            }
+                        ],
+                    ),
+                },
+            },
+            False,
+        ),
+        (
+            "sizing-ok",
+            {
+                **reserved_doc,
+                "clients": {
+                    "save-ma-money-prod": _client_entry(
+                        guest={"cores": 4, "memory_mb": 4096, "disk_gb": 40}
+                    )
+                },
+            },
+            True,
         ),
         (
             "sandbox-vmid-rejected",

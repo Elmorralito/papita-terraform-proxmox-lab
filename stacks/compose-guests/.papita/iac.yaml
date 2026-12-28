@@ -5,12 +5,11 @@ metadata:
   env: prod
 spec:
   hub_ref: Elmorralito/papita-terraform-proxmox-lab@main
+  # Mirrors connectors/compose.clients.registry.yaml (the stack's source of truth).
   assets:
     - type: lxc_guest
-      name: compose-guests
-      # H2 placeholder only; compose-guests Terraform reads the empty registry.
-      # Replace when the first app/env guest is pinned. Not a P1 identity.
-      vmid: 259
+      name: smm
+      vmid: 263
       cores: 2
       memory_mb: 2048
       disk_gb: 32
@@ -19,4 +18,16 @@ spec:
       tags:
         - papita
         - compose
-        - h2-stub
+        - p1
+    - type: lxc_guest
+      name: piggies-prod
+      vmid: 264
+      cores: 4
+      memory_mb: 4096
+      disk_gb: 40
+      storage: local-lvm
+      bridge: default
+      tags:
+        - papita
+        - compose
+        - p1

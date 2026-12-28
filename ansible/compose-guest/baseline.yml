@@ -11,8 +11,14 @@
         version: "2.26.1-4"
       - name: python3-yaml
         version: "6.0.2-1+b2"
+    papita_guest_packages:
+      - name: prometheus-node-exporter
+        version: "1.9.0-1+b4"
+      - name: python3-boto3
+        version: "1.37.9-1"
     papita_reconcile_path: /usr/local/sbin/papita-compose-reconcile.sh
     papita_daemon_json: /etc/docker/daemon.json
+    papita_locale: en_US.UTF-8
   tasks:
     - name: Require Debian 13
       ansible.builtin.assert:
@@ -73,6 +79,72 @@
         name: docker
         enabled: true
         state: started
+
+    - name: Enable {{ papita_locale }} in locale.gen
+      ansible.builtin.lineinfile:
+        path: /etc/locale.gen
+        regexp: '^#?\s*{{ papita_locale | regex_escape }}\s+UTF-8'
+        line: "{{ papita_locale }} UTF-8"
+
+    - name: Read generated locales
+      ansible.builtin.command: locale -a
+      register: papita_locales
+      changed_when: false
+      check_mode: false
+
+    - name: Generate {{ papita_locale }} when missing
+      ansible.builtin.command: locale-gen
+      when: (papita_locale | lower | replace('-', '')) not in (papita_locales.stdout_lines | map('lower'))
+      changed_when: true
+
+    - name: Default to {{ papita_locale }}
+      ansible.builtin.copy:
+        dest: /etc/default/locale
+        mode: "0644"
+        content: |
+          LANG={{ papita_locale }}
+
+    - name: Pin node-exporter and boto3
+      ansible.builtin.apt:
+        name: "{{ item.name }}={{ item.version }}"
+        state: present
+        update_cache: false
+      loop: "{{ papita_guest_packages }}"
+      register: papita_guest_pkgs
+
+    # Check mode cannot query units that the package task above would install.
+    - name: Node-exporter is enabled
+      ansible.builtin.systemd:
+        name: prometheus-node-exporter
+        enabled: true
+        state: started
+      when: not (ansible_check_mode and papita_guest_pkgs.changed)
+
+    - name: Install papita-ssm-sync
+      ansible.builtin.copy:
+        src: files/papita-ssm-sync
+        dest: /usr/local/sbin/papita-ssm-sync
+        mode: "0755"
+
+    - name: Ensure /etc/papita
+      ansible.builtin.file:
+        path: /etc/papita
+        state: directory
+        mode: "0700"
+
+    - name: Install papita-ssm-sync unit
+      ansible.builtin.copy:
+        src: files/papita-ssm-sync.service
+        dest: /etc/systemd/system/papita-ssm-sync.service
+        mode: "0644"
+      register: papita_ssm_unit
+
+    - name: Papita-ssm-sync is enabled
+      ansible.builtin.systemd:
+        name: papita-ssm-sync
+        enabled: true
+        daemon_reload: "{{ papita_ssm_unit.changed }}"
+      when: not (ansible_check_mode and papita_ssm_unit.changed)
 
   handlers:
     - name: Restart docker

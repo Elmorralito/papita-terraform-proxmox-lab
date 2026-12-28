@@ -26,6 +26,16 @@ locals {
   # tailnet traffic to their LAN address. Kept here, not in cluster-facts, because a
   # cluster-facts change selects every live stack for apply.
   tailnet_subnet_routers = join(",", [local.lab.network.lan_gateway, "172.16.0.3"])
+  # CT-MON (CT 231) address; same default as stacks/k8s-monitor ipv4_address.
+  ct_mon = "172.16.0.11"
+  mon_scrape = {
+    action  = "ACCEPT"
+    type    = "in"
+    proto   = "tcp"
+    dport   = "9100"
+    source  = local.ct_mon
+    comment = "node-exporter scrape from CT-MON"
+  }
   groups = {
     edge = {
       comment = "Public or tailnet ingress on 443; VRRP between CT-EDGE-A/B"
@@ -61,6 +71,7 @@ locals {
           source  = local.ts
           comment = "Tailscale direct UDP from tailnet"
         },
+        local.mon_scrape,
       ]
     }
     app = {
@@ -81,6 +92,7 @@ locals {
           dport   = "443"
           comment = "Registry and package HTTPS"
         },
+        local.mon_scrape,
       ]
     }
     stateful = {
@@ -131,6 +143,7 @@ locals {
           source  = local.tailnet_subnet_routers
           comment = "Hatchet TLS from tailnet admins via the subnet routers (SNAT)"
         },
+        local.mon_scrape,
       ]
     }
     runner = {

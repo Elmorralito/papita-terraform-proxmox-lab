@@ -46,8 +46,61 @@ reserved:
     - id: edge-b
       vmid: 261
       hostname: edge-b
+    - id: hatchet
+      vmid: 262
+      hostname: hatchet
 
-# In-scope apps, not yet registered (need VMID / IPv4 / node / template pin):
-#   save-ma-money (CT-SMM, LXC, tailnet)
-#   piggies-vetpharma-track prod (PIGGIES_PROD, QEMU, public)
-clients: {}
+# P1 empty guests. Both LXC on pve-002 from golden 0.1.1 (PIGGIES_PROD supersedes C5's
+# QEMU choice: no QEMU golden image exists). Hostnums continue after CT-HATCHET (.20.62).
+# secrets_prefix must match the aws-bootstrap ssm-sync principal for the app.
+clients:
+  save-ma-money-prod:
+    client_id: save-ma-money
+    env: prod
+    repository: Elmorralito/save-ma-money
+    target: compose-pve
+    manage: true
+    guest:
+      kind: lxc
+      hostname: smm
+      vmid: 263
+      ipv4: 172.16.20.63
+      node: pve-002
+      guest_template: papita-compose-guest-0.1.1
+      cores: 2
+      memory_mb: 2048
+      disk_gb: 32
+    exposure: tailnet
+    ingress:
+      - service: api
+        port: 8000
+        host: smm.oldtimers.lab
+        exposure: tailnet
+    secrets_prefix: /papita/lab/save-ma-money/prod
+    power: daytime
+
+  piggies-vetpharma-track-prod:
+    client_id: piggies-vetpharma-track
+    env: prod
+    repository: Elmorralito/Piggies-VetPharma-Track
+    target: compose-pve
+    manage: true
+    guest:
+      kind: lxc
+      hostname: piggies-prod
+      vmid: 264
+      ipv4: 172.16.20.64
+      node: pve-002
+      guest_template: papita-compose-guest-0.1.1
+      cores: 4
+      memory_mb: 4096
+      disk_gb: 40
+    exposure: public
+    ingress:
+      - service: frontend
+        port: 3000
+        host: piggies.agroinversionesrbsas.com
+        exposure: public
+    secrets_prefix: /papita/lab/piggies/prod
+    registry_prefix: ghcr.io/elmorralito/
+    power: core
