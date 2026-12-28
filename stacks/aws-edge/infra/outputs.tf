@@ -13,6 +13,16 @@ output "caddy_dns01_user_arn" {
   value       = try(aws_iam_user.caddy_dns01[0].arn, null)
 }
 
+output "caddy_dns01_hatchet_user_arn" {
+  description = "IAM user for Caddy DNS-01 on CT-HATCHET (hatchet challenge names only). Create the access key out-of-band."
+  value       = try(aws_iam_user.caddy_dns01_hatchet[0].arn, null)
+}
+
+output "caddy_dns01_hatchet_names" {
+  description = "TXT challenge names the CT-HATCHET DNS-01 user may change."
+  value       = local.caddy_dns01_hatchet_names
+}
+
 output "domain_name" {
   value = var.domain_name
 }
