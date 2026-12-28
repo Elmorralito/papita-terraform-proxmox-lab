@@ -99,7 +99,7 @@ projects:
   - name: compose-guests
     dir: stacks/compose-guests/infra
     terraform_version: v1.11.4
-    # H2 stub: manage pinned false in the stack so apply cannot create guests.
+    # P1 prod app guests from connectors/compose.clients.registry.yaml; apply honours manage.
     autoplan:
       enabled: true
       when_modified:
@@ -108,6 +108,7 @@ projects:
         - "backend.hcl.example"
         - "../../../modules/cluster-facts/**/*.tf"
         - "../../../modules/compose-guest/**/*.tf"
+        - "../../../modules/pve-guest-firewall/**/*.tf"
         - "../../../modules/lxc-guest/**/*.tf"
         - "../../../modules/qemu-guest/**/*.tf"
         - "../../../connectors/compose.clients.registry.yaml"

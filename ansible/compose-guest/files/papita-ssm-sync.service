@@ -1,0 +1,19 @@
+[Unit]
+Description=Render Compose secret files from SSM
+Wants=network-online.target
+After=network-online.target
+Before=docker.service
+# Guests without seeded credentials skip the sync instead of failing boot.
+ConditionPathExists=/etc/papita/ssm-sync.env
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/etc/papita/ssm-sync.env
+ExecStart=/usr/local/sbin/papita-ssm-sync
+UMask=0077
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

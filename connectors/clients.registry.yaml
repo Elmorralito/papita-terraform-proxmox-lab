@@ -73,14 +73,16 @@ clients:
     apply_manage: false
     prefer_apply_after_plan: false
 
-  # H2 Compose platform stubs. apply_manage=false until the P1 create window.
+  # P1 prod app guests (CT-SMM, PIGGIES_PROD). Per-guest manage lives in
+  # connectors/compose.clients.registry.yaml. Once created, apply_manage=false would destroy them.
   compose-guests:
     repository: Elmorralito/papita-terraform-proxmox-lab
     env: prod
     working_directory: stacks/compose-guests/infra
     manifest: stacks/compose-guests/.papita/iac.yaml
     guest_kind: lxc
-    apply_manage: false
+    ostemplate: truenas-nfs-media:vztmpl/papita-compose-guest-0.1.1.tar.zst
+    apply_manage: true
     prefer_apply_after_plan: false
 
   # P1 edge-gw create. Apply honours manage=true; fixture plans stay false.

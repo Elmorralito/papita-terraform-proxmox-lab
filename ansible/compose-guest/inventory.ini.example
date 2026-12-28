@@ -1,3 +1,9 @@
 # Copy to inventory.ini. Use documentation addresses; do not commit live hosts.
+# Tasks run through `pct exec` on the node that hosts each container.
 [compose_guests]
-guest-a ansible_host=192.0.2.30 ansible_user=root
+guest-a proxmox_vmid=263 ansible_host=192.0.2.102
+
+[compose_guests:vars]
+ansible_connection=community.proxmox.proxmox_pct_remote
+ansible_user=root
+ansible_python_interpreter=/usr/bin/python3
