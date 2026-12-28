@@ -29,6 +29,7 @@ jobs:
     name: Dry-run (--check --diff)
     runs-on: ["self-hosted"]
     timeout-minutes: 15
+    environment: prod
     permissions:
       contents: read
     outputs:
