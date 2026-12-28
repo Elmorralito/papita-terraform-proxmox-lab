@@ -1,0 +1,161 @@
+# Option C release-time OS baseline preflight hook for Compose app deploys.
+# Triggered by app repos via repository_dispatch (`papita-compose-preflight`) or manual dispatch.
+# Strictly read-only (--check --diff --tags safe_heal) pinned to vars.ANSIBLE_ACTIVE_TAG.
+name: compose-preflight
+
+on:
+  repository_dispatch:
+    types: [papita-compose-preflight]
+  workflow_dispatch:
+    inputs:
+      client_id:
+        description: Registered app client_id (save-ma-money | piggies-vetpharma-track)
+        type: choice
+        options: [save-ma-money, piggies-vetpharma-track]
+        required: true
+      env_name:
+        description: Environment name (prod only)
+        type: choice
+        options: [prod]
+        default: prod
+        required: true
+      app_tag:
+        description: App release tag (vX.Y.Z)
+        type: string
+        required: true
+      sha:
+        description: App release commit SHA
+        type: string
+        required: false
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: ansible-compose-guests
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Ansible baseline preflight
+    runs-on: ["self-hosted", "ansible"]
+    timeout-minutes: 15
+    environment: prod
+    permissions:
+      contents: read
+    steps:
+      - name: Validate payload and resolve guest
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_CLIENT: ${{ github.event.client_payload.client_id }}
+          DISPATCH_ENV: ${{ github.event.client_payload.env }}
+          DISPATCH_TAG: ${{ github.event.client_payload.app_tag }}
+          DISPATCH_SHA: ${{ github.event.client_payload.sha }}
+          INPUT_CLIENT: ${{ inputs.client_id }}
+          INPUT_ENV: ${{ inputs.env_name }}
+          INPUT_TAG: ${{ inputs.app_tag }}
+          INPUT_SHA: ${{ inputs.sha }}
+          ACTIVE_TAG: ${{ vars.ANSIBLE_ACTIVE_TAG }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "repository_dispatch" ]; then
+            client_id="$DISPATCH_CLIENT"
+            env_name="${DISPATCH_ENV:-prod}"
+            app_tag="$DISPATCH_TAG"
+            sha="$DISPATCH_SHA"
+          else
+            client_id="$INPUT_CLIENT"
+            env_name="$INPUT_ENV"
+            app_tag="$INPUT_TAG"
+            sha="$INPUT_SHA"
+          fi
+          case "$client_id" in
+            save-ma-money) guest="smm" ;;
+            piggies-vetpharma-track) guest="piggies-prod" ;;
+            *) echo "::error::unsupported client_id: $client_id"; exit 1 ;;
+          esac
+          if [ "$env_name" != "prod" ]; then
+            echo "::error::unsupported env: $env_name (only prod is in scope)"
+            exit 1
+          fi
+          if [[ ! "$app_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::app_tag must match vX.Y.Z (got: $app_tag)"
+            exit 1
+          fi
+          if [ -n "$sha" ] && [[ ! "$sha" =~ ^[0-9a-f]{7,40}$ ]]; then
+            echo "::error::sha must be a lowercase hex commit SHA (got: $sha)"
+            exit 1
+          fi
+          if [ -z "$ACTIVE_TAG" ] || [[ ! "$ACTIVE_TAG" =~ ^ansible-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::ANSIBLE_ACTIVE_TAG must be set to ansible-vX.Y.Z"
+            exit 1
+          fi
+          {
+            echo "client_id=$client_id"
+            echo "guest=$guest"
+            echo "app_tag=$app_tag"
+            echo "sha=$sha"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ vars.ANSIBLE_ACTIVE_TAG }}
+          persist-credentials: false
+
+      - name: Verify guest OS baseline matches active tag (read-only)
+        env:
+          ACTIVE_TAG: ${{ vars.ANSIBLE_ACTIVE_TAG }}
+          GUEST: ${{ steps.meta.outputs.guest }}
+          APP_TAG: ${{ steps.meta.outputs.app_tag }}
+          APP_SHA: ${{ steps.meta.outputs.sha }}
+          CLIENT_ID: ${{ steps.meta.outputs.client_id }}
+          PVE_API_URL: ${{ vars.PVE_API_URL }}
+          PVE_API_USER: ${{ vars.PVE_API_USER }}
+          PVE_API_TOKEN_ID: ${{ secrets.PVE_API_TOKEN_ID }}
+          PVE_API_TOKEN_SECRET: ${{ secrets.PVE_API_TOKEN_SECRET }}
+          ANSIBLE_SSH_PRIVATE_KEY: ${{ secrets.ANSIBLE_PVE_SSH_KEY }}
+          ANSIBLE_KNOWN_HOSTS: ${{ secrets.ANSIBLE_PVE_KNOWN_HOSTS }}
+          ANSIBLE_HOST_KEY_CHECKING: "True"
+        run: |
+          set -euo pipefail
+          [ -n "$ANSIBLE_SSH_PRIVATE_KEY" ] || { echo "::error::ANSIBLE_PVE_SSH_KEY is required"; exit 1; }
+          [ -n "$ANSIBLE_KNOWN_HOSTS" ] || { echo "::error::ANSIBLE_PVE_KNOWN_HOSTS is required"; exit 1; }
+          key="$(mktemp)"
+          known="$(mktemp)"
+          log="$(mktemp)"
+          trap 'rm -f -- "$key" "$known" "$log"' EXIT
+          printf '%s\n' "$ANSIBLE_SSH_PRIVATE_KEY" >"$key"
+          printf '%s\n' "$ANSIBLE_KNOWN_HOSTS" >"$known"
+          chmod 600 "$key"
+
+          active_sha="$(git rev-parse HEAD)"
+          ssh_args="-o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes"
+          ansible-playbook \
+            -i ansible/compose-guest/inventory/pve.proxmox.yml \
+            ansible/compose-guest/baseline.yml \
+            --tags safe_heal \
+            --limit "$GUEST" \
+            --check --diff \
+            --private-key "$key" \
+            --ssh-common-args="$ssh_args" \
+            -e "papita_baseline_release=$ACTIVE_TAG" \
+            -e "papita_baseline_sha=$active_sha" | tee "$log"
+
+          python3 - "$log" "$ACTIVE_TAG" "$GUEST" "$CLIENT_ID" "$APP_TAG" "$APP_SHA" <<'PY'
+          import os, re, sys
+          log_path, active_tag, guest, client_id, app_tag, app_sha = sys.argv[1:7]
+          text = open(log_path, encoding="utf-8", errors="replace").read()
+          recap = text.split("PLAY RECAP", 1)[-1] if "PLAY RECAP" in text else ""
+          changed = sum(int(m) for m in re.findall(r"\bchanged=(\d+)", recap))
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as fh:
+                  fh.write(f"### Preflight: `{client_id}` `{app_tag}` (`{app_sha or 'n/a'}`) on `{guest}`\n")
+                  fh.write(f"- Active baseline tag: `{active_tag}`\n")
+                  fh.write(f"- `safe_heal` changed: `{changed}`\n")
+          if changed > 0:
+              print(f"::error::Preflight drift on {guest} for {client_id} {app_tag} against {active_tag} (changed={changed})")
+              raise SystemExit(2)
+          print(f"Preflight OK: {guest} matches {active_tag} for {client_id} {app_tag}.")
+          PY
