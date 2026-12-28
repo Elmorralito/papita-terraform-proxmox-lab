@@ -75,6 +75,10 @@ output "planned_compose" {
   value = templatefile("${path.module}/../config/compose.yaml.tftpl", local.hosts)
 }
 
+output "planned_compose_prod" {
+  value = templatefile("${path.module}/../config/compose.prod.yaml.tftpl", local.hosts)
+}
+
 output "planned_caddyfile" {
   value = templatefile("${path.module}/../config/Caddyfile.tftpl", local.hosts)
 }

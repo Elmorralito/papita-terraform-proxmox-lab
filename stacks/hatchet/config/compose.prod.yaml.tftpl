@@ -1,0 +1,41 @@
+# CT-HATCHET window 3: the live engine, moved from K8s. Uses the live hatchet DB on CT-PG
+# and the keysets copied from the K8s config PVC; there is no Postgres service here.
+# Start only after K8s hatchet-lite is scaled to 0: two engines must never share the DB.
+# /etc/papita-hatchet/hatchet.env (0400 root) holds DATABASE_URL, ADMIN_EMAIL and
+# ADMIN_PASSWORD from the hatchet prod SSM entries. /srv/papita-hatchet/config (0700 root)
+# holds the copied server.yaml and database.yaml.
+name: hatchet
+
+services:
+  hatchet-lite:
+    image: ghcr.io/hatchet-dev/hatchet/hatchet-lite:v0.114.2@sha256:a205018e4ec2c35af4df9c86cf1e36d4b74b36ebbc849c3b33ca18815cf22d6b
+    restart: unless-stopped
+    env_file: [/etc/papita-hatchet/hatchet.env]
+    environment:
+      SERVER_MSGQUEUE_KIND: postgres
+      DATABASE_MAX_CONNS: "80"
+      DATABASE_MIN_CONNS: "5"
+      SERVER_URL: https://${dashboard_host}
+      SERVER_AUTH_COOKIE_DOMAIN: ${dashboard_host}
+      SERVER_AUTH_COOKIE_INSECURE: "f"
+      SERVER_AUTH_SET_EMAIL_VERIFIED: "t"
+      SERVER_ALLOW_SIGNUP: "f"
+      SERVER_ENFORCE_LIMITS: "f"
+      SERVER_GRPC_BIND_ADDRESS: 0.0.0.0
+      SERVER_GRPC_PORT: "7070"
+      SERVER_GRPC_INSECURE: "t"
+      SERVER_GRPC_BROADCAST_ADDRESS: ${grpc_host}:443
+      # Lite is in-process; keep the internal client on loopback.
+      SERVER_INTERNAL_CLIENT_INTERNAL_GRPC_BROADCAST_ADDRESS: 127.0.0.1:7070
+      SERVER_DEFAULT_ENGINE_VERSION: V1
+      SERVER_PROMETHEUS_ENABLED: "t"
+      SERVER_PROMETHEUS_ADDRESS: ":9090"
+    ports:
+      - 127.0.0.1:8888:8888
+      - 127.0.0.1:7070:7070
+    volumes:
+      - /srv/papita-hatchet/config:/config
+    tmpfs: [/tmp]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
