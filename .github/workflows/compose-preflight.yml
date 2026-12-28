@@ -14,8 +14,9 @@ on:
         options: [save-ma-money, piggies-vetpharma-track]
         required: true
       env_name:
-        description: Environment name (prod)
-        type: string
+        description: Environment name (prod only)
+        type: choice
+        options: [prod]
         default: prod
         required: true
       app_tag:
@@ -82,6 +83,10 @@ jobs:
             echo "::error::app_tag must match vX.Y.Z (got: $app_tag)"
             exit 1
           fi
+          if [ -n "$sha" ] && [[ ! "$sha" =~ ^[0-9a-f]{7,40}$ ]]; then
+            echo "::error::sha must be a lowercase hex commit SHA (got: $sha)"
+            exit 1
+          fi
           if [ -z "$ACTIVE_TAG" ] || [[ ! "$ACTIVE_TAG" =~ ^ansible-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::ANSIBLE_ACTIVE_TAG must be set to ansible-vX.Y.Z"
             exit 1
@@ -103,6 +108,7 @@ jobs:
           ACTIVE_TAG: ${{ vars.ANSIBLE_ACTIVE_TAG }}
           GUEST: ${{ steps.meta.outputs.guest }}
           APP_TAG: ${{ steps.meta.outputs.app_tag }}
+          APP_SHA: ${{ steps.meta.outputs.sha }}
           CLIENT_ID: ${{ steps.meta.outputs.client_id }}
           PVE_API_URL: ${{ vars.PVE_API_URL }}
           PVE_API_USER: ${{ vars.PVE_API_USER }}
@@ -136,14 +142,20 @@ jobs:
             -e "papita_baseline_release=$ACTIVE_TAG" \
             -e "papita_baseline_sha=$active_sha" | tee "$log"
 
-          python3 - "$log" "$ACTIVE_TAG" "$GUEST" "$CLIENT_ID" "$APP_TAG" <<'PY'
-          import re, sys
-          log_path, active_tag, guest, client_id, app_tag = sys.argv[1:6]
+          python3 - "$log" "$ACTIVE_TAG" "$GUEST" "$CLIENT_ID" "$APP_TAG" "$APP_SHA" <<'PY'
+          import os, re, sys
+          log_path, active_tag, guest, client_id, app_tag, app_sha = sys.argv[1:7]
           text = open(log_path, encoding="utf-8", errors="replace").read()
           recap = text.split("PLAY RECAP", 1)[-1] if "PLAY RECAP" in text else ""
           changed = sum(int(m) for m in re.findall(r"\bchanged=(\d+)", recap))
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as fh:
+                  fh.write(f"### Preflight: `{client_id}` `{app_tag}` (`{app_sha or 'n/a'}`) on `{guest}`\n")
+                  fh.write(f"- Active baseline tag: `{active_tag}`\n")
+                  fh.write(f"- `safe_heal` changed: `{changed}`\n")
           if changed > 0:
-              print(f"::warning::Preflight drift on {guest} for {client_id} {app_tag} against {active_tag} (changed={changed})")
+              print(f"::error::Preflight drift on {guest} for {client_id} {app_tag} against {active_tag} (changed={changed})")
               raise SystemExit(2)
           print(f"Preflight OK: {guest} matches {active_tag} for {client_id} {app_tag}.")
           PY
