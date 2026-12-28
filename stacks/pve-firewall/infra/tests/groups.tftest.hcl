@@ -73,3 +73,34 @@ run "stateful_group_drops_443" {
     error_message = "stateful (CT-PG) no longer opens 443"
   }
 }
+
+run "app_group_allows_runner_ssh_and_edge_ports_only" {
+  command = plan
+
+  assert {
+    condition = length([
+      for rule in output.planned_groups.app.rules :
+      rule if rule.type == "in" && rule.proto == "tcp" && rule.dport == "22" && rule.source == "172.16.20.12"
+    ]) == 1
+    error_message = "app group accepts TCP 22 from CT-RUNNER (172.16.20.12) only"
+  }
+
+  assert {
+    condition = alltrue([
+      for port in ["3000", "8000"] :
+      length([
+        for rule in output.planned_groups.app.rules :
+        rule if rule.type == "in" && rule.proto == "tcp" && rule.dport == port && length(split(",", rule.source)) >= 2
+      ]) == 1
+    ])
+    error_message = "app group accepts TCP 3000 and 8000 from edge-a/edge-b only"
+  }
+
+  assert {
+    condition = alltrue([
+      for rule in output.planned_groups.app.rules :
+      rule.source != module.cluster_facts.network.lan_cidr if rule.type == "in"
+    ])
+    error_message = "app group never accepts inbound traffic from the whole LAN"
+  }
+}

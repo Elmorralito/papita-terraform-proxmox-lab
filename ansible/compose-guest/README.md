@@ -20,10 +20,35 @@ on the PVE node (`community.proxmox.proxmox_pct_remote`, needs `paramiko`). See
 ```bash
 ansible-galaxy collection install community.proxmox
 ansible-playbook -i inventory.ini ansible/compose-guest/baseline.yml --check --diff
+# Non-disruptive drift remediation (skips Docker runtime/daemon restarts):
+ansible-playbook -i inventory.ini ansible/compose-guest/baseline.yml --tags safe_heal
+# Release-tagged rollout (stamps /etc/papita/baseline-release.json):
+ansible-playbook -i inventory.ini ansible/compose-guest/baseline.yml \
+  -e papita_baseline_release=ansible-v0.1.0 -e papita_baseline_sha=<commit-sha>
 ```
+
+Tasks are split into `safe_heal` (non-disruptive locale, `papita-ssm-sync`,
+`prometheus-node-exporter`, compose plugin link, release stamp) and `docker_runtime`
+(`docker.io`, `daemon.json`, `Restart docker` — manual approval only).
 
 It does not set PVE `keyctl`; that stays a root action on the node after Terraform
 create.
+
+## Required GitHub Actions Variables & Secrets
+
+Configure these on `papita-terraform-proxmox-lab` (and `prod` Environment) before
+enabling `.github/workflows/ansible-release-deploy.yml` and `ansible-drift.yml`:
+
+| Name                        | Kind     | Purpose                                                                                |
+| --------------------------- | -------- | -------------------------------------------------------------------------------------- |
+| `PVE_API_URL`               | Variable | Proxmox API endpoint (`https://<pve-host>:8006`)                                       |
+| `PVE_API_USER`              | Variable | Read-only inventory user (e.g. `ansible-inv@pve`)                                      |
+| `PVE_API_TOKEN_ID`          | Secret   | Token ID with `VM.Audit` only                                                          |
+| `PVE_API_TOKEN_SECRET`      | Secret   | Token secret for dynamic inventory                                                     |
+| `ANSIBLE_PVE_SSH_KEY`       | Secret   | SSH private key for `pct exec` on PVE hosts                                            |
+| `ANSIBLE_PVE_KNOWN_HOSTS`   | Secret   | Pinned `known_hosts` lines for PVE hosts (`StrictHostKeyChecking=yes`)                 |
+| `ANSIBLE_ACTIVE_TAG`        | Variable | Pinned active baseline release tag (`ansible-vX.Y.Z`) used by `ansible-drift.yml`      |
+| `ANSIBLE_AUTO_HEAL_ENABLED` | Variable | Set to `true` to allow `safe_heal` auto-remediation on drift (defaults to detect-only) |
 
 ## papita-ssm-sync
 
