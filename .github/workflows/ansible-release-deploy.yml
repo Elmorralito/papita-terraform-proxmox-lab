@@ -68,7 +68,40 @@ jobs:
         run: |
           set -euo pipefail
           sha="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
-          status="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/compare/main...$TAG" | python3 -c 'import json,sys; print(json.load(sys.stdin)["status"])')"
+          status="$(python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.request
+
+          repo = os.environ["REPO"]
+          tag = os.environ["TAG"]
+          token = os.environ["GH_TOKEN"]
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/compare/main...{tag}",
+              headers={
+                  "Authorization": f"Bearer {token}",
+                  "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              },
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  data = json.load(resp)
+          except urllib.error.HTTPError as exc:
+              print(f"::error::GitHub compare API returned HTTP {exc.code} for main...{tag}", file=sys.stderr)
+              raise SystemExit(1)
+          except (urllib.error.URLError, json.JSONDecodeError) as exc:
+              print(f"::error::GitHub compare API failed for main...{tag}: {exc}", file=sys.stderr)
+              raise SystemExit(1)
+          value = data.get("status")
+          if not isinstance(value, str) or not value:
+              print(f"::error::GitHub compare API returned no status for main...{tag}", file=sys.stderr)
+              raise SystemExit(1)
+          print(value)
+          PY
+          )"
           if [ "$status" != "identical" ] && [ "$status" != "behind" ]; then
             echo "::error::$TAG is not reachable from main (compare status: $status)."
             exit 1
