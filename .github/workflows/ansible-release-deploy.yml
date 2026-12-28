@@ -68,7 +68,7 @@ jobs:
         run: |
           set -euo pipefail
           sha="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
-          status="$(gh api "repos/$REPO/compare/main...$TAG" --jq .status)"
+          status="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/compare/main...$TAG" | python3 -c 'import json,sys; print(json.load(sys.stdin)["status"])')"
           if [ "$status" != "identical" ] && [ "$status" != "behind" ]; then
             echo "::error::$TAG is not reachable from main (compare status: $status)."
             exit 1
