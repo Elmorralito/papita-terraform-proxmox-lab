@@ -93,7 +93,8 @@ jobs:
           [ -n "$ANSIBLE_KNOWN_HOSTS" ] || { echo "::error::ANSIBLE_PVE_KNOWN_HOSTS is required"; exit 1; }
           key="$(mktemp)"
           known="$(mktemp)"
-          trap 'rm -f -- "$key" "$known"' EXIT
+          log="$(mktemp)"
+          trap 'rm -f -- "$key" "$known" "$log"' EXIT
           printf '%s\n' "$ANSIBLE_SSH_PRIVATE_KEY" >"$key"
           printf '%s\n' "$ANSIBLE_KNOWN_HOSTS" >"$known"
           chmod 600 "$key"
@@ -109,7 +110,11 @@ jobs:
           if [ -n "$LIMIT" ]; then
             args+=(--limit "$LIMIT")
           fi
-          ansible-playbook "${args[@]}"
+          ansible-playbook "${args[@]}" | tee "$log"
+          if grep -Eq "skipping: no hosts matched|Unable to parse .*pve\.proxmox\.yml" "$log"; then
+            echo "::error::Ansible inventory matched no hosts or failed to parse."
+            exit 1
+          fi
 
   apply:
     name: Apply baseline (approved)
@@ -143,7 +148,8 @@ jobs:
           [ -n "$ANSIBLE_KNOWN_HOSTS" ] || { echo "::error::ANSIBLE_PVE_KNOWN_HOSTS is required"; exit 1; }
           key="$(mktemp)"
           known="$(mktemp)"
-          trap 'rm -f -- "$key" "$known"' EXIT
+          log="$(mktemp)"
+          trap 'rm -f -- "$key" "$known" "$log"' EXIT
           printf '%s\n' "$ANSIBLE_SSH_PRIVATE_KEY" >"$key"
           printf '%s\n' "$ANSIBLE_KNOWN_HOSTS" >"$known"
           chmod 600 "$key"
@@ -155,9 +161,16 @@ jobs:
             -e "papita_baseline_release=$TAG"
             -e "papita_baseline_sha=$SHA"
           )
+          run_play() {
+            ansible-playbook "${common[@]}" --limit "$1" | tee "$log"
+            if grep -Eq "skipping: no hosts matched|Unable to parse .*pve\.proxmox\.yml" "$log"; then
+              echo "::error::Ansible matched no hosts for limit '$1'."
+              exit 1
+            fi
+          }
           if [ -n "$LIMIT" ]; then
-            ansible-playbook "${common[@]}" --limit "$LIMIT"
+            run_play "$LIMIT"
           else
-            ansible-playbook "${common[@]}" --limit smm
-            ansible-playbook "${common[@]}" --limit piggies-prod
+            run_play smm
+            run_play piggies-prod
           fi
