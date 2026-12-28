@@ -21,3 +21,9 @@ variable "noncurrent_version_expiration_days" {
   description = "Expire noncurrent state object versions after this many days."
   default     = 90
 }
+
+variable "rolesanywhere_ca_cert_pem" {
+  type        = string
+  description = "PEM-encoded external Root CA certificate bundle for IAM Roles Anywhere (CERTIFICATE_BUNDLE, $0/mo). Leave empty to keep Roles Anywhere resources disabled."
+  default     = ""
+}

@@ -66,3 +66,28 @@ AWS_SECRET_ACCESS_KEY=...
 ```
 
 Then `systemctl start papita-ssm-sync` and check `ls -l /run/papita-secrets`.
+
+### IAM Roles Anywhere (preferred — no static AWS keys)
+
+To replace static `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` with short-lived STS
+credentials, enable `rolesanywhere_ca_cert_pem` in `stacks/aws-bootstrap/infra`
+(external CA `CERTIFICATE_BUNDLE`, \$0/mo), install `aws_signing_helper` at
+`/usr/local/bin/aws_signing_helper`, and seed the guest certificate (`CN` matching
+`rolesanywhere_profiles.<key>.cert_cn`) plus:
+
+```ini
+# /etc/papita/aws-config (root, 0400)
+[default]
+region = us-east-2
+credential_process = /usr/local/bin/aws_signing_helper credential-process --certificate /etc/papita/certs/client.pem --private-key /etc/papita/certs/client.key --trust-anchor-arn <trust-anchor-arn> --profile-arn <profile-arn> --role-arn <role-arn>
+```
+
+```text
+# /etc/papita/ssm-sync.env (root, 0400)
+PAPITA_SSM_PREFIX=/papita/lab/<app>/<env>
+AWS_REGION=us-east-2
+AWS_CONFIG_FILE=/etc/papita/aws-config
+```
+
+`boto3.client("ssm", region_name=region)` reads `AWS_CONFIG_FILE` and invokes
+`credential_process` automatically — no code change needed in `papita-ssm-sync`.
