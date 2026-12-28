@@ -52,6 +52,7 @@ No resources.
 | <a name="output_planned_attachments"></a> [planned\_attachments](#output\_planned\_attachments) | n/a |
 | <a name="output_planned_caddyfile"></a> [planned\_caddyfile](#output\_planned\_caddyfile) | n/a |
 | <a name="output_planned_compose"></a> [planned\_compose](#output\_planned\_compose) | n/a |
+| <a name="output_planned_compose_prod"></a> [planned\_compose\_prod](#output\_planned\_compose\_prod) | n/a |
 | <a name="output_planned_guest"></a> [planned\_guest](#output\_planned\_guest) | n/a |
 | <a name="output_planned_hosts"></a> [planned\_hosts](#output\_planned\_hosts) | n/a |
 <!-- END_TF_DOCS -->
