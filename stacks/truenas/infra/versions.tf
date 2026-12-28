@@ -8,7 +8,7 @@ terraform {
       # On TrueNAS 25.04 that lookup returns ENOENT even when get_instance succeeds.
       # 1.6.2 imports and reads datasets by name only. NAS is 25.10; revisit the pin
       # only after a live import plan succeeds on a newer provider.
-      version = "1.6.2"
+      version = "1.12.0"
     }
   }
 }
