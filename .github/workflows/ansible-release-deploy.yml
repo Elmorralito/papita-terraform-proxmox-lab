@@ -27,7 +27,7 @@ concurrency:
 jobs:
   check:
     name: Dry-run (--check --diff)
-    runs-on: ["self-hosted"]
+    runs-on: ["self-hosted", "ansible"]
     timeout-minutes: 15
     environment: prod
     permissions:
@@ -114,7 +114,7 @@ jobs:
   apply:
     name: Apply baseline (approved)
     needs: check
-    runs-on: ["self-hosted"]
+    runs-on: ["self-hosted", "ansible"]
     timeout-minutes: 25
     environment: prod
     permissions:

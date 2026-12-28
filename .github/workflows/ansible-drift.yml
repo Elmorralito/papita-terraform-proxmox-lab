@@ -16,7 +16,7 @@ concurrency:
 jobs:
   drift:
     name: Drift check (active tag)
-    runs-on: ["self-hosted"]
+    runs-on: ["self-hosted", "ansible"]
     timeout-minutes: 15
     environment: prod
     permissions:
