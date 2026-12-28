@@ -57,19 +57,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ steps.meta.outputs.tag }}
-          fetch-depth: 0
           persist-credentials: false
 
       - name: Verify tag is reachable from main
         id: verify
         env:
           TAG: ${{ steps.meta.outputs.tag }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           sha="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
-          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
-          if ! git merge-base --is-ancestor "$sha" refs/remotes/origin/main; then
-            echo "::error::$TAG is not reachable from main."
+          status="$(gh api "repos/$REPO/compare/main...$TAG" --jq .status)"
+          if [ "$status" != "identical" ] && [ "$status" != "behind" ]; then
+            echo "::error::$TAG is not reachable from main (compare status: $status)."
             exit 1
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
