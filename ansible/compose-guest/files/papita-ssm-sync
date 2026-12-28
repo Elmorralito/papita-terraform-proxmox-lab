@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Render Compose secret files from one SSM prefix.
+
+Each parameter ``<prefix>/<name>`` becomes ``/run/papita-secrets/<name>.env`` (0400).
+A JSON object value is written as one ``KEY=value`` line per key; any other value is
+written as-is. Files for parameters that no longer exist are removed. Never prints
+values.
+
+Environment (from /etc/papita/ssm-sync.env, 0400, seeded out of band):
+  PAPITA_SSM_PREFIX   for example /papita/lab/<app>/<env>
+  AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY  (path-scoped ssm-sync user)
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+import boto3
+
+OUT_DIR = Path(os.environ.get("PAPITA_SECRETS_DIR", "/run/papita-secrets"))
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,62}$")
+KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def env_line(key: str, value: object) -> str:
+    if not KEY_RE.match(key):
+        raise ValueError(f"invalid env key in JSON parameter: {key!r}")
+    text = value if isinstance(value, str) else json.dumps(value, separators=(",", ":"))
+    if "'" not in text and "\n" not in text:
+        return f"{key}='{text}'"
+    escaped = text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+    return f'{key}="{escaped}"'
+
+
+def render(raw: str) -> str:
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        data = None
+    if isinstance(data, dict):
+        return "".join(env_line(key, value) + "\n" for key, value in sorted(data.items()))
+    return raw if raw.endswith("\n") else raw + "\n"
+
+
+def write_atomic(path: Path, content: str) -> None:
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        os.fchmod(fd, 0o400)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(content)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def main() -> int:
+    prefix = os.environ.get("PAPITA_SSM_PREFIX", "").rstrip("/")
+    if not re.match(r"^/papita/lab/[a-z0-9-]+/[a-z]+$", prefix):
+        print("papita-ssm-sync: PAPITA_SSM_PREFIX must look like /papita/lab/<app>/<env>", file=sys.stderr)
+        return 2
+
+    client = boto3.client("ssm")
+    params: dict[str, str] = {}
+    for page in client.get_paginator("get_parameters_by_path").paginate(
+        Path=prefix, Recursive=False, WithDecryption=True
+    ):
+        for param in page["Parameters"]:
+            name = param["Name"].rsplit("/", 1)[-1]
+            if not NAME_RE.match(name):
+                print(f"papita-ssm-sync: skipping parameter with unsupported name {name!r}", file=sys.stderr)
+                continue
+            params[name] = param["Value"]
+
+    OUT_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(OUT_DIR, 0o700)
+    for name, raw in sorted(params.items()):
+        write_atomic(OUT_DIR / f"{name}.env", render(raw))
+    for stale in OUT_DIR.glob("*.env"):
+        if stale.stem not in params:
+            stale.unlink()
+
+    print(f"papita-ssm-sync: wrote {len(params)} file(s) from {prefix}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

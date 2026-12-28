@@ -11,14 +11,20 @@ variable "use_fixture" {
 
 variable "use_remote_state" {
   type        = bool
-  description = "Accepted for Terraformer spoke plans; unused while the stack stays a stub."
+  description = "Accepted for Terraformer spoke plans; this stack reads cluster-facts locally."
   default     = false
 }
 
 variable "manage" {
   type        = bool
-  description = "Honoured only after P1. H2 pins create off so Terraformer apply cannot create guests."
+  description = "When true, create the registry guests whose entry has manage: true. Fixture plans keep false; Terraformer apply passes the registry apply_manage."
   default     = false
+}
+
+variable "attach_app_group" {
+  type        = bool
+  description = "When true with manage, attach the app security group to each managed LXC guest. Set false only to detach."
+  default     = true
 }
 
 variable "env" {
