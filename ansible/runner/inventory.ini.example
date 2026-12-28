@@ -1,0 +1,8 @@
+# Copy to inventory.ini. Use documentation addresses; do not commit live hosts.
+[lab_runners]
+papita-lab-runner proxmox_vmid=232 ansible_host=192.0.2.101
+
+[lab_runners:vars]
+ansible_connection=community.proxmox.proxmox_pct_remote
+ansible_user=root
+ansible_python_interpreter=/usr/bin/python3
