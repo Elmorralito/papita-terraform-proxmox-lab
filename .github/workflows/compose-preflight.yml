@@ -142,6 +142,11 @@ jobs:
             -e "papita_baseline_release=$ACTIVE_TAG" \
             -e "papita_baseline_sha=$active_sha" | tee "$log"
 
+          if grep -Eq "skipping: no hosts matched|Unable to parse .*pve\.proxmox\.yml" "$log"; then
+            echo "::error::Ansible inventory matched no hosts or failed to parse."
+            exit 1
+          fi
+
           python3 - "$log" "$ACTIVE_TAG" "$GUEST" "$CLIENT_ID" "$APP_TAG" "$APP_SHA" <<'PY'
           import os, re, sys
           log_path, active_tag, guest, client_id, app_tag, app_sha = sys.argv[1:7]

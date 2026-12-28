@@ -117,6 +117,10 @@ jobs:
           # 1. Check docker_runtime separately — never auto-healed (may restart Docker).
           ansible-playbook -i "$inv" "$pb" --tags docker_runtime --check --diff \
             --private-key "$key" --ssh-common-args="$ssh_args" "${extra_vars[@]}" | tee "$docker_log"
+          if grep -Eq "skipping: no hosts matched|Unable to parse .*pve\.proxmox\.yml" "$docker_log"; then
+            echo "::error::Ansible inventory matched no hosts or failed to parse."
+            exit 1
+          fi
           if has_changed "$docker_log"; then
             write_metrics 0 1 0
             echo "::error::docker_runtime drift detected against $ACTIVE_TAG. Manual approval required."
