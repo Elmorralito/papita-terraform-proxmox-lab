@@ -27,7 +27,7 @@ locals {
   # cluster-facts change selects every live stack for apply.
   tailnet_subnet_routers = join(",", [local.lab.network.lan_gateway, "172.16.0.3"])
   # CT-MON (CT 231) address; same default as stacks/k8s-monitor ipv4_address.
-  ct_mon = "172.16.0.11"
+  ct_mon = "172.16.20.11"
   mon_scrape = {
     action  = "ACCEPT"
     type    = "in"

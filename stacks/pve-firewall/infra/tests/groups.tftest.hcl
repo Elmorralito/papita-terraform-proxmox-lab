@@ -20,7 +20,7 @@ run "hatchet_group_is_443_from_named_sources_only" {
   assert {
     condition = alltrue([
       for rule in output.planned_groups.hatchet.rules :
-      rule.type == "in" && rule.proto == "tcp" && (rule.dport == "443" || (rule.dport == "9100" && rule.source == "172.16.0.11"))
+      rule.type == "in" && rule.proto == "tcp" && (rule.dport == "443" || (rule.dport == "9100" && rule.source == "172.16.20.11"))
     ])
     error_message = "the hatchet group only accepts TCP 443 in, plus node-exporter from CT-MON"
   }
@@ -58,7 +58,7 @@ run "compose_groups_allow_ct_mon_scrape_only" {
   assert {
     condition = alltrue(flatten([
       for group in ["edge", "app", "hatchet"] : [
-        for rule in output.planned_groups[group].rules : rule.source == "172.16.0.11" if rule.dport == "9100"
+        for rule in output.planned_groups[group].rules : rule.source == "172.16.20.11" if rule.dport == "9100"
       ]
     ]))
     error_message = "node-exporter is reachable from CT-MON only"
