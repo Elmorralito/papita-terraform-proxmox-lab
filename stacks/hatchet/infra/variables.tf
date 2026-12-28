@@ -21,8 +21,8 @@ variable "manage" {
   default     = false
 }
 
-variable "attach_stateful_group" {
+variable "attach_hatchet_group" {
   type        = bool
-  description = "When true with manage, attach the stateful security group to CT-HATCHET. Default false keeps create and attach in separate windows."
-  default     = false
+  description = "When true with manage, attach the hatchet security group (443 from named sources) to CT-HATCHET. Window 2 turns it on; set false only to detach."
+  default     = true
 }
