@@ -1,0 +1,107 @@
+---
+# Self-hosted runner (CT 232, papita-lab-runner) OS baseline.
+# Keeps Ansible, community.proxmox, gh CLI, and locale reproducible without
+# mixing OS packages into Terraform state. Safe in --check mode.
+- name: Papita lab runner baseline
+  hosts: lab_runners
+  gather_facts: true
+  vars:
+    papita_locale: en_US.UTF-8
+    papita_ansible_venv: /opt/ansible
+    papita_ansible_core_version: "2.22.1"
+    papita_proxmox_collection: community.proxmox
+    papita_proxmox_collection_version: "2.2.0"
+    papita_collections_path: /usr/share/ansible/collections
+    papita_runner_packages:
+      - locales
+      - python3-venv
+      - python3-paramiko
+      - gh
+    papita_ansible_bins:
+      - ansible-playbook
+      - ansible-inventory
+      - ansible-galaxy
+  tasks:
+    - name: Require Debian 13
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == "Debian"
+          - ansible_distribution_major_version == "13"
+        fail_msg: papita-lab-runner must be Debian 13
+
+    - name: Install runner packages (locales, python3-venv, paramiko, gh)
+      ansible.builtin.apt:
+        name: "{{ papita_runner_packages }}"
+        state: present
+        update_cache: false
+
+    - name: Enable {{ papita_locale }} in locale.gen
+      ansible.builtin.lineinfile:
+        path: /etc/locale.gen
+        regexp: '^#?\s*{{ papita_locale | regex_escape }}\s+UTF-8'
+        line: "{{ papita_locale }} UTF-8"
+
+    - name: Read generated locales
+      ansible.builtin.command: locale -a
+      register: papita_locales
+      changed_when: false
+      check_mode: false
+
+    - name: Generate {{ papita_locale }} when missing
+      ansible.builtin.command: locale-gen
+      when: (papita_locale | lower | replace('-', '')) not in (papita_locales.stdout_lines | map('lower'))
+      changed_when: true
+
+    - name: Default to {{ papita_locale }}
+      ansible.builtin.copy:
+        dest: /etc/default/locale
+        mode: "0644"
+        content: |
+          LANG={{ papita_locale }}
+
+    - name: Create Ansible venv with system site packages
+      ansible.builtin.command: python3 -m venv --system-site-packages {{ papita_ansible_venv }}
+      args:
+        creates: "{{ papita_ansible_venv }}/bin/python3"
+
+    - name: Install pinned ansible-core into venv
+      ansible.builtin.pip:
+        name: "ansible-core=={{ papita_ansible_core_version }}"
+        virtualenv: "{{ papita_ansible_venv }}"
+
+    - name: Ensure shared collections directory exists
+      ansible.builtin.file:
+        path: "{{ papita_collections_path }}"
+        state: directory
+        mode: "0755"
+
+    - name: Check installed community.proxmox collection version
+      ansible.builtin.command: >-
+        {{ papita_ansible_venv }}/bin/ansible-galaxy collection list
+        -p {{ papita_collections_path }} {{ papita_proxmox_collection }}
+      register: proxmox_coll_list
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      environment:
+        LANG: "{{ papita_locale }}"
+        LC_ALL: "{{ papita_locale }}"
+
+    - name: Install pinned community.proxmox collection
+      ansible.builtin.command: >-
+        {{ papita_ansible_venv }}/bin/ansible-galaxy collection install
+        --force -p {{ papita_collections_path }}
+        {{ papita_proxmox_collection }}:=={{ papita_proxmox_collection_version }}
+      when: papita_proxmox_collection_version not in (proxmox_coll_list.stdout | default(''))
+      changed_when: true
+      environment:
+        LANG: "{{ papita_locale }}"
+        LC_ALL: "{{ papita_locale }}"
+
+    - name: Symlink Ansible CLIs into /usr/local/bin
+      ansible.builtin.file:
+        src: "{{ papita_ansible_venv }}/bin/{{ item }}"
+        dest: "/usr/local/bin/{{ item }}"
+        state: link
+        force: true
+      loop: "{{ papita_ansible_bins }}"
