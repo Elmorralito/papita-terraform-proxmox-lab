@@ -27,3 +27,24 @@ These files do not SSH to the guest.
 
 `docker compose down -v` removes the rehearsal DB and keysets. Caddy and its certificates
 stay for the engine move, which uses exported keysets and the live database.
+
+## Window 3: engine move (`compose.prod.yaml.tftpl`)
+
+The prod compose runs only Hatchet Lite, on the same pinned image as K8s. It points at the
+live `hatchet` DB on CT-PG and mounts `/srv/papita-hatchet/config` (0700 root), seeded with
+the K8s config PVC's `server.yaml` and `database.yaml`. Those files hold the JWT and master
+keysets inline, so a fresh config would break existing data and tokens. Each step is gated:
+
+1. Before the window: K8s config PV reclaim `Retain`, a root-only keyset backup, and a
+   `pg_dump -Fc` of `hatchet` on CT-PG.
+2. Write `/etc/papita-hatchet/hatchet.env` (0400 root) from the hatchet prod SSM entries
+   (owner-run; agents do not read secrets).
+3. Scale K8s `hatchet-lite` to 0 and Piggies preprod to 0. Never run two engines on the DB.
+4. Copy the config files into `/srv/papita-hatchet/config`, `docker compose up -d`, then
+   enable Caddy. Check health, dashboard login and registered workflows.
+5. LAN DNS for `hatchet.<apex>` and `hatchet-grpc.<apex>` on the OpenWrt routers.
+6. Issue a Piggies API token from the moved engine (`SERVER_URL` changes), store it in SSM,
+   and point Piggies at `hatchet-grpc.<apex>:443` with TLS.
+
+Rollback: `docker compose down` (no `-v`; the config is a host path), scale K8s
+`hatchet-lite` back to 1, and revert the Piggies settings and token.
