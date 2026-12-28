@@ -81,8 +81,11 @@ jobs:
     environment: ${{ (github.event_name == 'pull_request' && matrix.mode != 'truenas') && 'papita-ci-open' || 'papita-tf-state' }}
     runs-on: ${{ matrix.mode == 'fixture' && 'ubuntu-latest' || fromJSON('["self-hosted","papita-lab"]') }}
     timeout-minutes: 30
+    # PR plans outside truenas mode get no state credentials and exit early. Keeping
+    # them in papita-lab-tf would let them displace a pending terraformer apply,
+    # because a concurrency group holds only one pending job.
     concurrency:
-      group: ${{ matrix.mode == 'fixture' && format('terraformer-fixture-{0}-{1}', github.ref, matrix.name) || 'papita-lab-tf' }}
+      group: ${{ matrix.mode == 'fixture' && format('terraformer-fixture-{0}-{1}', github.ref, matrix.name) || (github.event_name == 'pull_request' && matrix.mode != 'truenas') && format('terraformer-pr-{0}-{1}', github.ref, matrix.name) || 'papita-lab-tf' }}
       cancel-in-progress: false
     strategy:
       fail-fast: false
