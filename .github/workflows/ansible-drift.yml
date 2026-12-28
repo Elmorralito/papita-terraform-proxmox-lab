@@ -1,0 +1,147 @@
+# Scheduled Ansible baseline drift check pinned to the active release tag (`vars.ANSIBLE_ACTIVE_TAG`).
+# Never drifts against floating `main`. Auto-heals only `safe_heal` tasks when explicitly enabled.
+name: ansible-drift
+
+on:
+  schedule:
+    - cron: "0 */4 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ansible-compose-guests
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    name: Drift check (active tag)
+    runs-on: ["self-hosted"]
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check active release tag is configured
+        id: cfg
+        env:
+          ACTIVE_TAG: ${{ vars.ANSIBLE_ACTIVE_TAG }}
+        run: |
+          if [ -z "$ACTIVE_TAG" ]; then
+            echo "::notice::ANSIBLE_ACTIVE_TAG is not set yet; skipping drift check."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ ! "$ACTIVE_TAG" =~ ^ansible-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::ANSIBLE_ACTIVE_TAG must match ansible-vX.Y.Z (got: $ACTIVE_TAG)"
+            exit 1
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.cfg.outputs.skip != 'true'
+        with:
+          ref: refs/tags/${{ vars.ANSIBLE_ACTIVE_TAG }}
+          persist-credentials: false
+
+      - name: Detect drift and optionally run safe_heal
+        if: steps.cfg.outputs.skip != 'true'
+        env:
+          ACTIVE_TAG: ${{ vars.ANSIBLE_ACTIVE_TAG }}
+          AUTO_HEAL: ${{ vars.ANSIBLE_AUTO_HEAL_ENABLED }}
+          TEXTFILE_DIR: /var/lib/prometheus/node-exporter
+          PVE_API_URL: ${{ vars.PVE_API_URL }}
+          PVE_API_USER: ${{ vars.PVE_API_USER }}
+          PVE_API_TOKEN_ID: ${{ secrets.PVE_API_TOKEN_ID }}
+          PVE_API_TOKEN_SECRET: ${{ secrets.PVE_API_TOKEN_SECRET }}
+          ANSIBLE_SSH_PRIVATE_KEY: ${{ secrets.ANSIBLE_PVE_SSH_KEY }}
+          ANSIBLE_KNOWN_HOSTS: ${{ secrets.ANSIBLE_PVE_KNOWN_HOSTS }}
+          ANSIBLE_HOST_KEY_CHECKING: "True"
+        run: |
+          set -euo pipefail
+          [ -n "$ANSIBLE_SSH_PRIVATE_KEY" ] || { echo "::error::ANSIBLE_PVE_SSH_KEY is required"; exit 1; }
+          [ -n "$ANSIBLE_KNOWN_HOSTS" ] || { echo "::error::ANSIBLE_PVE_KNOWN_HOSTS is required"; exit 1; }
+          key="$(mktemp)"
+          known="$(mktemp)"
+          docker_log="$(mktemp)"
+          safe_log="$(mktemp)"
+          trap 'rm -f -- "$key" "$known" "$docker_log" "$safe_log"' EXIT
+          printf '%s\n' "$ANSIBLE_SSH_PRIVATE_KEY" >"$key"
+          printf '%s\n' "$ANSIBLE_KNOWN_HOSTS" >"$known"
+          chmod 600 "$key"
+
+          write_metrics() {
+            local drift="$1"
+            local docker_drift="$2"
+            local cb_open="${3:-0}"
+            if [ ! -d "$TEXTFILE_DIR" ] || [ ! -w "$TEXTFILE_DIR" ]; then
+              return 0
+            fi
+            local tmp
+            tmp="$(mktemp "$TEXTFILE_DIR/.papita_ansible_baseline.XXXXXX")"
+            cat >"$tmp" <<EOF
+          # HELP papita_ansible_drift_detected Indicates safe_heal drift against the active release tag (1 = drift, 0 = clean)
+          # TYPE papita_ansible_drift_detected gauge
+          papita_ansible_drift_detected{tag="$ACTIVE_TAG"} $drift
+          # HELP papita_ansible_docker_drift_detected Indicates docker_runtime drift requiring manual approval (1 = drift, 0 = clean)
+          # TYPE papita_ansible_docker_drift_detected gauge
+          papita_ansible_docker_drift_detected{tag="$ACTIVE_TAG"} $docker_drift
+          # HELP papita_ansible_circuit_breaker_open Indicates auto-heal circuit breaker state (1 = open, 0 = closed)
+          # TYPE papita_ansible_circuit_breaker_open gauge
+          papita_ansible_circuit_breaker_open{tag="$ACTIVE_TAG"} $cb_open
+          # HELP papita_ansible_last_check_timestamp_seconds Unix timestamp of the last completed Ansible drift check
+          # TYPE papita_ansible_last_check_timestamp_seconds gauge
+          papita_ansible_last_check_timestamp_seconds{tag="$ACTIVE_TAG"} $(date +%s)
+          EOF
+            mv "$tmp" "$TEXTFILE_DIR/papita_ansible_baseline.prom"
+          }
+
+          # Pass exact tag commit SHA so baseline-release.json never causes false drift.
+          active_sha="$(git rev-parse HEAD)"
+          inv="ansible/compose-guest/inventory/pve.proxmox.yml"
+          pb="ansible/compose-guest/baseline.yml"
+          ssh_args="-o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes"
+          extra_vars=(-e "papita_baseline_release=$ACTIVE_TAG" -e "papita_baseline_sha=$active_sha")
+
+          # Parse PLAY RECAP because `ansible-playbook --check` exits 0 even when changed > 0.
+          has_changed() {
+            python3 - "$1" <<'PY'
+          import re, sys
+          text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+          recap = text.split("PLAY RECAP", 1)[-1] if "PLAY RECAP" in text else ""
+          changed = sum(int(m) for m in re.findall(r"\bchanged=(\d+)", recap))
+          raise SystemExit(0 if changed > 0 else 1)
+          PY
+          }
+
+          # 1. Check docker_runtime separately — never auto-healed (may restart Docker).
+          ansible-playbook -i "$inv" "$pb" --tags docker_runtime --check --diff \
+            --private-key "$key" --ssh-common-args="$ssh_args" "${extra_vars[@]}" | tee "$docker_log"
+          if has_changed "$docker_log"; then
+            write_metrics 0 1 0
+            echo "::error::docker_runtime drift detected against $ACTIVE_TAG. Manual approval required."
+            exit 2
+          fi
+
+          # 2. Check safe_heal scope.
+          ansible-playbook -i "$inv" "$pb" --tags safe_heal --check --diff \
+            --private-key "$key" --ssh-common-args="$ssh_args" "${extra_vars[@]}" | tee "$safe_log"
+          if ! has_changed "$safe_log"; then
+            write_metrics 0 0 0
+            echo "Baseline matches $ACTIVE_TAG (changed=0)."
+            exit 0
+          fi
+
+          if [ "$AUTO_HEAL" = "true" ]; then
+            echo "Running safe_heal auto-remediation against $ACTIVE_TAG..."
+            if ansible-playbook -i "$inv" "$pb" --tags safe_heal \
+              --private-key "$key" --ssh-common-args="$ssh_args" "${extra_vars[@]}"; then
+              write_metrics 0 0 0
+            else
+              write_metrics 1 0 1
+              exit 1
+            fi
+          else
+            write_metrics 1 0 0
+            echo "::error::safe_heal drift detected against $ACTIVE_TAG (AUTO_HEAL disabled)."
+            exit 2
+          fi
