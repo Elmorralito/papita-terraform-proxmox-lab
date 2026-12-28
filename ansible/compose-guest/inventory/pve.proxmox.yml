@@ -1,0 +1,30 @@
+# Dynamic Proxmox inventory for Compose app guests (LXC via pct exec).
+# Requires: community.proxmox collection + paramiko on CT-RUNNER.
+# Connection values come from environment variables — never commit live URLs or tokens.
+plugin: community.proxmox.proxmox
+url: "{{ lookup('env', 'PVE_API_URL') }}"
+user: "{{ lookup('env', 'PVE_API_USER') }}"
+token_id: "{{ lookup('env', 'PVE_API_TOKEN_ID') }}"
+token_secret: "{{ lookup('env', 'PVE_API_TOKEN_SECRET') }}"
+validate_certs: true
+want_facts: true
+want_proxmox_nodes_ansible_host: true
+
+# Filter to Compose app guests managed by Ansible (override via --limit for waves).
+filters:
+  - proxmox_vmtype == "lxc"
+  - (proxmox_vmid | int) in [263, 264]
+
+keyed_groups:
+  - key: proxmox_node
+    prefix: pve_node
+  - key: proxmox_tags_parsed
+    separator: ""
+    prefix: tag
+
+compose:
+  # Route pct exec through whichever PVE node currently hosts the guest (HA-safe).
+  ansible_host: "proxmox_node"
+  ansible_connection: "'community.proxmox.proxmox_pct_remote'"
+  ansible_user: "'root'"
+  ansible_python_interpreter: "'/usr/bin/python3'"
