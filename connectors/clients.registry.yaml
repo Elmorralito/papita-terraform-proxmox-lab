@@ -79,6 +79,7 @@ clients:
     working_directory: stacks/hatchet/infra
     manifest: stacks/hatchet/.papita/iac.yaml
     guest_kind: lxc
+    ostemplate: truenas-nfs-media:vztmpl/papita-compose-guest-0.1.1.tar.zst
     apply_manage: true
     prefer_apply_after_plan: false
 
