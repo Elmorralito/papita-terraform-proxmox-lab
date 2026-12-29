@@ -1,0 +1,74 @@
+# Sync edge-gw Caddy routes (stacks/edge-gw/config/routes.yaml) to CT 260/261
+# via Ansible over community.proxmox.proxmox_pct_remote (HA-safe).
+name: edge-gw-caddy-sync
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "stacks/edge-gw/config/routes.yaml"
+      - "ansible/edge-gw/**"
+      - ".github/workflows/edge-gw-caddy-sync.yml"
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: Run --check --diff only (no changes applied)
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: ansible-edge-gw-caddy
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync Caddyfile (CT 260/261)
+    runs-on: ["self-hosted", "ansible"]
+    timeout-minutes: 10
+    environment: prod
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Sync /etc/caddy/Caddyfile
+        env:
+          CHECK_ONLY: ${{ inputs.check_only || false }}
+          COMPOSE_MANAGED_VMIDS: "260,261"
+          PVE_API_URL: ${{ vars.PVE_API_URL }}
+          PVE_API_USER: ${{ vars.PVE_API_USER }}
+          PVE_API_TOKEN_ID: ${{ secrets.PVE_API_TOKEN_ID }}
+          PVE_API_TOKEN_SECRET: ${{ secrets.PVE_API_TOKEN_SECRET }}
+          ANSIBLE_SSH_PRIVATE_KEY: ${{ secrets.ANSIBLE_PVE_SSH_KEY }}
+          ANSIBLE_KNOWN_HOSTS: ${{ secrets.ANSIBLE_PVE_KNOWN_HOSTS }}
+          ANSIBLE_HOST_KEY_CHECKING: "True"
+        run: |
+          set -euo pipefail
+          [ -n "$ANSIBLE_SSH_PRIVATE_KEY" ] || { echo "::error::ANSIBLE_PVE_SSH_KEY is required"; exit 1; }
+          [ -n "$ANSIBLE_KNOWN_HOSTS" ] || { echo "::error::ANSIBLE_PVE_KNOWN_HOSTS is required"; exit 1; }
+          key="$(mktemp)"
+          log="$(mktemp)"
+          trap 'rm -f -- "$key" "$log"' EXIT
+          printf '%s\n' "$ANSIBLE_SSH_PRIVATE_KEY" >"$key"
+          chmod 600 "$key"
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$ANSIBLE_KNOWN_HOSTS" >"$HOME/.ssh/known_hosts"
+          chmod 644 "$HOME/.ssh/known_hosts"
+          args=(
+            -i ansible/compose-guest/inventory/pve.proxmox.yml
+            ansible/edge-gw/sync-caddy.yml
+            --diff
+            --private-key "$key"
+          )
+          if [ "$CHECK_ONLY" = "true" ]; then
+            args+=(--check)
+          fi
+          ansible-playbook "${args[@]}" | tee "$log"
+          if grep -Eq "skipping: no hosts matched|Unable to parse .*pve\.proxmox\.yml" "$log"; then
+            echo "::error::Ansible inventory matched no edge-gw hosts or failed to parse."
+            exit 1
+          fi

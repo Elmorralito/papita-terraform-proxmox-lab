@@ -32,7 +32,7 @@ module "edge" {
   guest_template = local.guest_template
   vmid           = each.value.vmid
   name           = each.value.hostname
-  node           = local.lab.entry_node
+  node           = each.key == "edge-b" ? "pve-003" : local.lab.entry_node
   bridge         = local.lab.network.bridges.lan.name
   storage        = "local-lvm"
   disk_gb        = 16
