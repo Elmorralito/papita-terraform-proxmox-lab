@@ -1,5 +1,4 @@
-# P1b: wildcard TLS so DNS-01 uses the apex ACME name allowed by IAM.
-# Reverse-proxy to the Envoy public gateway LAN VIP. Do not skip TLS verify.
+# P1b/P5: wildcard TLS so DNS-01 uses the apex ACME name allowed by IAM.
 # Origin-verify is read from the guest file at runtime; never commit the value.
 {
 	email {$CADDY_ACME_EMAIL}
@@ -13,12 +12,14 @@
 %{ for route in routes ~}
 	@${replace(route.host, ".", "-")} host ${route.host}
 	handle @${replace(route.host, ".", "-")} {
-		reverse_proxy https://${public_gateway_vip}:443 {
+		reverse_proxy ${try(route.upstream, "https://${public_gateway_vip}:443")} {
 			header_up Host {host}
 			header_up X-Origin-Verify {file./etc/caddy/origin-verify}
+%{ if !startswith(try(route.upstream, "https://"), "http://") ~}
 			transport http {
 				tls_server_name {host}
 			}
+%{ endif ~}
 		}
 	}
 
