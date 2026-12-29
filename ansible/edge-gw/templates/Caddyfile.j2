@@ -1,0 +1,31 @@
+# Managed by Ansible (ansible/edge-gw/sync-caddy.yml) from stacks/edge-gw/config/routes.yaml.
+# Wildcard TLS so DNS-01 uses the apex ACME name allowed by IAM.
+# Origin-verify is read from /etc/caddy/origin-verify at runtime; never commit the value.
+{
+	email {$CADDY_ACME_EMAIL}
+}
+
+*.{{ edge_apex }} {
+	tls {
+		dns route53
+	}
+
+{% for route in edge_routes %}
+	@{{ route.host | replace('.', '-') }} host {{ route.host }}
+	handle @{{ route.host | replace('.', '-') }} {
+		reverse_proxy {{ route.upstream }} {
+			header_up Host {host}
+			header_up X-Origin-Verify {file./etc/caddy/origin-verify}
+{% if not route.upstream.startswith('http://') %}
+			transport http {
+				tls_server_name {host}
+			}
+{% endif %}
+		}
+	}
+
+{% endfor %}
+	handle {
+		respond 404
+	}
+}
