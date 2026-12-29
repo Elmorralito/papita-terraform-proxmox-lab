@@ -7,6 +7,7 @@
     "tag:k8s-operator": ["autogroup:admin"],
     "tag:k8s": ["tag:k8s-operator"],
     "tag:k8s-public-gw": ["tag:k8s-operator"],
+    "tag:edge-gw": ["autogroup:admin"],
     "tag:aws-edge": ["autogroup:admin"],
   },
 
@@ -14,7 +15,7 @@
     // Service channel ONLY. Do not add 172.16.0.0/16 or maintenance tags here.
     {
       "src": ["tag:aws-edge"],
-      "dst": ["tag:k8s-public-gw"],
+      "dst": ["tag:k8s-public-gw", "tag:edge-gw"],
       "ip": ["tcp:443"],
     },
   ],
@@ -32,21 +33,18 @@
     "pve-003": "172.16.0.103",
     "pve-004": "172.16.0.104",
     "pg-misc-core": "172.16.20.10",
-    "monitor": "172.16.20.11",
-    "k8s-api-vip": "172.16.30.10",
-    "k8s-cp-01": "172.16.30.21",
-    "k8s-worker-01": "172.16.30.31",
-    "ingress-lan": "172.16.30.50",
   },
 
   "tests": [
     {
       "src": "tag:aws-edge",
       "proto": "tcp",
-      "accept": ["tag:k8s-public-gw:443"],
+      "accept": ["tag:k8s-public-gw:443", "tag:edge-gw:443"],
       "deny": [
         "tag:k8s-public-gw:80",
         "tag:k8s-public-gw:22",
+        "tag:edge-gw:80",
+        "tag:edge-gw:22",
         "tag:k8s:443",
         "tag:k8s-operator:443",
         "pve-001:8006",
@@ -57,14 +55,7 @@
         "truenas:443",
         "openwrt:22",
         "openwrt:443",
-        "k8s-api-vip:6443",
-        "k8s-cp-01:6443",
-        "k8s-worker-01:10250",
-        "ingress-lan:443",
         "pg-misc-core:5432",
-        "monitor:3000",
-        "monitor:9090",
-        "monitor:9093",
         "tag:private-node:22",
         "tag:pve-oldtimers-cluster:22",
       ],
@@ -76,7 +67,17 @@
         "tag:aws-edge:22",
         "pve-001:8006",
         "minio-qdev:9000",
-        "k8s-api-vip:6443",
+        "pg-misc-core:5432",
+        "openwrt:22",
+      ],
+    },
+    {
+      "src": "tag:edge-gw",
+      "deny": [
+        "tag:aws-edge:443",
+        "tag:aws-edge:22",
+        "pve-001:8006",
+        "minio-qdev:9000",
         "pg-misc-core:5432",
         "openwrt:22",
       ],
@@ -89,11 +90,16 @@
   "sshTests": [
     {
       "src": "tag:aws-edge",
-      "dst": ["tag:pve-oldtimers-cluster", "tag:k8s-public-gw"],
+      "dst": ["tag:pve-oldtimers-cluster", "tag:k8s-public-gw", "tag:edge-gw"],
       "deny": ["root"],
     },
     {
       "src": "tag:k8s-public-gw",
+      "dst": ["tag:pve-oldtimers-cluster"],
+      "deny": ["root"],
+    },
+    {
+      "src": "tag:edge-gw",
       "dst": ["tag:pve-oldtimers-cluster"],
       "deny": ["root"],
     },

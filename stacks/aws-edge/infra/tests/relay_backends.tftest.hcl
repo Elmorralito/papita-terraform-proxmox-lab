@@ -9,14 +9,16 @@ variables {
   domain_name               = ""
   enable_relay              = false
   enable_cognito_federation = false
+  relay_backend_host        = "edge-a"
+  relay_backend_hosts       = ["edge-a", "edge-b"]
 }
 
-run "default_keeps_k8s_primary" {
+run "default_uses_edge_hosts" {
   command = plan
 
   assert {
-    condition     = join(",", output.relay_backend_hosts) == "k8s-public-gw,edge-a,edge-b"
-    error_message = "default list keeps K8s first and Compose hosts as backups"
+    condition     = join(",", output.relay_backend_hosts) == "edge-a,edge-b"
+    error_message = "default list keeps Compose edge-a primary and edge-b as backup"
   }
 }
 
@@ -25,11 +27,11 @@ run "empty_list_falls_back_to_single_host" {
 
   variables {
     relay_backend_hosts = []
-    relay_backend_host  = "k8s-public-gw"
+    relay_backend_host  = "edge-a"
   }
 
   assert {
-    condition     = join(",", output.relay_backend_hosts) == "k8s-public-gw"
+    condition     = join(",", output.relay_backend_hosts) == "edge-a"
     error_message = "empty relay_backend_hosts falls back to relay_backend_host"
   }
 }

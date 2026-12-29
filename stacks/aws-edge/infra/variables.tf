@@ -65,8 +65,8 @@ variable "allowed_ssh_ipv6_cidrs" {
 
 variable "relay_backend_host" {
   type        = string
-  description = "Compatibility primary MagicDNS name (or 100.x IP). Used when relay_backend_hosts is empty, or when the list is still the default and this value is not k8s-public-gw."
-  default     = "k8s-public-gw"
+  description = "Compatibility primary MagicDNS name (or 100.x IP). Used when relay_backend_hosts is empty, or when the list is still the default and this value is not edge-a."
+  default     = "edge-a"
 
   validation {
     condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9.-]*$", var.relay_backend_host))
@@ -76,8 +76,8 @@ variable "relay_backend_host" {
 
 variable "relay_backend_hosts" {
   type        = list(string)
-  description = "Ordered HAProxy backends. The first healthy host is primary; later hosts are backups. Default keeps K8s first and adds Compose edge-a/edge-b without flipping."
-  default     = ["k8s-public-gw", "edge-a", "edge-b"]
+  description = "Ordered HAProxy backends. The first healthy host is primary; later hosts are backups."
+  default     = ["edge-a", "edge-b"]
 
   validation {
     condition = length(var.relay_backend_hosts) == 0 || alltrue([

@@ -30,11 +30,11 @@ locals {
 
   relay_enabled               = local.enabled && var.enable_relay
   cloudfront_enabled          = local.relay_enabled
-  relay_backend_hosts_default = ["k8s-public-gw", "edge-a", "edge-b"]
+  relay_backend_hosts_default = ["edge-a", "edge-b"]
   # Keep a custom relay_backend_host override when the new list is still the default.
   relay_backend_hosts = (
     length(var.relay_backend_hosts) == 0 ? [var.relay_backend_host] :
-    join(",", var.relay_backend_hosts) == join(",", local.relay_backend_hosts_default) && var.relay_backend_host != "k8s-public-gw" ? [var.relay_backend_host] :
+    join(",", var.relay_backend_hosts) == join(",", local.relay_backend_hosts_default) && var.relay_backend_host != "edge-a" ? [var.relay_backend_host] :
     var.relay_backend_hosts
   )
 
