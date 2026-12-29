@@ -140,6 +140,41 @@ jobs:
           fi
           echo "client fixture run ok"
 
+      - name: Validate workflow inputs
+        shell: bash
+        env:
+          CLIENT_ID: ${{ inputs.client_id }}
+          ENV_NAME: ${{ inputs.env_name }}
+          WORKING_DIRECTORY: ${{ inputs.working_directory }}
+          MANIFEST: ${{ inputs.manifest }}
+          CLONE_VMID: ${{ inputs.clone_vmid }}
+          OSTEMPLATE: ${{ inputs.ostemplate }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, sys
+
+          checks = [
+              ("client_id", r"^[a-z0-9][a-z0-9-]{0,63}$", True),
+              ("env_name", r"^[a-z0-9][a-z0-9_-]{0,31}$", True),
+              ("working_directory", r"^[A-Za-z0-9.][A-Za-z0-9._/-]{0,127}$", True),
+              ("manifest", r"^[A-Za-z0-9.][A-Za-z0-9._/-]{0,127}$", True),
+              ("clone_vmid", r"^[0-9]{1,6}$", False),
+              ("ostemplate", r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$", False),
+              ("source_ref", r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$", False),
+          ]
+          for name, pat, required in checks:
+              val = os.environ.get(name.upper(), "")
+              if not val:
+                  if required:
+                      raise SystemExit(f"::error::Missing required input: {name}")
+                  continue
+              if "\n" in val or "\r" in val or ".." in val.split("/") or val.startswith("/") or not re.match(pat, val):
+                  raise SystemExit(f"::error::Unsafe input for {name}: {val!r}")
+          print("workflow inputs ok")
+          PY
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -153,10 +188,12 @@ jobs:
         env:
           PAPITA_HUB_TOKEN: ${{ secrets.PAPITA_HUB_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
+          INPUT_MANIFEST: ${{ inputs.manifest }}
+          INPUT_WORKING_DIRECTORY: ${{ inputs.working_directory }}
         run: |
           set -euo pipefail
-          echo "manifest=${{ inputs.manifest }}" >> "$GITHUB_OUTPUT"
-          echo "infra=${{ inputs.working_directory }}" >> "$GITHUB_OUTPUT"
+          echo "manifest=${INPUT_MANIFEST}" >> "$GITHUB_OUTPUT"
+          echo "infra=${INPUT_WORKING_DIRECTORY}" >> "$GITHUB_OUTPUT"
           if [[ -f .papita/iac.schema.json ]]; then
             echo "schema=.papita/iac.schema.json" >> "$GITHUB_OUTPUT"
           elif [[ -f connectors/iac.schema.json ]]; then
@@ -239,21 +276,30 @@ jobs:
         env:
           PROXMOX_SSH_PRIVATE_KEY: ${{ secrets.PROXMOX_SSH_PRIVATE_KEY }}
           PROXMOX_SSH_PUBLIC_KEY: ${{ secrets.PROXMOX_SSH_PUBLIC_KEY }}
+          INPUT_USE_FIXTURE: ${{ inputs.use_fixture }}
+          INPUT_MANAGE: ${{ inputs.manage }}
+          INPUT_ATTACH_EDGE_GROUP: ${{ inputs.attach_edge_group }}
+          INPUT_CLONE_VMID: ${{ inputs.clone_vmid }}
+          INPUT_OSTEMPLATE: ${{ inputs.ostemplate }}
         run: |
           set -euo pipefail
+          use_remote_state="true"
+          if [[ "${INPUT_USE_FIXTURE}" == "true" ]]; then
+            use_remote_state="false"
+          fi
           {
-            echo "TF_VAR_use_fixture=${{ inputs.use_fixture }}"
-            echo "TF_VAR_use_remote_state=${{ inputs.use_fixture && 'false' || 'true' }}"
-            echo "TF_VAR_manage=${{ inputs.manage }}"
-            echo "TF_VAR_attach_edge_group=${{ inputs.attach_edge_group }}"
+            echo "TF_VAR_use_fixture=${INPUT_USE_FIXTURE}"
+            echo "TF_VAR_use_remote_state=${use_remote_state}"
+            echo "TF_VAR_manage=${INPUT_MANAGE}"
+            echo "TF_VAR_attach_edge_group=${INPUT_ATTACH_EDGE_GROUP}"
           } >> "$GITHUB_ENV"
-          if [[ -n "${{ inputs.clone_vmid }}" ]]; then
-            echo "TF_VAR_clone_vmid=${{ inputs.clone_vmid }}" >> "$GITHUB_ENV"
+          if [[ -n "${INPUT_CLONE_VMID}" ]]; then
+            echo "TF_VAR_clone_vmid=${INPUT_CLONE_VMID}" >> "$GITHUB_ENV"
           fi
-          if [[ -n "${{ inputs.ostemplate }}" ]]; then
-            echo "TF_VAR_ostemplate=${{ inputs.ostemplate }}" >> "$GITHUB_ENV"
+          if [[ -n "${INPUT_OSTEMPLATE}" ]]; then
+            echo "TF_VAR_ostemplate=${INPUT_OSTEMPLATE}" >> "$GITHUB_ENV"
           fi
-          if [[ "${{ inputs.use_fixture }}" == "false" && -f "$GITHUB_WORKSPACE/.github/scripts/papita_export_lab_ssh.sh" ]]; then
+          if [[ "${INPUT_USE_FIXTURE}" == "false" && -f "$GITHUB_WORKSPACE/.github/scripts/papita_export_lab_ssh.sh" ]]; then
             # shellcheck source=.github/scripts/papita_export_lab_ssh.sh
             source "$GITHUB_WORKSPACE/.github/scripts/papita_export_lab_ssh.sh"
             # shellcheck disable=SC2119
@@ -277,11 +323,12 @@ jobs:
         if: steps.state_gate.outputs.skip != 'true'
         working-directory: ${{ steps.paths.outputs.infra }}
         env:
+          INPUT_USE_FIXTURE: ${{ inputs.use_fixture }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_TF_STATE_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_TF_STATE_SECRET_ACCESS_KEY }}
         run: |
           set -euo pipefail
-          if [[ "${{ inputs.use_fixture }}" == "true" ]]; then
+          if [[ "${INPUT_USE_FIXTURE}" == "true" ]]; then
             rm -f backend.generated.tf backend.hcl
             terraform init -input=false -backend=false -reconfigure
           else
@@ -296,9 +343,11 @@ jobs:
         if: steps.state_gate.outputs.skip != 'true'
         working-directory: ${{ steps.paths.outputs.infra }}
         continue-on-error: true
+        env:
+          CLIENT_ID: ${{ inputs.client_id }}
         run: |
           set +e
-          terraform validate -no-color 2>&1 | tee "$GITHUB_WORKSPACE/${{ inputs.client_id }}.validate.txt"
+          terraform validate -no-color 2>&1 | tee "$GITHUB_WORKSPACE/${CLIENT_ID}.validate.txt"
           code=${PIPESTATUS[0]}
           set -e
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"
@@ -310,6 +359,7 @@ jobs:
         continue-on-error: true
         working-directory: ${{ steps.paths.outputs.infra }}
         env:
+          CLIENT_ID: ${{ inputs.client_id }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_TF_STATE_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_TF_STATE_SECRET_ACCESS_KEY }}
           PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
@@ -321,15 +371,15 @@ jobs:
           set +e
           # Exit 0 = no changes, 2 = changes — both OK for plan gate. Only fail on error (1).
           terraform plan -input=false -no-color -detailed-exitcode -out=tfplan 2>&1 \
-            | tee "$GITHUB_WORKSPACE/${{ inputs.client_id }}.plan-raw.txt"
+            | tee "$GITHUB_WORKSPACE/${CLIENT_ID}.plan-raw.txt"
           code=${PIPESTATUS[0]}
           set -e
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"
           if [[ -f tfplan ]]; then
-            terraform show -no-color tfplan > "$GITHUB_WORKSPACE/${{ inputs.client_id }}.plan.txt" || true
+            terraform show -no-color tfplan > "$GITHUB_WORKSPACE/${CLIENT_ID}.plan.txt" || true
           else
-            cp "$GITHUB_WORKSPACE/${{ inputs.client_id }}.plan-raw.txt" \
-              "$GITHUB_WORKSPACE/${{ inputs.client_id }}.plan.txt" || true
+            cp "$GITHUB_WORKSPACE/${CLIENT_ID}.plan-raw.txt" \
+              "$GITHUB_WORKSPACE/${CLIENT_ID}.plan.txt" || true
           fi
           # Gate: only exit 1 is failure for PR plan.
           if [[ "$code" -eq 1 ]]; then
