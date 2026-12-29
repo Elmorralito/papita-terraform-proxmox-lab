@@ -229,7 +229,7 @@ moved {
 removed {
   from = truenas_dataset.k8s_csi_retired
   lifecycle {
-    destroy = true
+    destroy = false
   }
 }
 
