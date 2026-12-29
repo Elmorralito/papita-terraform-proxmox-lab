@@ -1,6 +1,7 @@
 # Release-tag-driven Ansible baseline rollout for Compose app guests.
-# Triggered by protected `ansible-vX.Y.Z` tags or manual dispatch (including rollbacks).
-# Runs --check --diff first, then waits for `prod` Environment approval before waved apply.
+# Triggered automatically by `ansible-release.yml` on `ansible/**` merges to `main`,
+# by protected `ansible-vX.Y.Z` tag pushes, or by manual dispatch (including rollbacks).
+# Runs --check --diff first, then waits for `prod-apply` Environment approval before waved apply.
 name: ansible-release-deploy
 
 on:
@@ -117,9 +118,23 @@ jobs:
             exit 1
           fi
 
+  approve:
+    name: Approve baseline apply
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: prod-apply
+    permissions: {}
+    steps:
+      - name: Approval gate passed
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: echo "Approved Ansible baseline apply for ${TAG} (${SHA})."
+
   apply:
     name: Apply baseline (approved)
-    needs: check
+    needs: [check, approve]
     runs-on: ["self-hosted", "ansible"]
     timeout-minutes: 25
     environment: prod
@@ -176,3 +191,19 @@ jobs:
             run_play smm
             run_play piggies-prod
           fi
+
+      - name: Update ANSIBLE_ACTIVE_TAG variable
+        if: ${{ inputs.limit == '' }}
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.ANSIBLE_VARS_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "$TAG" ] || { echo "::error::Resolved release tag is empty; refusing to update ANSIBLE_ACTIVE_TAG"; exit 1; }
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::ANSIBLE_VARS_TOKEN is not configured; update ANSIBLE_ACTIVE_TAG manually: gh variable set ANSIBLE_ACTIVE_TAG --repo $REPO --body $TAG"
+            exit 0
+          fi
+          gh variable set ANSIBLE_ACTIVE_TAG --repo "$REPO" --body "$TAG"
+          echo "Updated \`ANSIBLE_ACTIVE_TAG\` to \`${TAG}\`." >> "${GITHUB_STEP_SUMMARY}"
