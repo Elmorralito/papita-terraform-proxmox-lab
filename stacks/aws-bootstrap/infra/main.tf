@@ -145,11 +145,11 @@ data "aws_iam_policy_document" "state_bucket" {
 # Permissions boundary (attached to every papita-* CI user)
 # -----------------------------------------------------------------------------
 
+# trivy:ignore:AVD-AWS-0345 Permissions boundary only (sets service ceiling, grants no permissions by itself)
 data "aws_iam_policy_document" "boundary" {
   statement {
     sid    = "AllowListedServices"
     effect = "Allow"
-    # trivy:ignore:AVD-AWS-0345 Permissions boundary only (sets service ceiling, grants no permissions by itself)
     actions = [
       "s3:*",
       "iam:Get*",
