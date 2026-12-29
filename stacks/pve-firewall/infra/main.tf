@@ -100,8 +100,8 @@ locals {
           type    = "in"
           proto   = "tcp"
           dport   = "8000"
-          source  = local.edge_peers
-          comment = "SMM API from edge-a/edge-b"
+          source  = "${local.edge_peers},${local.ct_runner}"
+          comment = "SMM API from edge-a/edge-b and CT-RUNNER smoke"
         },
         {
           action  = "ACCEPT"
