@@ -9,6 +9,8 @@ variables {
   domain_name               = ""
   enable_relay              = false
   enable_cognito_federation = false
+  relay_backend_host        = "edge-a"
+  relay_backend_hosts       = ["edge-a", "edge-b"]
 }
 
 run "default_uses_edge_hosts" {
