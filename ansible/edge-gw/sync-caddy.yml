@@ -38,15 +38,26 @@
       delegate_to: localhost
       run_once: true
 
+    - name: Check /etc/caddy directory exists on guest
+      ansible.builtin.stat:
+        path: /etc/caddy
+      register: caddy_dir_stat
+
+    - name: Warn if /etc/caddy is missing (unbootstrapped guest)
+      ansible.builtin.debug:
+        msg: "WARNING: /etc/caddy is missing on {{ inventory_hostname }}; skipping Caddyfile sync until Caddy is bootstrapped."
+      when: not (caddy_dir_stat.stat.exists and (caddy_dir_stat.stat.isdir | default(false)))
+
     - name: Check /etc/caddy/origin-verify exists on guest
       ansible.builtin.stat:
         path: /etc/caddy/origin-verify
       register: origin_verify_stat
+      when: caddy_dir_stat.stat.exists and (caddy_dir_stat.stat.isdir | default(false))
 
     - name: Warn if /etc/caddy/origin-verify is missing
       ansible.builtin.debug:
         msg: "WARNING: /etc/caddy/origin-verify is missing on {{ inventory_hostname }}; origin verification will fail until restored."
-      when: not origin_verify_stat.stat.exists
+      when: caddy_dir_stat.stat.exists and (caddy_dir_stat.stat.isdir | default(false)) and not origin_verify_stat.stat.exists
 
     - name: Render and validate /etc/caddy/Caddyfile
       ansible.builtin.template:
@@ -55,7 +66,8 @@
         owner: root
         group: root
         mode: "0644"
-        validate: "caddy validate --config %s --adapter caddyfile"
+        validate: 'sh -c ''exec env CADDY_ACME_EMAIL="${CADDY_ACME_EMAIL:-validate@invalid}" caddy validate --config "$1" --adapter caddyfile'' _ %s'
+      when: caddy_dir_stat.stat.exists and (caddy_dir_stat.stat.isdir | default(false))
       notify: Reload caddy
 
     - name: Ensure caddy service is enabled and running
@@ -63,6 +75,7 @@
         name: caddy
         enabled: true
         state: started
+      when: caddy_dir_stat.stat.exists and (caddy_dir_stat.stat.isdir | default(false))
 
   handlers:
     - name: Reload caddy
