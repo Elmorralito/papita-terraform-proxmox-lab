@@ -31,6 +31,8 @@ DEFAULT_POLICY: dict[str, Any] = {
         "misc-core-postgres": "pve-001",
         "kev-005": "pve-005",
     },
+    # Guests that must not be recommended for migration (e.g. retiring K8s VMs on local-lvm).
+    "fixed_guests": ["k8s-cp-01", "k8s-worker-01", "k8s-worker-02"],
     # Dedicated nodes excluded from general-purpose rebalance and skew checks.
     "dedicated_nodes": ["pve-005"],
     # Optional power-class node pools for recommendations (core stays on always-on pair).
@@ -94,6 +96,7 @@ def _recommend_moves(
 ) -> list[dict[str, Any]]:
     """Compute a greedy best-fit rebalance plan for unpinned guests."""
     dedicated = set(policy.get("dedicated_nodes", []))
+    fixed = set(policy.get("fixed_guests", []))
     pins: dict[str, str] = dict(policy.get("role_pins", {}))
     power_pools: dict[str, list[str]] = policy.get("power_pools", {})
     guest_power: dict[str, str] = policy.get("guest_power_class", {})
@@ -122,7 +125,7 @@ def _recommend_moves(
             alloc_mem[dst] += g.maxmem
             alloc_cpu[dst] += g.maxcpu
             placed_on[dst].add(g.name)
-        elif g.node in dedicated:
+        elif g.node in dedicated or g.name in fixed:
             target_node[g.name] = g.node
             alloc_mem[g.node] += g.maxmem
             alloc_cpu[g.node] += g.maxcpu
@@ -144,13 +147,17 @@ def _recommend_moves(
         if not eligible:
             eligible = [n for n in general_nodes if not (placed_on[n] & conflicts)] or candidates
 
-        def score(node_name: str) -> tuple[float, float, int, str]:
+        max_cpu_r = float(policy.get("max_alloc_cpu_ratio", 1.50))
+        max_mem_r = float(policy.get("max_alloc_mem_ratio", 0.85))
+
+        def score(node_name: str) -> tuple[int, float, float, int, str]:
             nd = nodes[node_name]
             mem_r = (alloc_mem[node_name] + g.maxmem) / max(1, int(nd["maxmem"]))
             cpu_r = (alloc_cpu[node_name] + g.maxcpu) / max(1, int(nd["maxcpu"]))
-            # Prefer minimizing peak utilization (RAM/CPU), then combined load, then staying put.
+            # Penalize any candidate that would exceed RAM or CPU ceilings first, then minimize RAM skew, then CPU load.
+            over_cap = 1 if (mem_r > max_mem_r or cpu_r > max_cpu_r) else 0
             stay_penalty = 0 if node_name == g.node else 1
-            return (round(max(mem_r, cpu_r), 4), round(mem_r + cpu_r, 4), stay_penalty, node_name)
+            return (over_cap, round(mem_r, 4), round(cpu_r, 4), stay_penalty, node_name)
 
         best = min(eligible, key=score)
         target_node[g.name] = best
