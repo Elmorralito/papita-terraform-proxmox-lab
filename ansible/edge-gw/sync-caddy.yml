@@ -10,7 +10,6 @@
   hosts: compose_guests
   gather_facts: false
   become: false
-  serial: 1
 
   vars:
     routes_file: "{{ playbook_dir }}/../../stacks/edge-gw/config/routes.yaml"
@@ -18,17 +17,36 @@
     edge_apex: "{{ edge_routes[0].host.split('.')[1:] | join('.') }}"
 
   tasks:
-    - name: Verify routes.yaml declares explicit upstreams
+    - name: Verify routes.yaml declares explicit upstreams on one apex
       ansible.builtin.assert:
         that:
           - edge_routes | length > 0
           - item.host is defined
+          - item.host.split('.')[1:] | join('.') == edge_apex
           - item.upstream is defined
           - item.upstream is match('^https?://')
-        fail_msg: "Each route in stacks/edge-gw/config/routes.yaml must define host and http(s):// upstream."
+        fail_msg: "Each route in stacks/edge-gw/config/routes.yaml must define host under *.{{ edge_apex }} and an http(s):// upstream."
       loop: "{{ edge_routes }}"
       delegate_to: localhost
       run_once: true
+
+    - name: Verify routes.yaml hostnames are unique
+      ansible.builtin.assert:
+        that:
+          - (edge_routes | map(attribute='host') | list | length) == (edge_routes | map(attribute='host') | unique | list | length)
+        fail_msg: "Duplicate host entries found in stacks/edge-gw/config/routes.yaml."
+      delegate_to: localhost
+      run_once: true
+
+    - name: Check /etc/caddy/origin-verify exists on guest
+      ansible.builtin.stat:
+        path: /etc/caddy/origin-verify
+      register: origin_verify_stat
+
+    - name: Warn if /etc/caddy/origin-verify is missing
+      ansible.builtin.debug:
+        msg: "WARNING: /etc/caddy/origin-verify is missing on {{ inventory_hostname }}; origin verification will fail until restored."
+      when: not origin_verify_stat.stat.exists
 
     - name: Render and validate /etc/caddy/Caddyfile
       ansible.builtin.template:
