@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# ForceCommand wrapper: papita-compose-reconcile.sh expects positional args, not
+# SSH_ORIGINAL_COMMAND.
+set -euo pipefail
+read -r -a args <<< "${SSH_ORIGINAL_COMMAND:-}"
+exec /usr/local/sbin/papita-compose-reconcile.sh "${args[@]}"
