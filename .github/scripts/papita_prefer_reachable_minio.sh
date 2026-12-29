@@ -17,6 +17,7 @@ lan_host="${MINIO_LAN_HOST:-172.16.0.99}"
 if [[ -z "$ts_host" ]] || ! grep -q "${ts_host}:9000" "$file"; then
   exit 0
 fi
+echo "::add-mask::${ts_host}"
 
 tcp_open() {
   local host="$1"
@@ -34,13 +35,13 @@ publish_endpoint() {
 }
 
 if tcp_open "$ts_host" "9000"; then
-  echo "MinIO Tailscale reachable (${ts_host}:9000)"
+  echo "MinIO Tailscale endpoint reachable"
   publish_endpoint "http://${ts_host}:9000"
   exit 0
 fi
 
 if tcp_open "$lan_host" "9000"; then
-  echo "::warning::MinIO Tailscale ${ts_host}:9000 has no route; using LAN ${lan_host}:9000"
+  echo "::warning::MinIO Tailscale endpoint has no route; using LAN fallback"
   tmp="$(mktemp)"
   sed "s|http://${ts_host}:9000|http://${lan_host}:9000|g" "$file" > "$tmp"
   mv "$tmp" "$file"
@@ -48,5 +49,5 @@ if tcp_open "$lan_host" "9000"; then
   exit 0
 fi
 
-echo "::warning::MinIO unreachable on Tailscale (${ts_host}:9000) and LAN (${lan_host}:9000)"
+echo "::warning::MinIO unreachable on Tailscale and LAN fallback"
 exit 0

@@ -101,8 +101,9 @@ ensure_endpoint_dns() {
     echo "::warning::Could not parse host from Proxmox endpoint"
     return 0
   fi
+  echo "::add-mask::${host}"
   if getent hosts "$host" >/dev/null 2>&1; then
-    echo "DNS ok: $(getent hosts "$host" | head -n1)"
+    echo "DNS ok for PROXMOX_VE_ENDPOINT host"
     return 0
   fi
 
@@ -114,23 +115,23 @@ ensure_endpoint_dns() {
   # Documented ring0 for pve-001 when MagicDNS is down on the runner.
   if [[ -z "$ip" && "$host" == *"pve-endpoint-node-oldtimers"* ]]; then
     ip="172.16.0.101"
-    echo "::warning::MagicDNS failed for ${host}; mapping to pve-001 LAN ${ip} (docs/RUNNER.md)"
+    echo "::warning::MagicDNS failed for PROXMOX_VE_ENDPOINT host; mapping to pve-001 LAN fallback (docs/RUNNER.md)"
   fi
   if [[ -z "$ip" ]]; then
-    echo "::error::Cannot resolve ${host}. Set PROXMOX_VE_ENDPOINT to a reachable IP (e.g. https://172.16.0.101:8006/) or enable Tailscale MagicDNS on the runner."
+    echo "::error::Cannot resolve PROXMOX_VE_ENDPOINT host. Set PROXMOX_VE_ENDPOINT to a reachable IP or enable Tailscale MagicDNS on the runner."
     return 1
   fi
 
   if [[ -f /etc/hosts ]] && grep -Eq "[[:space:]]${host}([[:space:]]|$)" /etc/hosts; then
-    echo "/etc/hosts already mentions ${host}"
+    echo "/etc/hosts already has an entry for PROXMOX_VE_ENDPOINT host"
   elif append_hosts "${ip} ${host}"; then
-    echo "Mapped ${host} -> ${ip} in /etc/hosts"
+    echo "Mapped PROXMOX_VE_ENDPOINT host in /etc/hosts"
   else
     publish_ip_endpoint "$url" "$ip"
     return 0
   fi
-  getent hosts "$host" || {
-    echo "::error::Still cannot resolve ${host} after /etc/hosts update"
+  getent hosts "$host" >/dev/null || {
+    echo "::error::Still cannot resolve PROXMOX_VE_ENDPOINT host after /etc/hosts update"
     return 1
   }
 }
