@@ -33,8 +33,7 @@
 
 locals {
   child_datasets = {
-    logs    = "main_data_storage/logs"
-    k8s_csi = "main_data_storage/k8s-csi"
+    logs = "main_data_storage/logs"
   }
 
   usb_datasets = {
@@ -219,6 +218,18 @@ resource "truenas_dataset" "child" {
 
   lifecycle {
     prevent_destroy = true
+  }
+}
+
+moved {
+  from = truenas_dataset.child["k8s_csi"]
+  to   = truenas_dataset.k8s_csi_retired
+}
+
+removed {
+  from = truenas_dataset.k8s_csi_retired
+  lifecycle {
+    destroy = false
   }
 }
 
