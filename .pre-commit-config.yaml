@@ -92,3 +92,15 @@ repos:
         additional_dependencies: ["pyyaml>=6", "jsonschema>=4"]
         pass_filenames: false
         files: ^(connectors/compose\.(clients\.registry\.yaml|schema\.json)|\.github/scripts/compose_registry_check\.py)$
+      - id: tfplan-apply-dry-run-test
+        name: Terraform plan dry-run SecOps policy tests
+        entry: bash .github/scripts/tfplan_apply_dry_run_test.sh
+        language: system
+        pass_filenames: false
+        files: ^\.github/scripts/tfplan_apply_dry_run(_test)?\.sh$
+      - id: github-oidc-lambda-test
+        name: GitHub OIDC Lambda security unit tests
+        entry: python3 -m unittest stacks/aws-edge/infra/lambda/github_oidc/test_index.py
+        language: system
+        pass_filenames: false
+        files: ^stacks/aws-edge/infra/lambda/github_oidc/(index|test_index)\.py$

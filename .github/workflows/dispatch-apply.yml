@@ -123,23 +123,44 @@ jobs:
           set -euo pipefail
           export PATH="$HOME/.local/bin:$PATH"
           python3 - <<'PY' | tee -a "$GITHUB_OUTPUT"
-          import os, sys, yaml
+          import os, re, sys, yaml
           from pathlib import Path
 
           reg = yaml.safe_load(Path("connectors/clients.registry.yaml").read_text())["clients"]
 
+          SAFE_CLIENT_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+          SAFE_ENV_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+          SAFE_REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$")
+          SAFE_PATH_RE = re.compile(r"^[A-Za-z0-9.][A-Za-z0-9._/-]{0,127}$")
+          SAFE_VMID_RE = re.compile(r"^[0-9]{1,6}$")
+          SAFE_OSTEMPLATE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$")
+
+          def require_safe(name: str, val: str, pattern: re.Pattern[str], *, allow_empty: bool = False) -> str:
+              if not val:
+                  if allow_empty:
+                      return ""
+                  print(f"::error::{name} is required", file=sys.stderr)
+                  sys.exit(1)
+              if "\n" in val or "\r" in val or ".." in val.split("/") or not pattern.match(val):
+                  print(f"::error::Invalid {name}: {val!r}", file=sys.stderr)
+                  sys.exit(1)
+              return val
+
           event = os.environ["EVENT_NAME"]
           if event == "repository_dispatch":
+              # SecOps: repository_dispatch payloads may only select a registered client_id and ref/sha.
+              # Repository, working_directory, env, manage, attach_edge_group, clone_vmid, and ostemplate
+              # are strictly authoritative from connectors/clients.registry.yaml.
               client = os.environ.get("DISP_CLIENT") or ""
-              repo = os.environ.get("DISP_REPO") or ""
-              env_name = os.environ.get("DISP_ENV") or ""
               ref = os.environ.get("DISP_SHA") or os.environ.get("DISP_REF") or "main"
-              wd = os.environ.get("DISP_WD") or ""
               cmd = "apply" if os.environ.get("EVENT_TYPE") == "papita-iac-apply" else "plan"
-              manage = os.environ.get("DISP_MANAGE") or ""
-              attach = os.environ.get("DISP_ATTACH") or ""
-              clone = os.environ.get("DISP_CLONE") or ""
-              ostemplate = os.environ.get("DISP_OSTEMPLATE") or ""
+              repo = ""
+              env_name = ""
+              wd = ""
+              manage = ""
+              attach = ""
+              clone = ""
+              ostemplate = ""
           else:
               client = os.environ.get("WD_CLIENT") or ""
               repo = os.environ.get("WD_REPO") or ""
@@ -152,9 +173,7 @@ jobs:
               clone = os.environ.get("WD_CLONE") or ""
               ostemplate = os.environ.get("WD_OSTEMPLATE") or ""
 
-          if not client:
-              print("::error::client_id required", file=sys.stderr)
-              sys.exit(1)
+          client = require_safe("client_id", client, SAFE_CLIENT_RE)
           if client not in reg:
               print(
                   f"::error::client_id {client!r} not in connectors/clients.registry.yaml",
@@ -163,13 +182,21 @@ jobs:
               sys.exit(1)
 
           entry = reg[client]
-          repo = repo or entry["repository"]
-          env_name = env_name or entry.get("env") or "lab"
-          wd = wd or entry.get("working_directory") or "infra"
-          manifest = entry.get("manifest") or ".papita/iac.yaml"
+          registered_repo = entry["repository"]
+          if repo and repo != registered_repo:
+              print(
+                  f"::error::repository override {repo!r} rejected; registered repository for {client!r} is {registered_repo!r}",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+          repo = registered_repo
+          env_name = require_safe("env_name", env_name or entry.get("env") or "lab", SAFE_ENV_RE)
+          ref = require_safe("ref", ref, SAFE_REF_RE)
+          wd = require_safe("working_directory", wd or entry.get("working_directory") or "infra", SAFE_PATH_RE)
+          manifest = require_safe("manifest", entry.get("manifest") or ".papita/iac.yaml", SAFE_PATH_RE)
           guest_kind = (entry.get("guest_kind") or "qemu").lower()
-          clone = str(clone or entry.get("clone_vmid") or "")
-          ostemplate = str(ostemplate or entry.get("ostemplate") or "")
+          clone = require_safe("clone_vmid", str(clone or entry.get("clone_vmid") or ""), SAFE_VMID_RE, allow_empty=True)
+          ostemplate = require_safe("ostemplate", str(ostemplate or entry.get("ostemplate") or ""), SAFE_OSTEMPLATE_RE, allow_empty=True)
 
           def as_bool(v, default=False):
               if v is None or v == "":
@@ -248,10 +275,23 @@ jobs:
       guest_kind: ${{ needs.resolve.outputs.guest_kind }}
     secrets: inherit
 
-  iac-apply:
+  approve-apply:
     needs: resolve
     if: ${{ needs.resolve.outputs.command == 'apply' }}
-    # Optional: add `environment: papita-lab-apply` when the GitHub plan supports Environments.
+    environment: papita-lab-apply
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Approved for live apply
+        env:
+          CLIENT_ID: ${{ needs.resolve.outputs.client_id }}
+          REPO: ${{ needs.resolve.outputs.repository }}
+          REF: ${{ needs.resolve.outputs.ref }}
+        run: echo "Approved live apply for ${CLIENT_ID} (${REPO}@${REF})"
+
+  iac-apply:
+    needs: [resolve, approve-apply]
+    if: ${{ needs.resolve.outputs.command == 'apply' }}
     uses: ./.github/workflows/reusable-iac.yml
     with:
       client_id: ${{ needs.resolve.outputs.client_id }}

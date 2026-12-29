@@ -7,7 +7,9 @@ Stdlib + boto3 only (JWT signed via KMS RSASSA-PKCS1-v1_5-SHA-256).
 from __future__ import annotations
 
 import base64
+import hmac
 import json
+import logging
 import os
 import urllib.error
 import urllib.parse
@@ -15,6 +17,8 @@ import urllib.request
 from typing import Any
 
 import boto3
+
+logger = logging.getLogger(__name__)
 
 GITHUB_AUTHORIZE = "https://github.com/login/oauth/authorize"
 GITHUB_TOKEN = "https://github.com/login/oauth/access_token"
@@ -202,9 +206,16 @@ def _token(form: dict[str, str]) -> dict:
         return _json_response(400, {"error": "unsupported_grant_type"})
     code = form.get("code", "")
     redirect_uri = form.get("redirect_uri", "")
-    client_id = form.get("client_id") or _env("GITHUB_CLIENT_ID")
-    client_secret = form.get("client_secret") or _env("GITHUB_CLIENT_SECRET")
-    if client_id != _env("GITHUB_CLIENT_ID") or client_secret != _env("GITHUB_CLIENT_SECRET"):
+    expected_client_id = _env("GITHUB_CLIENT_ID")
+    expected_client_secret = _env("GITHUB_CLIENT_SECRET")
+    client_id = form.get("client_id", "")
+    client_secret = form.get("client_secret", "")
+    if (
+        not client_id
+        or not client_secret
+        or not hmac.compare_digest(client_id, expected_client_id)
+        or not hmac.compare_digest(client_secret, expected_client_secret)
+    ):
         return _json_response(401, {"error": "invalid_client"})
 
     token_body = urllib.parse.urlencode(
@@ -237,7 +248,7 @@ def _token(form: dict[str, str]) -> dict:
         },
     )
     email, email_verified = _primary_email(access)
-    if not email:
+    if not email or not email_verified:
         return _json_response(
             400,
             {
@@ -287,8 +298,8 @@ def _userinfo(auth_header: str) -> dict:
         },
     )
     email, email_verified = _primary_email(token)
-    if not email:
-        return _json_response(403, {"error": "invalid_token", "error_description": "no usable email"})
+    if not email or not email_verified:
+        return _json_response(403, {"error": "invalid_token", "error_description": "no verified usable email"})
     return _json_response(
         200,
         {
@@ -302,7 +313,7 @@ def _userinfo(auth_header: str) -> dict:
     )
 
 
-def handler(event, context):  # noqa: ANN001, ARG001
+def handler(event, context):
     try:
         issuer = _env("ISSUER").rstrip("/")
         raw_path = event.get("rawPath") or event.get("path") or "/"
@@ -325,5 +336,6 @@ def handler(event, context):  # noqa: ANN001, ARG001
             headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
             return _userinfo(headers.get("authorization", ""))
         return _json_response(404, {"error": "not_found", "path": path})
-    except Exception as exc:  # noqa: BLE001 — surface to Cognito as 500 JSON
-        return _json_response(500, {"error": "server_error", "error_description": str(exc)})
+    except Exception:  # surface generic 500 JSON to Cognito, log details server-side
+        logger.exception("github_oidc_handler_failed")
+        return _json_response(500, {"error": "server_error", "error_description": "internal error"})
