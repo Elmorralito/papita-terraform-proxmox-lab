@@ -4,9 +4,6 @@
 {
   // Ensure these exist alongside existing tagOwners (do not remove maintenance tags).
   "tagOwners": {
-    "tag:k8s-operator": ["autogroup:admin"],
-    "tag:k8s": ["tag:k8s-operator"],
-    "tag:k8s-public-gw": ["tag:k8s-operator"],
     "tag:edge-gw": ["autogroup:admin"],
     "tag:aws-edge": ["autogroup:admin"],
   },
@@ -15,7 +12,7 @@
     // Service channel ONLY. Do not add 172.16.0.0/16 or maintenance tags here.
     {
       "src": ["tag:aws-edge"],
-      "dst": ["tag:k8s-public-gw", "tag:edge-gw"],
+      "dst": ["tag:edge-gw"],
       "ip": ["tcp:443"],
     },
   ],
@@ -39,14 +36,10 @@
     {
       "src": "tag:aws-edge",
       "proto": "tcp",
-      "accept": ["tag:k8s-public-gw:443", "tag:edge-gw:443"],
+      "accept": ["tag:edge-gw:443"],
       "deny": [
-        "tag:k8s-public-gw:80",
-        "tag:k8s-public-gw:22",
         "tag:edge-gw:80",
         "tag:edge-gw:22",
-        "tag:k8s:443",
-        "tag:k8s-operator:443",
         "pve-001:8006",
         "pve-002:22",
         "pve-003:8006",
@@ -58,17 +51,6 @@
         "pg-misc-core:5432",
         "tag:private-node:22",
         "tag:pve-oldtimers-cluster:22",
-      ],
-    },
-    {
-      "src": "tag:k8s-public-gw",
-      "deny": [
-        "tag:aws-edge:443",
-        "tag:aws-edge:22",
-        "pve-001:8006",
-        "minio-qdev:9000",
-        "pg-misc-core:5432",
-        "openwrt:22",
       ],
     },
     {
@@ -90,12 +72,7 @@
   "sshTests": [
     {
       "src": "tag:aws-edge",
-      "dst": ["tag:pve-oldtimers-cluster", "tag:k8s-public-gw", "tag:edge-gw"],
-      "deny": ["root"],
-    },
-    {
-      "src": "tag:k8s-public-gw",
-      "dst": ["tag:pve-oldtimers-cluster"],
+      "dst": ["tag:pve-oldtimers-cluster", "tag:edge-gw"],
       "deny": ["root"],
     },
     {

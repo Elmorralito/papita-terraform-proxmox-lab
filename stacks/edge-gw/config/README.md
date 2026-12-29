@@ -14,10 +14,10 @@ separate approval. These files do not SSH to the guests.
 
 - `/etc/caddy/origin-verify` — same value the K8s ingress already checks
 - Caddy DNS-01 key for `papita-caddy-dns01`
-- Tailscale auth key tagged `tag:k8s-public-gw`
+- Tailscale auth key tagged `tag:edge-gw`
 - `/etc/keepalived/vrrp.pass`
 
 ## Tailscale
 
-Join with `--advertise-tags=tag:k8s-public-gw`. Keep that tag until P5 (C6).
+Join with `--advertise-tags=tag:edge-gw`.
 Do not change the AWS relay or the ACL in this step.

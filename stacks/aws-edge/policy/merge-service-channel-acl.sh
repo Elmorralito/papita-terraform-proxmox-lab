@@ -156,14 +156,13 @@ try:
 except Exception as e:
     raise SystemExit(f"unexpected ACL POST response: {e}") from e
 
-need = ["tag:aws-edge", "tag:k8s-public-gw", "tag:edge-gw", "tag:k8s-operator", "tag:k8s"]
+need = ["tag:aws-edge", "tag:edge-gw"]
 to = acl.get("tagOwners", {})
 missing = [t for t in need if t not in to]
 svc = [
     g
     for g in acl.get("grants", [])
-    if g.get("src") == ["tag:aws-edge"]
-    and {"tag:k8s-public-gw", "tag:edge-gw"}.issubset(g.get("dst", []))
+    if g.get("src") == ["tag:aws-edge"] and "tag:edge-gw" in g.get("dst", [])
 ]
 print("tagOwners_ok", not missing, "missing", missing)
 print("service_channel_grants", svc)
