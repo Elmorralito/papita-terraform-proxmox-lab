@@ -37,30 +37,6 @@ clients:
     apply_manage: true
     prefer_apply_after_plan: false
 
-  # In-hub Kubernetes HA (VMs / PVE HA / cloud-init only; kubeadm out of band).
-  # Prefer Terraformer: PR comment `terraformer apply` (docs/TERRAFORMER.md).
-  k8s-ha:
-    repository: Elmorralito/papita-terraform-proxmox-lab
-    env: lab
-    working_directory: stacks/k8s-ha/infra
-    manifest: stacks/k8s-ha/.papita/iac.yaml
-    guest_kind: qemu
-    clone_vmid: 9000
-    apply_manage: true
-    prefer_apply_after_plan: false
-
-  # In-hub k8s-monitor Debian LXC (Prometheus + Grafana + Alertmanager via Compose).
-  # Confirm debian vztmpl filename on truenas-nfs-media before first apply.
-  k8s-monitor:
-    repository: Elmorralito/papita-terraform-proxmox-lab
-    env: lab
-    working_directory: stacks/k8s-monitor/infra
-    manifest: stacks/k8s-monitor/.papita/iac.yaml
-    guest_kind: lxc
-    ostemplate: truenas-nfs-media:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst
-    apply_manage: true
-    prefer_apply_after_plan: false
-
   # Throwaway H1 compose-agents spike. Default apply_manage=false so dispatch-apply
   # without an override destroys the sandbox guest instead of recreating it.
   spike-compose-agents:

@@ -36,50 +36,6 @@ projects:
     workflow: papita-spoke-live
     apply_requirements: [mergeable]
 
-  - name: k8s-ha
-    dir: stacks/k8s-ha/infra
-    terraform_version: v1.11.4
-    autoplan:
-      enabled: true
-      when_modified:
-        - "*.tf"
-        - ".terraform.lock.hcl"
-        - "../../../modules/k8s-api-lb/**/*.tf"
-        - "../../../modules/k8s-control-plane/**/*.tf"
-        - "../../../modules/k8s-worker-pool/**/*.tf"
-        - "../../../modules/cluster-facts/**/*.tf"
-        - "../.papita/iac.yaml"
-    workflow: papita-spoke-live
-    apply_requirements: [mergeable]
-
-  - name: k8s-monitor
-    dir: stacks/k8s-monitor/infra
-    terraform_version: v1.11.4
-    autoplan:
-      enabled: true
-      when_modified:
-        - "*.tf"
-        - ".terraform.lock.hcl"
-        - "../../../modules/k8s-monitor/**/*.tf"
-        - "../../../modules/cluster-facts/**/*.tf"
-        - "../../../modules/lxc-guest/**/*.tf"
-        - "../.papita/iac.yaml"
-    workflow: papita-spoke-live
-    apply_requirements: [mergeable]
-
-  - name: argocd-sync-runner
-    dir: stacks/argocd-sync-runner/infra
-    terraform_version: v1.11.4
-    autoplan:
-      enabled: true
-      when_modified:
-        - "*.tf"
-        - ".terraform.lock.hcl"
-        - "../../../modules/cluster-facts/**/*.tf"
-        - "../../../modules/lxc-guest/**/*.tf"
-    workflow: papita-spoke-live
-    apply_requirements: [mergeable]
-
   - name: spike-compose-agents
     dir: stacks/spike-compose-agents/infra
     terraform_version: v1.11.4
