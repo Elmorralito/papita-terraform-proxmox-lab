@@ -16,7 +16,6 @@ output "ci_users" {
     tf_state     = aws_iam_user.tf_state.arn
     tf_plan      = aws_iam_user.tf_plan.arn
     tf_apply_aws = aws_iam_user.tf_apply_aws.arn
-    eso          = aws_iam_user.eso.arn
   }
 }
 
