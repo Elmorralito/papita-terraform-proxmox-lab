@@ -1,0 +1,131 @@
+# Automated Ansible baseline release tagger for Compose app guests.
+# Cuts an `ansible-vX.Y.Z` tag when `ansible/**` changes land on `main`
+# (or on manual dispatch) and dispatches `ansible-release-deploy.yml`.
+name: ansible-release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "ansible/**"
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump level (auto inspects commit subjects since last ansible-v* tag)
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+        required: false
+
+permissions: {}
+
+concurrency:
+  group: ansible-release
+  cancel-in-progress: false
+
+jobs:
+  tag-and-dispatch:
+    name: Tag ansible-vX.Y.Z & dispatch deploy
+    # contents:write — create and push annotated ansible-vX.Y.Z tag
+    # actions:write — dispatch ansible-release-deploy.yml (GITHUB_TOKEN tag pushes do not fire push:tags workflows)
+    permissions:
+      contents: write
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout main # zizmor: ignore[artipacked] pushes the release tag with GITHUB_TOKEN
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute next ansible-vX.Y.Z tag
+        id: ver
+        env:
+          BUMP_INPUT: ${{ inputs.bump || 'auto' }}
+        run: |
+          set -euo pipefail
+          existing_on_head="$(git tag --points-at HEAD 'ansible-v*' | sort -V | tail -n 1 || true)"
+          if [ -n "$existing_on_head" ]; then
+            echo "::notice::HEAD is already tagged with ${existing_on_head}; skipping tag creation."
+            {
+              echo "released=false"
+              echo "tag=${existing_on_head}"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          latest="$(git tag --list 'ansible-v*' --sort=-v:refname | head -n 1 || true)"
+          if [ -z "$latest" ]; then
+            major=0; minor=0; patch=0
+            range="HEAD"
+          else
+            ver="${latest#ansible-v}"
+            ver="${ver%%-*}"
+            IFS='.' read -r major minor patch <<< "$ver"
+            range="${latest}..HEAD"
+          fi
+
+          bump="$BUMP_INPUT"
+          if [ "$bump" = "auto" ]; then
+            if git log "$range" --pretty=%s -- ansible/ | grep -Eq '^feat(\([^)]+\))?!?:'; then
+              bump="minor"
+            else
+              bump="patch"
+            fi
+          fi
+
+          case "$bump" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+            *) echo "::error::invalid bump: $bump"; exit 1 ;;
+          esac
+
+          next_tag="ansible-v${major}.${minor}.${patch}"
+          echo "latest=${latest:-none} bump=${bump} next_tag=${next_tag}"
+          {
+            echo "released=true"
+            echo "previous=${latest:-none}"
+            echo "tag=${next_tag}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create and push annotated tag
+        if: steps.ver.outputs.released == 'true'
+        env:
+          NEXT_TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$NEXT_TAG" -m "Release ${NEXT_TAG}"
+          git push origin "refs/tags/${NEXT_TAG}"
+
+      - name: Dispatch ansible-release-deploy
+        if: steps.ver.outputs.released == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXT_TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          set -euo pipefail
+          echo "Dispatching ansible-release-deploy.yml for ${NEXT_TAG}"
+          gh workflow run ansible-release-deploy.yml \
+            --repo "${GITHUB_REPOSITORY}" \
+            --ref main \
+            -f tag="${NEXT_TAG}"
+
+      - name: Summary
+        env:
+          RELEASED: ${{ steps.ver.outputs.released }}
+          PREVIOUS: ${{ steps.ver.outputs.previous }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          {
+            echo "### Ansible Release"
+            echo "- Released: \`${RELEASED}\`"
+            echo "- Previous: \`${PREVIOUS:-n/a}\`"
+            echo "- Tag: \`${TAG}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"

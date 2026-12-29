@@ -34,21 +34,29 @@ Tasks are split into `safe_heal` (non-disruptive locale, `papita-ssm-sync`,
 It does not set PVE `keyctl`; that stays a root action on the node after Terraform
 create.
 
+## CD Release-to-Deploy Flow
+
+1. Merging changes under `ansible/**` to `main` triggers `.github/workflows/ansible-release.yml`, which cuts the next `ansible-vX.Y.Z` tag and dispatches `.github/workflows/ansible-release-deploy.yml`.
+2. `ansible-release-deploy.yml` runs `--check --diff` (`prod`), pauses for manual approval on the `prod-apply` Environment, then applies Wave 1 (`smm`) and Wave 2 (`piggies-prod`) and updates `vars.ANSIBLE_ACTIVE_TAG` when `ANSIBLE_VARS_TOKEN` is configured.
+3. App releases (`vX.Y.Z`) in `Piggies-VetPharma-Track` dispatch `.github/workflows/compose-preflight.yml` (`papita-compose-preflight`) for a read-only `--check --diff --tags safe_heal` verification against `ANSIBLE_ACTIVE_TAG`.
+4. `.github/workflows/ansible-drift.yml` runs every 4 hours against `ANSIBLE_ACTIVE_TAG`. Manual `workflow_dispatch` on `ansible-release-deploy.yml` remains available for rollbacks or targeted `--limit` runs.
+
 ## Required GitHub Actions Variables & Secrets
 
 Configure these on `papita-terraform-proxmox-lab` (and `prod` Environment) before
-enabling `.github/workflows/ansible-release-deploy.yml` and `ansible-drift.yml`:
+enabling `.github/workflows/ansible-release.yml`, `ansible-release-deploy.yml`, and `ansible-drift.yml`:
 
-| Name                        | Kind     | Purpose                                                                                |
-| --------------------------- | -------- | -------------------------------------------------------------------------------------- |
-| `PVE_API_URL`               | Variable | Proxmox API endpoint (`https://<pve-host>:8006`)                                       |
-| `PVE_API_USER`              | Variable | Read-only inventory user (e.g. `ansible-inv@pve`)                                      |
-| `PVE_API_TOKEN_ID`          | Secret   | Token ID with `VM.Audit` only                                                          |
-| `PVE_API_TOKEN_SECRET`      | Secret   | Token secret for dynamic inventory                                                     |
-| `ANSIBLE_PVE_SSH_KEY`       | Secret   | SSH private key for `pct exec` on PVE hosts                                            |
-| `ANSIBLE_PVE_KNOWN_HOSTS`   | Secret   | Pinned `known_hosts` lines for PVE hosts (`StrictHostKeyChecking=yes`)                 |
-| `ANSIBLE_ACTIVE_TAG`        | Variable | Pinned active baseline release tag (`ansible-vX.Y.Z`) used by `ansible-drift.yml`      |
-| `ANSIBLE_AUTO_HEAL_ENABLED` | Variable | Set to `true` to allow `safe_heal` auto-remediation on drift (defaults to detect-only) |
+| Name                        | Kind     | Purpose                                                                                                     |
+| --------------------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
+| `PVE_API_URL`               | Variable | Proxmox API endpoint (`https://<pve-host>:8006`)                                                            |
+| `PVE_API_USER`              | Variable | Read-only inventory user (e.g. `ansible-inv@pve`)                                                           |
+| `PVE_API_TOKEN_ID`          | Secret   | Token ID with `VM.Audit` only                                                                               |
+| `PVE_API_TOKEN_SECRET`      | Secret   | Token secret for dynamic inventory                                                                          |
+| `ANSIBLE_PVE_SSH_KEY`       | Secret   | SSH private key for `pct exec` on PVE hosts                                                                 |
+| `ANSIBLE_PVE_KNOWN_HOSTS`   | Secret   | Pinned `known_hosts` lines for PVE hosts (`StrictHostKeyChecking=yes`)                                      |
+| `ANSIBLE_ACTIVE_TAG`        | Variable | Pinned active baseline release tag (`ansible-vX.Y.Z`) used by `ansible-drift.yml` & `compose-preflight.yml` |
+| `ANSIBLE_VARS_TOKEN`        | Secret   | Optional fine-grained PAT (`Variables: Read and write`) to auto-update `ANSIBLE_ACTIVE_TAG` after apply     |
+| `ANSIBLE_AUTO_HEAL_ENABLED` | Variable | Set to `true` to allow `safe_heal` auto-remediation on drift (defaults to detect-only)                      |
 
 ## papita-ssm-sync
 
