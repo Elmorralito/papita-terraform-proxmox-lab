@@ -11,7 +11,7 @@ Manages:
   access keys are created out-of-band and stored only in GitHub Environments).
   `papita-tf-state` can also read the SecureString parameters under
   `/papita/lab/cloud-backup/` for TrueNAS Cloud Backup.
-- `papita-eso` (K8s External Secrets; leave in place until P5).
+- *(Removed in P5: `papita-eso` for retired K8s External Secrets Operator.)*
 - Path-scoped Compose `ssm-sync` users (H3). Keys are created out-of-band and
   seeded onto guests; they never appear in Git or Terraform state outputs.
 
