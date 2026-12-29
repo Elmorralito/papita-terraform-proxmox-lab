@@ -52,7 +52,7 @@ module "hatchet_firewall" {
   attach = local.attach
   guests = {
     hatchet = {
-      node_name    = local.lab.entry_node
+      node_name    = "pve-004"
       container_id = local.guest.vmid
       group        = "hatchet"
     }

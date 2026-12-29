@@ -65,7 +65,7 @@ clients:
       hostname: smm
       vmid: 263
       ipv4: 172.16.20.63
-      node: pve-002
+      node: pve-003
       guest_template: papita-compose-guest-0.1.1
       cores: 2
       memory_mb: 2048
