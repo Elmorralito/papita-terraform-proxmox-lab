@@ -12,11 +12,11 @@
 #   snapshot replica datasets: usb_snapshots/core-components,
 #     usb_snapshots/main_data_storage,
 #     usb_snapshots/main_data_storage/logs
-#   child datasets kept on main: logs, k8s-csi, pve
+#   child datasets kept on main: logs, pve
 #   retired main media datasets: ct-templates, oci-images
 #   NFS shares 5 and 8 still export the main_data_storage paths
 #   NFS shares 9-11 export the USB CT, OCI, and ISO datasets
-#   k8s-csi is not replicated; Kubernetes is being decommissioned
+#   retired K8s dataset: main_data_storage/k8s-csi (removed via moved+removed)
 # Apply only after a human reviews the Terraformer PR plan and comments apply.
 # Shares 6-7 are deleted. force_destroy is recorded on the old main CT and
 # OCI datasets, so this change destroys those two datasets.
@@ -229,7 +229,7 @@ moved {
 removed {
   from = truenas_dataset.k8s_csi_retired
   lifecycle {
-    destroy = false
+    destroy = true
   }
 }
 
