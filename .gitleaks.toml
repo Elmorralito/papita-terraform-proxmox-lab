@@ -18,5 +18,4 @@ paths = [
   '''(^|/)\.terraform\.lock\.hcl$''',
   '''(^|/)uv\.lock$''',
   # curl -u "${TAILSCALE_API_KEY}:" — env var, not a committed secret
-  '''stacks/aws-edge/policy/merge-service-channel-acl\.sh$''',
 ]

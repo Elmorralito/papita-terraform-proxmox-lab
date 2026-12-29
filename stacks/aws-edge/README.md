@@ -33,7 +33,7 @@ One CloudFront distribution + one wildcard cert + one relay serve **all** apps u
 
 ## Security checklist (service channel)
 
-1. Merge [`policy/tailscale-service-channel.hujson`](policy/tailscale-service-channel.hujson) — grant is **only** `tag:aws-edge → tag:k8s-public-gw:tcp/443`.
+1. Apply the service-channel ACL grant out-of-band in the Tailscale Admin Console (allow only the relay tag to reach the edge gateway tag on `tcp/443`).
 2. Cluster manifests: [`../k8s-ha/addons/edge/`](../k8s-ha/addons/edge/) (origin-verify header + Cognito OIDC + rate limit).
 3. Rotate `origin_verify_secret` whenever it may have leaked; keep CloudFront and k8s Secret in lockstep.
 4. Relay uses `tag:aws-edge` only after ACL `tagOwners` includes it (pilot: applied).
