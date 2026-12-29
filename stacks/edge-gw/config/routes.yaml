@@ -1,5 +1,5 @@
-# P1b Caddy routes. Backends stay on the Envoy public gateway until the relay window.
-# Hostnames match live K8s HTTPRoutes. Do not add CT-PREPROD.
+# Edge Caddy routes (post-K8s Compose-on-PVE).
 routes:
   - host: piggies.agroinversionesrbsas.com
     exposure: public
+    upstream: http://172.16.20.64:3000
