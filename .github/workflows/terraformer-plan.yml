@@ -79,7 +79,8 @@ jobs:
     needs: [resolve]
     if: needs.resolve.outputs.count != '0'
     environment: ${{ (github.event_name == 'pull_request' && matrix.mode != 'truenas') && 'papita-ci-open' || 'papita-tf-state' }}
-    runs-on: ${{ matrix.mode == 'fixture' && 'ubuntu-latest' || fromJSON('["self-hosted","papita-lab"]') }}
+    # Public repo guard: never route pull_request events to self-hosted homelab runners.
+    runs-on: ${{ (matrix.mode == 'fixture' || github.event_name == 'pull_request') && 'ubuntu-latest' || fromJSON('["self-hosted","papita-lab"]') }}
     timeout-minutes: 30
     # PR plans outside truenas mode get no state credentials and exit early. Keeping
     # them in papita-lab-tf would let them displace a pending terraformer apply,

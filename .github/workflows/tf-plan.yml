@@ -80,7 +80,8 @@ jobs:
 
   plan-hub:
     name: plan-hub (${{ matrix.id }})
-    if: inputs.mode == 'hub' && inputs.stacks_json != '[]'
+    # Public repo guard: never route pull_request events to self-hosted homelab runners.
+    if: inputs.mode == 'hub' && inputs.stacks_json != '[]' && github.event_name != 'pull_request'
     environment: ${{ github.event_name == 'pull_request' && 'papita-ci-open' || 'papita-tf-state' }}
     runs-on: [self-hosted, papita-lab]
     timeout-minutes: 25

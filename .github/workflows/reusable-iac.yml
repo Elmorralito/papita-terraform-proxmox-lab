@@ -111,8 +111,10 @@ jobs:
   iac:
     # State keys live on papita-tf-state. Pull requests use an empty environment
     # so a PR workflow cannot read or write the bucket.
+    # Public repo guard: never route pull_request events to self-hosted homelab runners.
+    if: inputs.use_fixture || github.event_name != 'pull_request'
     environment: ${{ github.event_name == 'pull_request' && 'papita-ci-open' || 'papita-tf-state' }}
-    runs-on: ${{ inputs.use_fixture && 'ubuntu-latest' || fromJSON('["self-hosted","papita-lab"]') }}
+    runs-on: ${{ (inputs.use_fixture || github.event_name == 'pull_request') && 'ubuntu-latest' || fromJSON('["self-hosted","papita-lab"]') }}
     timeout-minutes: 30
     steps:
       - name: Enforce hub-only live Terraform

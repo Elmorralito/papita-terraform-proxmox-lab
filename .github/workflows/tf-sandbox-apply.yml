@@ -50,7 +50,8 @@ concurrency:
 jobs:
   sandbox:
     name: sandbox (${{ matrix.id }})
-    if: inputs.stacks_json != '[]'
+    # Public repo guard: never route pull_request / pull_request_target to self-hosted homelab runners.
+    if: inputs.stacks_json != '[]' && github.event_name != 'pull_request' && github.event_name != 'pull_request_target'
     environment: ${{ github.event_name == 'pull_request' && 'papita-ci-open' || 'papita-tf-state' }}
     runs-on: [self-hosted, papita-lab]
     timeout-minutes: 45
