@@ -212,6 +212,17 @@
         - /run/papita
       tags: [safe_heal]
 
+    - name: Assert Compose app registry_prefix is non-empty
+      ansible.builtin.assert:
+        that:
+          - item.registry_prefix is defined
+          - (item.registry_prefix | string | trim) is match('^[a-z0-9][a-z0-9.-]+(/[a-z0-9._-]+)*/$')
+        fail_msg: "registry_prefix must be a valid slash-terminated registry prefix for {{ item.client_id }}.{{ item.env }}"
+      loop: "{{ papita_guest_matches }}"
+      loop_control:
+        label: "{{ item.client_id }}.{{ item.env }}"
+      tags: [safe_heal]
+
     - name: Write Compose app allowlist from registry
       ansible.builtin.copy:
         dest: "/etc/papita/compose-apps.d/{{ item.client_id }}.{{ item.env }}"
@@ -219,7 +230,7 @@
         group: root
         mode: "0600"
         content: |
-          registry_prefix=
+          registry_prefix={{ item.registry_prefix | trim }}
       loop: "{{ papita_guest_matches }}"
       loop_control:
         label: "{{ item.client_id }}.{{ item.env }}"
@@ -277,7 +288,7 @@
     - name: Log root Docker daemon into ghcr.io when GHCR_READ_TOKEN is set
       ansible.builtin.shell: |
         set -euo pipefail
-        printf '%s' "" | docker login ghcr.io -u "" --password-stdin
+        printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
       args:
         executable: /bin/bash
       environment:

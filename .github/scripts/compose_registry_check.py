@@ -224,6 +224,7 @@ def _client_entry(**overrides: Any) -> dict[str, Any]:
             }
         ],
         "secrets_prefix": "/papita/lab/save-ma-money/prod",
+        "registry_prefix": "ghcr.io/elmorralito/",
         "power": "daytime",
     }
     guest_over = overrides.pop("guest", None)
@@ -279,6 +280,14 @@ def self_test() -> None:
     cases: list[tuple[str, dict[str, Any], bool]] = [
         ("empty-ok", reserved_doc, True),
         ("one-entry-ok", one, True),
+        (
+            "empty-registry-prefix",
+            {
+                **reserved_doc,
+                "clients": {"save-ma-money-prod": _client_entry(registry_prefix="")},
+            },
+            False,
+        ),
         ("dup-vmid", dup_vmid, False),
         (
             "dup-ip-reserved",

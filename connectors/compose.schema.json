@@ -121,6 +121,7 @@
         "exposure",
         "ingress",
         "secrets_prefix",
+        "registry_prefix",
         "power"
       ],
       "properties": {
@@ -154,7 +155,10 @@
           "pattern": "^/papita/lab/[a-z][a-z0-9-]{1,62}/(lab|staging|prod)$"
         },
         "power": { "enum": ["core", "daytime", "on-demand"] },
-        "registry_prefix": { "type": "string", "minLength": 1 }
+        "registry_prefix": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]+(/[a-z0-9._-]+)*/$"
+        }
       }
     }
   }
