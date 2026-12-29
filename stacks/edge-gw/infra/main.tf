@@ -50,7 +50,7 @@ module "edge_firewall" {
   attach = local.attach
   guests = {
     for name, guest in local.edges : name => {
-      node_name    = local.lab.entry_node
+      node_name    = name == "edge-b" ? "pve-003" : local.lab.entry_node
       container_id = guest.vmid
       group        = "edge"
     }
