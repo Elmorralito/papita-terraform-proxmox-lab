@@ -45,7 +45,6 @@ output "unmanaged" {
     "pool root datasets",
     "apps scrutiny and tailscale",
     "disks and USB topology",
-    "k8s-csi (left on main_data_storage; Kubernetes decommission)",
     "retirement of leftover main_data_storage CT/OCI datasets after PVE remount",
     "PVE NFS storage IDs and remount onto USB exports",
     "guest disk moves onto main_data_storage/pve and retirement of the pool root export",
