@@ -1,9 +1,13 @@
 ---
-# Temporarily disabled: GitHub Code Scanning / Action permissions unavailable on this plan.
-# Re-enable pull_request / push / schedule triggers when Code Scanning is available.
 name: Trivy Security Scan
 
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
   workflow_dispatch:
 
 concurrency:
