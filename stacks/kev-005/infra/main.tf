@@ -41,7 +41,6 @@ module "kev_ct" {
   ipv4_address = var.ipv4_address
   ipv4_gateway = local.lab.network.lan_gateway
   dns_servers  = [local.lab.network.lan_gateway]
-  firewall     = true
   manage       = var.manage
   ostemplate   = var.ostemplate
   cores        = var.cores
