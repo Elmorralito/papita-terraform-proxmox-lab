@@ -37,38 +37,6 @@ stacks:
       - stacks/misc-core/
       - modules/misc-core/
 
-  k8s-ha:
-    client_id: k8s-ha
-    working_directory: stacks/k8s-ha/infra
-    manifest: stacks/k8s-ha/.papita/iac.yaml
-    kind: spoke
-    fixture: true
-    live: true
-    hub_plan: false
-    apply_on_main: false
-    sandbox_apply_on_pr: false
-    paths:
-      - stacks/k8s-ha/
-      - modules/k8s-api-lb/
-      - modules/k8s-control-plane/
-      - modules/k8s-worker-pool/
-      - modules/cluster-facts/
-
-  k8s-monitor:
-    client_id: k8s-monitor
-    working_directory: stacks/k8s-monitor/infra
-    manifest: stacks/k8s-monitor/.papita/iac.yaml
-    kind: spoke
-    fixture: true
-    live: true
-    hub_plan: false
-    apply_on_main: false
-    sandbox_apply_on_pr: false
-    paths:
-      - stacks/k8s-monitor/
-      - modules/k8s-monitor/
-      - modules/lxc-guest/
-
   aws-bootstrap:
     working_directory: stacks/aws-bootstrap/infra
     kind: hub
