@@ -19,6 +19,14 @@
     papita_reconcile_path: /usr/local/sbin/papita-compose-reconcile.sh
     papita_daemon_json: /etc/docker/daemon.json
     papita_locale: en_US.UTF-8
+    papita_registry_path: "{{ playbook_dir }}/../../connectors/compose.clients.registry.yaml"
+    papita_runner_user: runner
+    papita_runner_pubkey: "{{ lookup('env', 'PAPITA_RUNNER_PUBKEY') }}"
+    papita_ghcr_user: "{{ lookup('env', 'GHCR_USER') | default('Elmorralito', true) }}"
+    papita_ghcr_token: "{{ lookup('env', 'GHCR_READ_TOKEN') }}"
+    papita_apt_env:
+      DEBIAN_FRONTEND: noninteractive
+      NEEDRESTART_MODE: a
   tasks:
     - name: Require Debian 13
       ansible.builtin.assert:
@@ -34,6 +42,7 @@
         state: present
         update_cache: false
       loop: "{{ papita_docker_packages }}"
+      environment: "{{ papita_apt_env }}"
       tags: [docker_runtime]
 
     - name: Install Docker daemon defaults
@@ -123,6 +132,7 @@
         update_cache: false
       loop: "{{ papita_guest_packages }}"
       register: papita_guest_pkgs
+      environment: "{{ papita_apt_env }}"
       tags: [safe_heal]
 
     # Check mode cannot query units that the package task above would install.
@@ -162,6 +172,150 @@
         enabled: true
         daemon_reload: "{{ papita_ssm_unit.changed }}"
       when: not (ansible_check_mode and papita_ssm_unit.changed)
+      tags: [safe_heal]
+
+    - name: Install sudo noninteractively
+      ansible.builtin.apt:
+        name: sudo
+        state: present
+        update_cache: false
+      environment: "{{ papita_apt_env }}"
+      tags: [safe_heal]
+
+    - name: Load Compose clients registry (single source of truth)
+      ansible.builtin.include_vars:
+        file: "{{ papita_registry_path }}"
+        name: papita_registry
+      delegate_to: localhost
+      tags: [safe_heal]
+
+    - name: Match guest entry in Compose clients registry
+      ansible.builtin.set_fact:
+        papita_guest_matches: >-
+          {{
+            (papita_registry.clients | default({})).values()
+            | selectattr('guest.hostname', 'equalto', ansible_hostname)
+            | list
+          }}
+      tags: [safe_heal]
+
+    - name: Ensure Compose reconcile directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - /etc/papita/compose-apps.d
+        - /srv/papita
+        - /run/papita
+      tags: [safe_heal]
+
+    - name: Write Compose app allowlist from registry
+      ansible.builtin.copy:
+        dest: "/etc/papita/compose-apps.d/{{ item.client_id }}.{{ item.env }}"
+        owner: root
+        group: root
+        mode: "0600"
+        content: |
+          registry_prefix=
+      loop: "{{ papita_guest_matches }}"
+      loop_control:
+        label: "{{ item.client_id }}.{{ item.env }}"
+      tags: [safe_heal]
+
+    - name: Ensure runner deploy user exists
+      ansible.builtin.user:
+        name: "{{ papita_runner_user }}"
+        shell: /bin/sh
+        create_home: true
+        state: present
+      tags: [safe_heal]
+
+    - name: Ensure runner .ssh directory exists
+      ansible.builtin.file:
+        path: "/home/{{ papita_runner_user }}/.ssh"
+        state: directory
+        owner: "{{ papita_runner_user }}"
+        group: "{{ papita_runner_user }}"
+        mode: "0700"
+      tags: [safe_heal]
+
+    - name: Install papita-ssh-reconcile ForceCommand wrapper
+      ansible.builtin.copy:
+        src: files/papita-ssh-reconcile
+        dest: /usr/local/sbin/papita-ssh-reconcile
+        owner: root
+        group: root
+        mode: "0755"
+      tags: [safe_heal]
+
+    - name: Allow runner passwordless sudo for papita-ssh-reconcile only
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/papita-runner
+        owner: root
+        group: root
+        mode: "0440"
+        validate: "/usr/sbin/visudo -cf %s"
+        content: |
+          Defaults:{{ papita_runner_user }} env_keep += "SSH_ORIGINAL_COMMAND"
+          {{ papita_runner_user }} ALL=(root) NOPASSWD: /usr/local/sbin/papita-ssh-reconcile
+      tags: [safe_heal]
+
+    - name: Configure runner authorized_keys when PAPITA_RUNNER_PUBKEY is set
+      ansible.builtin.copy:
+        dest: "/home/{{ papita_runner_user }}/.ssh/authorized_keys"
+        owner: "{{ papita_runner_user }}"
+        group: "{{ papita_runner_user }}"
+        mode: "0600"
+        content: |
+          command="sudo -n /usr/local/sbin/papita-ssh-reconcile",restrict {{ papita_runner_pubkey }}
+      when: papita_runner_pubkey | length > 0
+      tags: [safe_heal]
+
+    - name: Log root Docker daemon into ghcr.io when GHCR_READ_TOKEN is set
+      ansible.builtin.shell: |
+        set -euo pipefail
+        printf '%s' "" | docker login ghcr.io -u "" --password-stdin
+      args:
+        executable: /bin/bash
+      environment:
+        GHCR_USER: "{{ papita_ghcr_user }}"
+        GHCR_TOKEN: "{{ papita_ghcr_token }}"
+      no_log: true
+      changed_when: false
+      when:
+        - papita_ghcr_token | length > 0
+        - not ansible_check_mode
+      tags: [safe_heal]
+
+    - name: Check rendered SSM secret files when ssm-sync.env exists
+      ansible.builtin.stat:
+        path: /etc/papita/ssm-sync.env
+      register: papita_ssm_env_stat
+      tags: [safe_heal]
+
+    - name: Find rendered files in /run/papita-secrets
+      ansible.builtin.find:
+        paths: /run/papita-secrets
+        patterns: "*.env"
+      register: papita_rendered_secrets
+      when:
+        - papita_ssm_env_stat.stat.exists
+        - not ansible_check_mode
+      tags: [safe_heal]
+
+    - name: Warn when ssm-sync.env exists but zero secret files were rendered
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: /etc/papita/ssm-sync.env exists on {{ ansible_hostname }}
+          but /run/papita-secrets has 0 *.env files. Seed SSM parameters before
+          running Compose deploy.
+      when:
+        - papita_ssm_env_stat.stat.exists
+        - not ansible_check_mode
+        - (papita_rendered_secrets.matched | default(0)) == 0
       tags: [safe_heal]
 
     - name: Stamp deployed baseline release tag
