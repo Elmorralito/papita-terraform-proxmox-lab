@@ -1,32 +1,23 @@
 ---
-# Read-only placement, anti-affinity, and memory-headroom audit across all PVE nodes.
+# Read-only placement, anti-affinity, and resource-efficiency audit across all PVE nodes.
 # Does NOT move guests or modify HA rules (Terraform owns placement and HA affinity).
 #
 # Usage:
 #   PVE_API_URL=https://pve-cluster-endpoint.tailf1ad0d.ts.net:8006 \
-#   PVE_API_USER=svcpve@pve PVE_API_TOKEN_ID=... PVE_API_TOKEN_SECRET=... \
+#   PVE_API_USER=svcpve@pve PVE_API_TOKEN_ID=<id> PVE_API_TOKEN_SECRET=<secret> \
 #   ansible-playbook ansible/compose-guest/check-placement.yml
-- name: Audit Proxmox guest placement and node balance
+- name: Audit Proxmox guest placement and resource efficiency
   hosts: localhost
   connection: local
   gather_facts: false
   vars:
     pve_api_url: "{{ lookup('env', 'PVE_API_URL') | regex_replace('/$', '') }}"
+    pve_api_user: "{{ lookup('env', 'PVE_API_USER') }}"
+    # Strip accidental user! prefix if present so token header is always user!id=secret.
+    pve_api_token_id: "{{ lookup('env', 'PVE_API_TOKEN_ID') | regex_replace('^[^!]+!', '') }}"
     pve_auth_header: >-
-      PVEAPIToken={{ lookup('env', 'PVE_API_USER') }}!{{ lookup('env', 'PVE_API_TOKEN_ID') }}={{ lookup('env', 'PVE_API_TOKEN_SECRET') }}
+      PVEAPIToken={{ pve_api_user }}!{{ pve_api_token_id }}={{ lookup('env', 'PVE_API_TOKEN_SECRET') }}
     pve_validate_certs: "{{ (lookup('env', 'PVE_VERIFY_SSL') | default('true', true)) | bool }}"
-    # Pairs that must not share the same PVE node.
-    anti_affinity_pairs:
-      - name: edge-ha-peers
-        guests: [edge-a, edge-b]
-      - name: compose-prod-apps
-        guests: [smm, piggies-prod]
-    # Hard role pins (guest name -> expected node).
-    role_pins:
-      misc-core-postgres: pve-001
-      kev-005: pve-005
-    # Warn/fail threshold for actual used RAM ratio per online node.
-    max_node_mem_ratio: 0.75
     fail_on_violations: true
 
   tasks:
@@ -34,87 +25,72 @@
       ansible.builtin.assert:
         that:
           - pve_api_url | length > 0
-          - lookup('env', 'PVE_API_USER') | length > 0
-          - lookup('env', 'PVE_API_TOKEN_ID') | length > 0
+          - pve_api_user | length > 0
+          - pve_api_token_id | length > 0
           - lookup('env', 'PVE_API_TOKEN_SECRET') | length > 0
         fail_msg: "Set PVE_API_URL, PVE_API_USER, PVE_API_TOKEN_ID, and PVE_API_TOKEN_SECRET."
         quiet: true
 
-    - name: Query cluster nodes (read-only)
-      ansible.builtin.uri:
-        url: "{{ pve_api_url }}/api2/json/nodes"
-        method: GET
-        headers:
-          Authorization: "{{ pve_auth_header }}"
-        validate_certs: "{{ pve_validate_certs }}"
-        return_content: true
-      no_log: true
-      register: nodes_resp
+    - name: Create temporary directory for read-only API snapshots
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: papita-placement-
+      register: audit_tmp
 
-    - name: Query cluster guests (read-only)
-      ansible.builtin.uri:
-        url: "{{ pve_api_url }}/api2/json/cluster/resources?type=vm"
-        method: GET
-        headers:
-          Authorization: "{{ pve_auth_header }}"
-        validate_certs: "{{ pve_validate_certs }}"
-        return_content: true
-      no_log: true
-      register: guests_resp
+    - name: Fetch cluster snapshots and run placement efficiency audit
+      block:
+        - name: Query cluster nodes (read-only)
+          ansible.builtin.uri:
+            url: "{{ pve_api_url }}/api2/json/nodes"
+            method: GET
+            timeout: 15
+            headers:
+              Authorization: "{{ pve_auth_header }}"
+            validate_certs: "{{ pve_validate_certs }}"
+            dest: "{{ audit_tmp.path }}/nodes.json"
+          no_log: true
 
-    - name: Evaluate anti-affinity, role pins, and RAM headroom
-      ansible.builtin.set_fact:
-        guest_nodes: >-
-          {{ dict(guests_resp.json.data
-             | selectattr('status', 'equalto', 'running')
-             | map(attribute='name')
-             | zip(guests_resp.json.data
-                   | selectattr('status', 'equalto', 'running')
-                   | map(attribute='node'))) }}
-        violations: []
+        - name: Query cluster guests (read-only)
+          ansible.builtin.uri:
+            url: "{{ pve_api_url }}/api2/json/cluster/resources?type=vm"
+            method: GET
+            timeout: 15
+            headers:
+              Authorization: "{{ pve_auth_header }}"
+            validate_certs: "{{ pve_validate_certs }}"
+            dest: "{{ audit_tmp.path }}/guests.json"
+          no_log: true
 
-    - name: Check anti-affinity pairs
-      ansible.builtin.set_fact:
-        violations: >-
-          {{ violations + ['anti-affinity violation (' ~ item.name ~ '): '
-             ~ item.guests[0] ~ ' and ' ~ item.guests[1]
-             ~ ' are both on ' ~ guest_nodes[item.guests[0]]] }}
-      loop: "{{ anti_affinity_pairs }}"
-      when:
-        - item.guests[0] in guest_nodes
-        - item.guests[1] in guest_nodes
-        - guest_nodes[item.guests[0]] == guest_nodes[item.guests[1]]
+        - name: Evaluate anti-affinity, allocation ratios, skew, and rebalance plan
+          ansible.builtin.command:
+            argv:
+              - python3
+              - "{{ playbook_dir }}/scripts/placement_audit.py"
+              - --nodes-file
+              - "{{ audit_tmp.path }}/nodes.json"
+              - --guests-file
+              - "{{ audit_tmp.path }}/guests.json"
+          changed_when: false
+          register: audit_cmd
 
-    - name: Check role pins
-      ansible.builtin.set_fact:
-        violations: >-
-          {{ violations + ['role-pin violation: ' ~ item.key
-             ~ ' is on ' ~ guest_nodes[item.key]
-             ~ ', expected ' ~ item.value] }}
-      loop: "{{ role_pins | dict2items }}"
-      when:
-        - item.key in guest_nodes
-        - guest_nodes[item.key] != item.value
+        - name: Parse placement audit report
+          ansible.builtin.set_fact:
+            placement_report: "{{ audit_cmd.stdout | from_json }}"
 
-    - name: Check online node memory headroom
-      ansible.builtin.set_fact:
-        violations: >-
-          {{ violations + ['memory-ratio violation: ' ~ item.node
-             ~ ' is at ' ~ ((100 * item.mem / item.maxmem) | round(1)) ~ '% RAM'] }}
-      loop: "{{ nodes_resp.json.data | selectattr('status', 'equalto', 'online') | list }}"
-      when:
-        - item.maxmem | default(0) | int > 0
-        - (item.mem | float / item.maxmem | float) > max_node_mem_ratio
+        - name: Print placement and efficiency report
+          ansible.builtin.debug:
+            var: placement_report
 
-    - name: Report placement audit summary
-      ansible.builtin.debug:
-        msg:
-          running_guests: "{{ guest_nodes }}"
-          violations: "{{ violations }}"
-
-    - name: Fail when placement violations are found
-      ansible.builtin.assert:
-        that:
-          - violations | length == 0
-        fail_msg: "Placement violations detected: {{ violations | join('; ') }}"
-      when: fail_on_violations | bool
+        - name: Fail when placement or efficiency violations exist
+          ansible.builtin.assert:
+            that:
+              - placement_report.ok | bool
+            fail_msg: >-
+              Placement violations: {{ placement_report.violations | join('; ') }}.
+              Suggested moves: {{ placement_report.recommended_moves }}.
+          when: fail_on_violations | bool
+      always:
+        - name: Clean up temporary snapshot directory
+          ansible.builtin.file:
+            path: "{{ audit_tmp.path }}"
+            state: absent
