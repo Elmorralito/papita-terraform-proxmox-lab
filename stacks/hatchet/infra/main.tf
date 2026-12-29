@@ -34,7 +34,7 @@ module "hatchet" {
   guest_template = local.guest_template
   vmid           = local.guest.vmid
   name           = local.guest.hostname
-  node           = local.lab.entry_node
+  node           = "pve-004"
   bridge         = local.lab.network.bridges.lan.name
   storage        = "local-lvm"
   disk_gb        = 32

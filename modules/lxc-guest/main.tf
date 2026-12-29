@@ -317,7 +317,9 @@ resource "proxmox_virtual_environment_container" "guest" {
     # Proxmox allows keyctl changes only for root@pam. Terraform creates with
     # keyctl unset; a later root enable must not show up as drift the API token
     # cannot revert. Nesting stays tracked.
-    ignore_changes = [features[0].keyctl]
+    # Proxmox HA owns runtime node placement after creation; changing node_name
+    # must not force destroy/recreate on live-migrated or failed-over CTs.
+    ignore_changes = [features[0].keyctl, node_name]
   }
 }
 
