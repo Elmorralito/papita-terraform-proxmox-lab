@@ -1,0 +1,53 @@
+---
+# Sync /etc/caddy/Caddyfile on edge-a (CT 260) and edge-b (CT 261) from
+# stacks/edge-gw/config/routes.yaml and reload Caddy on changes.
+#
+# Run from repo root with:
+#   COMPOSE_MANAGED_VMIDS=260,261 ansible-playbook \
+#     -i ansible/compose-guest/inventory/pve.proxmox.yml \
+#     ansible/edge-gw/sync-caddy.yml
+- name: Sync Caddy routes on edge-gw guests
+  hosts: compose_guests
+  gather_facts: false
+  become: false
+  serial: 1
+
+  vars:
+    routes_file: "{{ playbook_dir }}/../../stacks/edge-gw/config/routes.yaml"
+    edge_routes: "{{ (lookup('file', routes_file) | from_yaml).routes }}"
+    edge_apex: "{{ edge_routes[0].host.split('.')[1:] | join('.') }}"
+
+  tasks:
+    - name: Verify routes.yaml declares explicit upstreams
+      ansible.builtin.assert:
+        that:
+          - edge_routes | length > 0
+          - item.host is defined
+          - item.upstream is defined
+          - item.upstream is match('^https?://')
+        fail_msg: "Each route in stacks/edge-gw/config/routes.yaml must define host and http(s):// upstream."
+      loop: "{{ edge_routes }}"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Render and validate /etc/caddy/Caddyfile
+      ansible.builtin.template:
+        src: templates/Caddyfile.j2
+        dest: /etc/caddy/Caddyfile
+        owner: root
+        group: root
+        mode: "0644"
+        validate: "caddy validate --config %s --adapter caddyfile"
+      notify: Reload caddy
+
+    - name: Ensure caddy service is enabled and running
+      ansible.builtin.systemd_service:
+        name: caddy
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Reload caddy
+      ansible.builtin.systemd_service:
+        name: caddy
+        state: reloaded
