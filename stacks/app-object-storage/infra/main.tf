@@ -36,6 +36,7 @@ resource "aws_s3_bucket_versioning" "documents" {
   }
 }
 
+# trivy:ignore:AVD-AWS-0132 SSE-S3 (AES256) with bucket key is intentional to avoid $1/mo CMK cost
 resource "aws_s3_bucket_server_side_encryption_configuration" "documents" {
   bucket = aws_s3_bucket.documents.id
 

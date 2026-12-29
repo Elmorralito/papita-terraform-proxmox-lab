@@ -67,7 +67,7 @@ Configure repository or environment secrets (not in git):
 | Secret                                                          | Use                                                                            |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `AWS_TF_STATE_ACCESS_KEY_ID` / `AWS_TF_STATE_SECRET_ACCESS_KEY` | Environment `papita-tf-state` (not a repository secret). S3 state bucket only. |
-| `PROXMOX_VE_ENDPOINT`                                           | e.g. `https://100.64.0.101:8006/`                                           |
+| `PROXMOX_VE_ENDPOINT`                                           | e.g. `https://100.64.0.101:8006/`                                              |
 | `PROXMOX_VE_API_TOKEN`                                          | `user@realm!token=secret`                                                      |
 | `PROXMOX_VE_INSECURE`                                           | `true` until cert matches Tailscale IP                                         |
 | `PROXMOX_SSH_PRIVATE_KEY`                                       | PEM for snippet SSH (optional if runner-owned `~/.ssh/id_ed25519` is readable) |
