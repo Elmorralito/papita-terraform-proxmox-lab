@@ -51,7 +51,7 @@ module "monitor" {
   lan_cidr     = local.lab.network.lan_cidr
   ipv4_address = local.guest_ipv4
   dns_servers  = [local.lab.network.lan_gateway]
-  manage       = var.manage
+  manage       = var.manage && false # P5 decommission
   ostemplate   = var.ostemplate
   cores        = var.cores
   memory_mb    = var.memory_mb

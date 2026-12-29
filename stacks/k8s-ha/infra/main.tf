@@ -157,7 +157,7 @@ locals {
 module "api_lb" {
   source = "../../../modules/k8s-api-lb"
 
-  manage              = var.manage
+  manage              = var.manage && false # P5 decommission
   template_vm_id      = local.template_vm_id
   template_node       = local.template_node
   snippet_upload_node = try(local.k8s.template_node, "pve-001")
@@ -178,7 +178,7 @@ module "api_lb" {
 module "control_plane" {
   source = "../../../modules/k8s-control-plane"
 
-  manage               = var.manage
+  manage               = var.manage && false # P5 decommission
   template_vm_id       = local.template_vm_id
   template_node        = local.template_node
   snippet_upload_node  = try(local.k8s.template_node, "pve-001")
@@ -205,7 +205,7 @@ module "control_plane" {
 module "workers" {
   source = "../../../modules/k8s-worker-pool"
 
-  manage               = var.manage
+  manage               = var.manage && false # P5 decommission
   template_vm_id       = local.template_vm_id
   template_node        = local.template_node
   snippet_upload_node  = try(local.k8s.template_node, "pve-001")
