@@ -284,6 +284,7 @@ locals {
     ha_nodes         = var.ha_nodes
     ha_rule          = "misc-core-ct-${var.vmid}"
     firewall         = true
+    protection       = var.protection
     unprivileged     = true
     phase            = var.manage ? "live" : "stub"
     guest_kind       = "oci-lxc"

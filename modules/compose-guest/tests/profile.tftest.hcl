@@ -50,4 +50,23 @@ run "qemu_stub_is_restart_in_place" {
     condition     = output.planned_guest.managed == false
     error_message = "qemu Compose guests stay stubbed while manage=false"
   }
+  assert {
+    condition     = output.planned_guest.protection == false
+    error_message = "protection defaults to false unless explicitly enabled"
+  }
+}
+
+run "lxc_enables_delete_protection_when_requested" {
+  command = plan
+
+  variables {
+    name       = "piggies-prod"
+    power      = "core"
+    protection = true
+  }
+
+  assert {
+    condition     = output.planned_guest.protection == true
+    error_message = "protection=true must propagate to planned_guest"
+  }
 }
