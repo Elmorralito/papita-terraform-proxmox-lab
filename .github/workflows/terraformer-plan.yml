@@ -76,15 +76,14 @@ jobs:
     name: terraformer plan (${{ matrix.name }})
     needs: [resolve]
     if: needs.resolve.outputs.count != '0'
-    environment: ${{ (github.event_name == 'pull_request' && matrix.mode != 'truenas') && 'papita-ci-open' || 'papita-tf-state' }}
+    environment: ${{ github.event_name == 'pull_request' && 'papita-ci-open' || 'papita-tf-state' }}
     # Public repo guard: never route pull_request events to self-hosted homelab runners.
     runs-on: ${{ (matrix.mode == 'fixture' || github.event_name == 'pull_request') && 'ubuntu-latest' || fromJSON('["self-hosted","papita-lab"]') }}
     timeout-minutes: 30
-    # PR plans outside truenas mode get no state credentials and exit early. Keeping
-    # them in papita-lab-tf would let them displace a pending terraformer apply,
-    # because a concurrency group holds only one pending job.
+    # PR plans run on ubuntu-latest without S3 state credentials or LAN access to
+    # TrueNAS/PVE. Keeping them out of papita-lab-tf prevents displacing a pending apply.
     concurrency:
-      group: ${{ matrix.mode == 'fixture' && format('terraformer-fixture-{0}-{1}', github.ref, matrix.name) || (github.event_name == 'pull_request' && matrix.mode != 'truenas') && format('terraformer-pr-{0}-{1}', github.ref, matrix.name) || 'papita-lab-tf' }}
+      group: ${{ matrix.mode == 'fixture' && format('terraformer-fixture-{0}-{1}', github.ref, matrix.name) || github.event_name == 'pull_request' && format('terraformer-pr-{0}-{1}', github.ref, matrix.name) || 'papita-lab-tf' }}
       cancel-in-progress: false
     strategy:
       fail-fast: false
@@ -133,8 +132,8 @@ jobs:
           set -euo pipefail
           if [[ "$MODE" != "fixture" ]]; then
             if [[ -z "${AWS_ACCESS_KEY_ID:-}" || -z "${AWS_SECRET_ACCESS_KEY:-}" ]]; then
-              # TrueNAS import/apply needs a visible PR plan; do not skip it.
-              if [[ "${GITHUB_EVENT_NAME}" == "pull_request" && "$MODE" != "truenas" ]]; then
+              # PR plans run on ubuntu-latest without S3 state credentials or LAN access.
+              if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
                 echo "::notice::Pull requests do not receive the S3 state key. Remote Terraformer plan for ${PROJECT_NAME} is skipped."
                 echo "skipped: pull_request has no S3 state credentials" > "$GITHUB_WORKSPACE/${PROJECT_NAME}.terraformer-plan.txt"
                 exit 0
