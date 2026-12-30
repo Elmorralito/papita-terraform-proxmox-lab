@@ -7,8 +7,14 @@ variable "proxmox_api_token" {
   default   = null
 }
 
+variable "proxmox_insecure" {
+  type        = bool
+  description = "Disable TLS verification for Proxmox API (keep false; opt-in only for local self-signed endpoints)."
+  default     = false
+}
+
 provider "proxmox" {
   endpoint  = coalesce(var.proxmox_endpoint, "https://192.0.2.1:8006/")
   api_token = coalesce(var.proxmox_api_token, "ci@pve!ci=00000000-0000-0000-0000-000000000000")
-  insecure  = true
+  insecure  = var.proxmox_insecure
 }

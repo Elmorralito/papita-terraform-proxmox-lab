@@ -42,6 +42,7 @@ Thin Terraform root for the misc-core spoke → `modules/misc-core` (PostgreSQL 
 | <a name="input_postgres_oci_reference"></a> [postgres\_oci\_reference](#input\_postgres\_oci\_reference) | Pinned official postgres OCI reference. | `string` | `"docker.io/library/postgres:18"` | no |
 | <a name="input_proxmox_api_token"></a> [proxmox\_api\_token](#input\_proxmox\_api\_token) | n/a | `string` | `null` | no |
 | <a name="input_proxmox_endpoint"></a> [proxmox\_endpoint](#input\_proxmox\_endpoint) | n/a | `string` | `null` | no |
+| <a name="input_proxmox_insecure"></a> [proxmox\_insecure](#input\_proxmox\_insecure) | Disable TLS verification for Proxmox API (keep false; opt-in only for local self-signed endpoints). | `bool` | `false` | no |
 | <a name="input_sandbox_pr"></a> [sandbox\_pr](#input\_sandbox\_pr) | When set (CI PR sandbox), isolate guests from production: unique name/VMID/IP<br/>and small disks (8G/8G). Null means production defaults (VMID 230, 16G/128G).<br/>Sandbox VMIDs use band 850–899; never overlap production 230. | `number` | `null` | no |
 | <a name="input_sandbox_vmid"></a> [sandbox\_vmid](#input\_sandbox\_vmid) | Optional explicit sandbox VMID (850–899). CI preflight sets this after a free-slot check. | `number` | `null` | no |
 | <a name="input_use_fixture"></a> [use\_fixture](#input\_use\_fixture) | Use spoke\_contract.fixture.json instead of AWS S3 remote state. | `bool` | `true` | no |

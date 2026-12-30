@@ -87,7 +87,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_TF_STATE_SECRET_ACCESS_KEY }}
           PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
           PROXMOX_VE_ENDPOINT: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
-          PROXMOX_VE_INSECURE: "true"
+          PROXMOX_VE_INSECURE: "false"
           TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
           TF_VAR_proxmox_endpoint: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
           PR_NUMBER: ${{ inputs.pr_number }}
@@ -111,7 +111,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_TF_STATE_SECRET_ACCESS_KEY }}
           PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
           PROXMOX_VE_ENDPOINT: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
-          PROXMOX_VE_INSECURE: "true"
+          PROXMOX_VE_INSECURE: "false"
           TF_VAR_proxmox_api_token: ${{ secrets.PROXMOX_VE_API_TOKEN }}
           TF_VAR_proxmox_endpoint: ${{ env.PAPITA_PROXMOX_ENDPOINT || secrets.PROXMOX_VE_ENDPOINT }}
           PR_NUMBER: ${{ inputs.pr_number }}
