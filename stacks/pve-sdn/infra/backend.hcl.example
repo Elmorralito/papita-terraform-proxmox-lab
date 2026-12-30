@@ -1,0 +1,11 @@
+# Live AWS S3 state for pve-sdn (P2c EVPN overlay).
+# Fixture mode: terraform init -backend=false (ignores this).
+# Live: cp backend.hcl.example backend.hcl && terraform init -backend-config=backend.hcl
+# Credentials come from the environment (AWS_PROFILE locally, GitHub Actions secrets in CI).
+# Never commit access keys.
+
+bucket       = "papita-project-tfstate-946033678981-us-east-2-an"
+key          = "clients/pve-sdn/lab/terraform.tfstate"
+region       = "us-east-2"
+encrypt      = true
+use_lockfile = true

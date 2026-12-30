@@ -20,6 +20,7 @@
 | ---- | ------ | ------- |
 | <a name="module_cluster_facts"></a> [cluster\_facts](#module\_cluster\_facts) | ../../../modules/cluster-facts | n/a |
 | <a name="module_kev_ct"></a> [kev\_ct](#module\_kev\_ct) | ../../../modules/lxc-guest | n/a |
+| <a name="module_kev_firewall"></a> [kev\_firewall](#module\_kev\_firewall) | ../../../modules/pve-guest-firewall | n/a |
 
 ## Resources
 

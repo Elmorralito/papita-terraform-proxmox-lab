@@ -1,0 +1,22 @@
+apiVersion: papita.izkolabs/v1
+kind: WorkloadRequest
+metadata:
+  client_id: pve-sdn
+  env: lab
+spec:
+  hub_ref: Elmorralito/papita-terraform-proxmox-lab@main
+  assets:
+    - type: lxc_guest
+      name: pve-sdn-stub
+      # Placeholder only. This stack creates PVE SDN EVPN zones/VNets, not a guest.
+      # Terraform ignores this VMID; the schema still requires one lxc/qemu asset.
+      vmid: 257
+      cores: 1
+      memory_mb: 512
+      disk_gb: 8
+      storage: local-lvm
+      bridge: default
+      tags:
+        - papita
+        - sdn
+        - p2c

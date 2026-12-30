@@ -51,6 +51,20 @@ module "kev_ct" {
   description  = "Kev-0.8B System One API on GTX 1050 CUDA (pve-005, :8009). GPU bind mounts live in /etc/pve/lxc/234.conf."
 }
 
+module "kev_firewall" {
+  source = "../../../modules/pve-guest-firewall"
+
+  manage = var.manage
+  attach = true
+  guests = {
+    kev-005 = {
+      node_name    = var.node
+      container_id = 234
+      group        = "kev-lab"
+    }
+  }
+}
+
 output "cluster_name" {
   value = local.lab.cluster_name
 }
