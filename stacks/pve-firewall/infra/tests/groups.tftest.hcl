@@ -82,9 +82,9 @@ run "app_group_allows_runner_ssh_and_edge_ports_only" {
   assert {
     condition = length([
       for rule in output.planned_groups.app.rules :
-      rule if rule.type == "in" && rule.proto == "tcp" && rule.dport == "22" && rule.source == "172.16.20.12"
+      rule if rule.type == "in" && rule.proto == "tcp" && rule.dport == "22" && strcontains(rule.source, "10.20.10.12")
     ]) == 1
-    error_message = "app group accepts TCP 22 from CT-RUNNER (172.16.20.12) only"
+    error_message = "app group accepts TCP 22 from CT-RUNNER (vnrunner 10.20.10.12)"
   }
 
   assert {

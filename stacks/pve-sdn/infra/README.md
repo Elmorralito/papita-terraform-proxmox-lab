@@ -36,7 +36,7 @@ No resources.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_enable_canary_vnet"></a> [enable\_canary\_vnet](#input\_enable\_canary\_vnet) | When true, include vntest (10.20.99.0/24) for Phase 1 cross-node VXLAN/MTU validation. | `bool` | `true` | no |
+| <a name="input_enable_canary_vnet"></a> [enable\_canary\_vnet](#input\_enable\_canary\_vnet) | When true, include vntest (10.20.99.0/24) for Phase 1 cross-node VXLAN/MTU validation. | `bool` | `false` | no |
 | <a name="input_manage"></a> [manage](#input\_manage) | When true, create/update Proxmox SDN EVPN resources. Default false keeps PR plans offline. | `bool` | `false` | no |
 | <a name="input_proxmox_api_token"></a> [proxmox\_api\_token](#input\_proxmox\_api\_token) | n/a | `string` | `null` | no |
 | <a name="input_proxmox_endpoint"></a> [proxmox\_endpoint](#input\_proxmox\_endpoint) | Proxmox VE API endpoint URL (set via TF\_VAR\_proxmox\_endpoint in CI). | `string` | `null` | no |

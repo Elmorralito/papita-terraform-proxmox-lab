@@ -47,7 +47,7 @@ locals {
       alias         = "GPU lab tier (ct-234 kev-005)"
       cidr          = "10.20.40.0/24"
       gateway       = "10.20.40.1"
-      snat          = true
+      snat          = false
       isolate_ports = false
     }
   }
