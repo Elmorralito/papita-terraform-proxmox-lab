@@ -69,6 +69,20 @@ module "postgres" {
   protection                = !local.sandbox
 }
 
+module "stateful_firewall" {
+  source = "../../../modules/pve-guest-firewall"
+
+  manage = var.manage && !local.sandbox
+  attach = true
+  guests = {
+    misc-core-postgres = {
+      node_name    = local.lab.entry_node
+      container_id = local.guest_vmid
+      group        = "stateful"
+    }
+  }
+}
+
 output "cluster_name" {
   value = local.lab.cluster_name
 }

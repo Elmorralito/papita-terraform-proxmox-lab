@@ -125,6 +125,22 @@ projects:
     workflow: papita-spoke-live
     apply_requirements: [mergeable]
 
+  - name: pve-sdn
+    dir: stacks/pve-sdn/infra
+    terraform_version: v1.11.4
+    # P2c EVPN overlay: apply sets manage=true; fixture plans keep manage=false.
+    autoplan:
+      enabled: true
+      when_modified:
+        - "*.tf"
+        - ".terraform.lock.hcl"
+        - "backend.hcl.example"
+        - "../../../modules/cluster-facts/**/*.tf"
+        - "../../../modules/pve-sdn/**/*.tf"
+        - "../.papita/iac.yaml"
+    workflow: papita-spoke-live
+    apply_requirements: [mergeable]
+
   - name: aws-bootstrap
     dir: stacks/aws-bootstrap/infra
     terraform_version: v1.11.4

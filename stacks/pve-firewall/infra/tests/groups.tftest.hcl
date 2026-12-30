@@ -20,7 +20,8 @@ run "hatchet_group_is_443_from_named_sources_only" {
   assert {
     condition = alltrue([
       for rule in output.planned_groups.hatchet.rules :
-      rule.type == "in" && rule.proto == "tcp" && (rule.dport == "443" || (rule.dport == "9100" && rule.source == "172.16.20.11"))
+      rule.proto == "tcp" && (rule.dport == "443" || (rule.dport == "9100" && rule.source == "172.16.20.11"))
+      if rule.type == "in"
     ])
     error_message = "the hatchet group only accepts TCP 443 in, plus node-exporter from CT-MON"
   }
@@ -39,6 +40,7 @@ run "hatchet_group_is_443_from_named_sources_only" {
     condition = anytrue([
       for rule in output.planned_groups.hatchet.rules :
       contains(split(",", rule.source), module.cluster_facts.network.lan_gateway) && length(split(",", rule.source)) >= 2
+      if rule.type == "in" && rule.source != null
     ])
     error_message = "tailnet admins reach hatchet through the gateway and the backup subnet router"
   }
@@ -130,5 +132,20 @@ run "piggies_db_group_is_5432_from_piggies_prod_only" {
       rule.source != "172.16.0.0/16"
     ])
     error_message = "stateful group must not allow the entire /16 LAN"
+  }
+}
+
+run "non_runner_groups_block_infra_underlay_egress" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for group in ["edge", "app", "stateful", "piggies-db", "hatchet", "kev-lab"] :
+      length([
+        for rule in output.planned_groups[group].rules :
+        rule if rule.type == "out" && rule.action == "DROP" && strcontains(coalesce(rule.dest, ""), "172.16.0.236")
+      ]) == 1
+    ])
+    error_message = "Every non-runner guest group must drop outbound traffic to cluster infra underlay (PVE, QDevice, TrueNAS)"
   }
 }

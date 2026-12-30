@@ -30,6 +30,19 @@ locals {
   # modifying cluster-facts (which would select every live stack for apply).
   ct_mon    = "172.16.20.11"
   ct_runner = "172.16.20.12"
+  # Underlay cluster infrastructure (QDevice, PVE nodes, TrueNAS). Non-runner guests
+  # must never initiate connections to cluster management or storage underlay IPs.
+  infra_underlay = join(",", concat(
+    [local.lab.qdevice.host],
+    sort([for node in values(local.lab.nodes) : node.ring0_addr]),
+    [local.lab.truenas.host],
+  ))
+  deny_infra_underlay = {
+    action  = "DROP"
+    type    = "out"
+    dest    = local.infra_underlay
+    comment = "Block guest egress to PVE hosts, QDevice, and TrueNAS underlay"
+  }
   mon_scrape = {
     action  = "ACCEPT"
     type    = "in"
@@ -42,6 +55,7 @@ locals {
     edge = {
       comment = "Public or tailnet ingress on 443; VRRP between CT-EDGE-A/B"
       rules = [
+        local.deny_infra_underlay,
         {
           action  = "ACCEPT"
           type    = "in"
@@ -79,6 +93,7 @@ locals {
     app = {
       comment = "App guest: LAN DNS, CT-PG, CT-HATCHET, registry pulls, runner reconcile SSH, edge-gw ingress"
       rules = [
+        local.deny_infra_underlay,
         {
           action  = "ACCEPT"
           type    = "in"
@@ -124,6 +139,7 @@ locals {
     stateful = {
       comment = "CT-PG: Compose band and tailnet admins only"
       rules = [
+        local.deny_infra_underlay,
         {
           action  = "ACCEPT"
           type    = "in"
@@ -145,6 +161,7 @@ locals {
     "piggies-db" = {
       comment = "VM-265 dedicated Piggies prod PostgreSQL: strictly CT-264 (piggies-prod) on 5432"
       rules = [
+        local.deny_infra_underlay,
         {
           action  = "ACCEPT"
           type    = "in"
@@ -167,6 +184,7 @@ locals {
     hatchet = {
       comment = "CT-HATCHET: TLS 443 from Hatchet clients and tailnet admins only"
       rules = [
+        local.deny_infra_underlay,
         {
           action  = "ACCEPT"
           type    = "in"
@@ -202,9 +220,46 @@ locals {
         local.mon_scrape,
       ]
     }
-    runner = {
-      comment = "CT-RUNNER: SSH from CI, registry and package egress"
+    "kev-lab" = {
+      comment = "CT-234 (kev-005 GPU API): TCP 8009 from LAN/tailnet, SSH from runner/admins, no infra egress"
       rules = [
+        local.deny_infra_underlay,
+        {
+          action  = "ACCEPT"
+          type    = "in"
+          proto   = "tcp"
+          dport   = "8009"
+          source  = local.lan
+          comment = "Kev API from LAN"
+        },
+        {
+          action  = "ACCEPT"
+          type    = "in"
+          proto   = "tcp"
+          dport   = "8009"
+          source  = local.ts
+          comment = "Kev API from tailnet"
+        },
+        {
+          action  = "ACCEPT"
+          type    = "in"
+          proto   = "tcp"
+          dport   = "22"
+          source  = "${local.ct_runner},${local.tailnet_subnet_routers}"
+          comment = "SSH administration from CT-RUNNER and tailnet subnet routers"
+        },
+        local.mon_scrape,
+      ]
+    }
+    runner = {
+      comment = "CT-RUNNER: SSH from CI, Terraformer egress to PVE/TrueNAS, block QDevice"
+      rules = [
+        {
+          action  = "DROP"
+          type    = "out"
+          dest    = local.lab.qdevice.host
+          comment = "Block runner egress to Corosync QDevice"
+        },
         {
           action  = "ACCEPT"
           type    = "in"
