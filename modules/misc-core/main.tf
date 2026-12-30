@@ -219,6 +219,12 @@ variable "timeout_create" {
   default     = 3600
 }
 
+variable "protection" {
+  type        = bool
+  description = "Enable Proxmox delete/destroy protection on the PostgreSQL CT."
+  default     = false
+}
+
 locals {
   lan_prefix_len = split("/", var.lan_cidr)[1]
   guest_host     = cidrhost(var.ipv4_address, 0)
@@ -358,6 +364,7 @@ resource "proxmox_virtual_environment_container" "postgres" {
   # wait forever for "running"; HA starts the guest after oci_env_bootstrap patches env.
   started       = false
   unprivileged  = true
+  protection    = var.protection
   start_on_boot = true
 
   # Replace/destroy: BPG always Shutdown(ForceStop=true) before delete (no CT stop_on_destroy).

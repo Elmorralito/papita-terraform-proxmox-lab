@@ -199,6 +199,7 @@ No modules.
 | <a name="input_postgres_oci_reference"></a> [postgres\_oci\_reference](#input\_postgres\_oci\_reference) | OCI image reference (Docker Hub official postgres). Pin a major/minor tag. | `string` | `"docker.io/library/postgres:18"` | no |
 | <a name="input_postgres_port"></a> [postgres\_port](#input\_postgres\_port) | n/a | `number` | `5432` | no |
 | <a name="input_postgres_user"></a> [postgres\_user](#input\_postgres\_user) | POSTGRES\_USER (superuser created on first init). | `string` | `"postgres"` | no |
+| <a name="input_protection"></a> [protection](#input\_protection) | Enable Proxmox delete/destroy protection on the PostgreSQL CT. | `bool` | `false` | no |
 | <a name="input_root_disk_gb"></a> [root\_disk\_gb](#input\_root\_disk\_gb) | CT rootfs size (GiB). PGDATA lives on a separate mount. | `number` | `16` | no |
 | <a name="input_storage"></a> [storage](#input\_storage) | HA-capable shared storage for rootfs + PGDATA mount (truenas-nfs-pve). | `string` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | n/a | `list(string)` | <pre>[<br/>  "project-misc-core",<br/>  "role-postgres",<br/>  "env-lab"<br/>]</pre> | no |

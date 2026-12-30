@@ -179,6 +179,12 @@ variable "firewall" {
   default     = true
 }
 
+variable "protection" {
+  type        = bool
+  description = "Enable Proxmox delete/destroy protection on the CT."
+  default     = false
+}
+
 variable "nic_name" {
   type    = string
   default = "eth0"
@@ -209,6 +215,7 @@ locals {
     ha_nodes      = var.ha_nodes
     ha_rule       = var.ha_enabled ? "lxc-ct-${var.vmid}" : null
     firewall      = var.firewall
+    protection    = var.protection
     unprivileged  = var.unprivileged
     nesting       = var.nesting
     phase         = var.manage ? "live" : "stub"
@@ -241,13 +248,13 @@ check "gateway_required_for_static_ip" {
 resource "proxmox_virtual_environment_container" "guest" {
   count = var.manage ? 1 : 0
 
-  description  = var.description
-  tags         = sort(var.tags)
-  node_name    = var.node
-  vm_id        = var.vmid
-  started      = var.started
-  unprivileged = var.unprivileged
-
+  description   = var.description
+  tags          = sort(var.tags)
+  node_name     = var.node
+  vm_id         = var.vmid
+  started       = var.started
+  unprivileged  = var.unprivileged
+  protection    = var.protection
   start_on_boot = var.start_on_boot
 
   # BPG has no stop_on_destroy for CTs; containerDelete always Shutdown(ForceStop=true).

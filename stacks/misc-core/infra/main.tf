@@ -66,6 +66,7 @@ module "postgres" {
   data_disk_gb              = coalesce(local.guest_data_disk_gb, 128)
   backup_enabled            = !local.sandbox
   backup_storage            = local.lab.storage_ids.logs
+  protection                = !local.sandbox
 }
 
 output "cluster_name" {
