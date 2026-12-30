@@ -92,3 +92,14 @@ clients:
     guest_kind: lxc
     apply_manage: true
     prefer_apply_after_plan: false
+
+  # Dedicated isolated QEMU VM for Piggies production PostgreSQL (VMID 265).
+  piggies-db:
+    repository: Elmorralito/papita-terraform-proxmox-lab
+    env: prod
+    working_directory: stacks/piggies-db/infra
+    manifest: stacks/piggies-db/.papita/iac.yaml
+    guest_kind: qemu
+    clone_vmid: 9000
+    apply_manage: true
+    prefer_apply_after_plan: false

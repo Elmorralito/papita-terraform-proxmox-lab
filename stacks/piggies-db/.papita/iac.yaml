@@ -1,0 +1,20 @@
+apiVersion: papita.izkolabs/v1
+kind: WorkloadRequest
+metadata:
+  client_id: piggies-db
+  env: prod
+spec:
+  hub_ref: Elmorralito/papita-terraform-proxmox-lab@main
+  assets:
+    - type: qemu_guest
+      name: piggies-db
+      vmid: 265
+      cores: 4
+      memory_mb: 8192
+      disk_gb: 64
+      storage: main
+      bridge: default
+      tags:
+        - papita
+        - piggies-db
+        - role-postgres

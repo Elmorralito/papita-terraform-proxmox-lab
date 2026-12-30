@@ -118,6 +118,20 @@ stacks:
     paths:
       - stacks/edge-gw/
       - modules/compose-guest/
+
+  piggies-db:
+    client_id: piggies-db
+    working_directory: stacks/piggies-db/infra
+    manifest: stacks/piggies-db/.papita/iac.yaml
+    kind: spoke
+    fixture: true
+    live: true
+    hub_plan: false
+    apply_on_main: false
+    sandbox_apply_on_pr: false
+    paths:
+      - stacks/piggies-db/
+      - modules/qemu-guest/
       - modules/lxc-guest/
       - modules/pve-guest-firewall/
       - modules/cluster-facts/
