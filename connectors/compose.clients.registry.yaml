@@ -49,6 +49,9 @@ reserved:
     - id: hatchet
       vmid: 262
       hostname: hatchet
+    - id: piggies-db
+      vmid: 265
+      hostname: piggies-db
 
 # P1 empty guests. Both LXC on pve-002 from golden 0.1.1 (PIGGIES_PROD supersedes C5's
 # QEMU choice: no QEMU golden image exists). Hostnums continue after CT-HATCHET (.20.62).

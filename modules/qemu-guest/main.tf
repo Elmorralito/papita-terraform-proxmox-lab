@@ -171,6 +171,18 @@ variable "description" {
   default = "Managed by papita-terraform-proxmox-lab"
 }
 
+variable "firewall" {
+  type        = bool
+  description = "Enable PVE host firewall on the VM NIC."
+  default     = true
+}
+
+variable "protection" {
+  type        = bool
+  description = "Enable Proxmox delete/destroy protection on the VM."
+  default     = false
+}
+
 locals {
   static_ip = var.ipv4_address != "dhcp"
 
@@ -196,6 +208,8 @@ locals {
     ha_enabled         = var.ha_enabled
     ha_nodes           = var.ha_nodes
     ha_rule            = var.ha_enabled ? "qemu-vm-${var.vmid}" : null
+    firewall           = var.firewall
+    protection         = var.protection
     phase              = var.manage ? "live" : "stub"
   }
 }
@@ -238,6 +252,7 @@ resource "proxmox_virtual_environment_vm" "guest" {
   vm_id       = var.vmid
   started     = var.started
   on_boot     = true
+  protection  = var.protection
 
   stop_on_destroy = var.stop_on_destroy
   timeout_stop_vm = var.timeout_stop_vm
@@ -270,8 +285,9 @@ resource "proxmox_virtual_environment_vm" "guest" {
   }
 
   network_device {
-    bridge = var.bridge
-    model  = "virtio"
+    bridge   = var.bridge
+    model    = "virtio"
+    firewall = var.firewall
   }
 
   operating_system {

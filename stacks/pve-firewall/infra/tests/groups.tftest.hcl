@@ -104,3 +104,31 @@ run "app_group_allows_runner_ssh_and_edge_ports_only" {
     error_message = "app group never accepts inbound traffic from the whole LAN"
   }
 }
+
+run "piggies_db_group_is_5432_from_piggies_prod_only" {
+  command = plan
+
+  assert {
+    condition = length([
+      for rule in output.planned_groups["piggies-db"].rules :
+      rule if rule.type == "in" && rule.proto == "tcp" && rule.dport == "5432" && rule.source == "172.16.20.64"
+    ]) == 1
+    error_message = "piggies-db group must accept TCP 5432 strictly from CT-264 (172.16.20.64)"
+  }
+
+  assert {
+    condition = alltrue([
+      for rule in output.planned_groups["piggies-db"].rules :
+      rule.source == "172.16.20.64" if rule.dport == "5432"
+    ])
+    error_message = "no other source may reach port 5432 on piggies-db"
+  }
+
+  assert {
+    condition = alltrue([
+      for rule in output.planned_groups.stateful.rules :
+      rule.source != "172.16.0.0/16"
+    ])
+    error_message = "stateful group must not allow the entire /16 LAN"
+  }
+}

@@ -41,6 +41,7 @@ No modules.
 | <a name="input_disk_gb"></a> [disk\_gb](#input\_disk\_gb) | n/a | `number` | `32` | no |
 | <a name="input_dns_domain"></a> [dns\_domain](#input\_dns\_domain) | n/a | `string` | `null` | no |
 | <a name="input_dns_servers"></a> [dns\_servers](#input\_dns\_servers) | n/a | `list(string)` | <pre>[<br/>  "172.16.0.1"<br/>]</pre> | no |
+| <a name="input_firewall"></a> [firewall](#input\_firewall) | Enable PVE host firewall on the VM NIC. | `bool` | `true` | no |
 | <a name="input_floating_memory_mb"></a> [floating\_memory\_mb](#input\_floating\_memory\_mb) | Optional virtio-balloon minimum (floating) memory floor in MiB for dynamic RAM scaling (e.g. 6144 min -> 12288 dedicated max). | `number` | `null` | no |
 | <a name="input_ha_enabled"></a> [ha\_enabled](#input\_ha\_enabled) | Enroll VM in Proxmox HA when manage=true. | `bool` | `false` | no |
 | <a name="input_ha_nodes"></a> [ha\_nodes](#input\_ha\_nodes) | Ordered PVE nodes for HA node-affinity rule when ha\_enabled=true (first node has highest priority). | `list(string)` | `null` | no |
@@ -52,6 +53,7 @@ No modules.
 | <a name="input_memory_mb"></a> [memory\_mb](#input\_memory\_mb) | Dedicated (maximum ceiling) memory in MiB. | `number` | `2048` | no |
 | <a name="input_name"></a> [name](#input\_name) | n/a | `string` | n/a | yes |
 | <a name="input_node"></a> [node](#input\_node) | n/a | `string` | n/a | yes |
+| <a name="input_protection"></a> [protection](#input\_protection) | Enable Proxmox delete/destroy protection on the VM. | `bool` | `false` | no |
 | <a name="input_started"></a> [started](#input\_started) | n/a | `bool` | `true` | no |
 | <a name="input_stop_on_destroy"></a> [stop\_on\_destroy](#input\_stop\_on\_destroy) | Force-stop (not ACPI shutdown) the VM before destroy/replace. Required for hung guests. | `bool` | `true` | no |
 | <a name="input_storage"></a> [storage](#input\_storage) | n/a | `string` | n/a | yes |

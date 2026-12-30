@@ -122,16 +122,46 @@ locals {
       ]
     }
     stateful = {
-      comment = "CT-PG: app guests only"
+      comment = "CT-PG: Compose band and tailnet admins only"
       rules = [
         {
           action  = "ACCEPT"
           type    = "in"
           proto   = "tcp"
           dport   = "5432"
-          source  = local.lan
-          comment = "Postgres from LAN; tighten at guest attach"
+          source  = local.compose_band
+          comment = "Postgres from Compose guests (172.16.20.0/24)"
         },
+        {
+          action  = "ACCEPT"
+          type    = "in"
+          proto   = "tcp"
+          dport   = "5432"
+          source  = local.tailnet_subnet_routers
+          comment = "Postgres from tailnet admins via subnet routers (SNAT)"
+        },
+      ]
+    }
+    "piggies-db" = {
+      comment = "VM-265 dedicated Piggies prod PostgreSQL: strictly CT-264 (piggies-prod) on 5432"
+      rules = [
+        {
+          action  = "ACCEPT"
+          type    = "in"
+          proto   = "tcp"
+          dport   = "5432"
+          source  = "172.16.20.64"
+          comment = "PostgreSQL strictly from CT-264 (piggies-prod)"
+        },
+        {
+          action  = "ACCEPT"
+          type    = "in"
+          proto   = "tcp"
+          dport   = "22"
+          source  = "${local.ct_runner},${local.tailnet_subnet_routers}"
+          comment = "SSH administration from CT-RUNNER and tailnet subnet routers"
+        },
+        local.mon_scrape,
       ]
     }
     hatchet = {
