@@ -51,6 +51,7 @@ Isolates regulated VetPharma VFD/ledger data from shared CT-230 (misc-core-postg
 | <a name="input_node"></a> [node](#input\_node) | Primary Proxmox node for VM 265 (co-located with CT 264 piggies-prod on pve-002). | `string` | `"pve-002"` | no |
 | <a name="input_proxmox_api_token"></a> [proxmox\_api\_token](#input\_proxmox\_api\_token) | n/a | `string` | `null` | no |
 | <a name="input_proxmox_endpoint"></a> [proxmox\_endpoint](#input\_proxmox\_endpoint) | n/a | `string` | `null` | no |
+| <a name="input_proxmox_insecure"></a> [proxmox\_insecure](#input\_proxmox\_insecure) | Disable TLS verification for Proxmox API (keep false; opt-in only for local self-signed endpoints). | `bool` | `false` | no |
 | <a name="input_use_fixture"></a> [use\_fixture](#input\_use\_fixture) | Offline fixture plan toggle (required by reusable-iac). | `bool` | `true` | no |
 | <a name="input_use_remote_state"></a> [use\_remote\_state](#input\_use\_remote\_state) | Remote state toggle (required by reusable-iac). | `bool` | `false` | no |
 | <a name="input_user_data_file_id"></a> [user\_data\_file\_id](#input\_user\_data\_file\_id) | Optional cloud-init snippet volume id on truenas-nfs-media. | `string` | `null` | no |

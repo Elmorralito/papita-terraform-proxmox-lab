@@ -43,6 +43,7 @@ No resources.
 | <a name="input_ostemplate"></a> [ostemplate](#input\_ostemplate) | LXC template volume id. Default is the stock Debian 13 vztmpl used for the first spike; pin the golden template later. | `string` | `"truenas-nfs-media:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst"` | no |
 | <a name="input_proxmox_api_token"></a> [proxmox\_api\_token](#input\_proxmox\_api\_token) | n/a | `string` | `null` | no |
 | <a name="input_proxmox_endpoint"></a> [proxmox\_endpoint](#input\_proxmox\_endpoint) | n/a | `string` | `null` | no |
+| <a name="input_proxmox_insecure"></a> [proxmox\_insecure](#input\_proxmox\_insecure) | Disable TLS verification for Proxmox API (keep false; opt-in only for local self-signed endpoints). | `bool` | `false` | no |
 | <a name="input_sandbox_pr"></a> [sandbox\_pr](#input\_sandbox\_pr) | Sandbox number; selects VMID 850-899 and a sandbox IP. Default 1 is the H1 throwaway guest. | `number` | `1` | no |
 | <a name="input_sandbox_vmid"></a> [sandbox\_vmid](#input\_sandbox\_vmid) | Optional explicit sandbox VMID (850-899). | `number` | `null` | no |
 | <a name="input_ssh_public_keys"></a> [ssh\_public\_keys](#input\_ssh\_public\_keys) | Public keys for root on the spike CT. | `list(string)` | `[]` | no |

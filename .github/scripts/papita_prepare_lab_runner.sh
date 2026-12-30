@@ -5,8 +5,8 @@
 # - MagicDNS: PROXMOX_VE_ENDPOINT may be a *.ts.net name that systemd-resolved
 #   does not answer; query Tailscale's resolver, then fall back to pve-001 LAN.
 #   Passwordless sudo is optional: if /etc/hosts cannot be updated, later steps
-#   use PAPITA_PROXMOX_ENDPOINT (same URL with the resolved IP). Provider TLS
-#   verification is already insecure in this lab.
+#   use PAPITA_PROXMOX_ENDPOINT (same URL with the resolved IP; TLS verification
+#   requires matching hostname resolution via MagicDNS or /etc/hosts).
 #
 # Safe on ubuntu-latest (unzip already present; empty endpoint → DNS no-op).
 set -euo pipefail
@@ -86,7 +86,7 @@ publish_ip_endpoint() {
     return 1
   fi
   echo "PAPITA_PROXMOX_ENDPOINT=${rewritten}" >> "$GITHUB_ENV"
-  echo "::warning::Cannot update /etc/hosts without a password. Later steps use ${rewritten} (PAPITA_PROXMOX_ENDPOINT)."
+  echo "::warning::Cannot update /etc/hosts without a password. Later steps use ${rewritten} (PAPITA_PROXMOX_ENDPOINT); strict TLS verification requires DNS or /etc/hosts resolution of the cert hostname."
 }
 
 ensure_endpoint_dns() {
@@ -113,7 +113,7 @@ ensure_endpoint_dns() {
     ip="$(ipv4_from_dig "$host" || true)"
   fi
   # Documented ring0 for pve-001 when MagicDNS is down on the runner.
-  if [[ -z "$ip" && "$host" == *"pve-endpoint-node-oldtimers"* ]]; then
+  if [[ -z "$ip" && ( "$host" == *"pve-endpoint-node-oldtimers"* || "$host" == *"pve-cluster-endpoint"* ) ]]; then
     ip="172.16.0.101"
     echo "::warning::MagicDNS failed for PROXMOX_VE_ENDPOINT host; mapping to pve-001 LAN fallback (docs/RUNNER.md)"
   fi
