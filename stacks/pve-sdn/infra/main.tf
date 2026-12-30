@@ -20,7 +20,7 @@ locals {
   base_vnets = {
     vnrunner = {
       tag           = 10100
-      alias         = "CI runner tier (ct:232)"
+      alias         = "CI runner tier (ct-232)"
       cidr          = "10.20.10.0/24"
       gateway       = "10.20.10.1"
       snat          = false
@@ -28,7 +28,7 @@ locals {
     }
     vnapp = {
       tag           = 10200
-      alias         = "App tier (hatchet, smm, piggies-prod)"
+      alias         = "App tier (hatchet smm piggies-prod)"
       cidr          = "10.20.20.0/24"
       gateway       = "10.20.20.1"
       snat          = false
@@ -36,7 +36,7 @@ locals {
     }
     vndb = {
       tag           = 10300
-      alias         = "Database tier (ct:230, vm:265 — no WAN egress)"
+      alias         = "Database tier (ct-230 vm-265 no WAN)"
       cidr          = "10.20.30.0/24"
       gateway       = "10.20.30.1"
       snat          = false
@@ -44,7 +44,7 @@ locals {
     }
     vnlab = {
       tag           = 10400
-      alias         = "GPU / lab tier (ct:234 kev-005)"
+      alias         = "GPU lab tier (ct-234 kev-005)"
       cidr          = "10.20.40.0/24"
       gateway       = "10.20.40.1"
       snat          = true
