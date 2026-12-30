@@ -88,11 +88,6 @@ locals {
   }
 
   nfs_shares = {
-    main = {
-      import_id = "5"
-      dataset   = "main"
-      comment   = "papita lab PVE NFS (restored)"
-    }
     logs = {
       import_id = "8"
       dataset   = "logs"
@@ -259,6 +254,20 @@ removed {
   }
 }
 
+# Retire pool-root NFS share 5 (/mnt/main_data_storage) after all guest disks
+# moved onto truenas-nfs-pve and K8s workers 245/246 were decommissioned.
+moved {
+  from = truenas_nfs_share.share["main"]
+  to   = truenas_nfs_share.retired_main_root
+}
+
+removed {
+  from = truenas_nfs_share.retired_main_root
+  lifecycle {
+    destroy = true
+  }
+}
+
 # force_destroy is already in state for both retired datasets.
 removed {
   from = truenas_dataset.retired_main_ct_templates
@@ -330,20 +339,12 @@ resource "truenas_replication_task" "usb" {
 resource "truenas_nfs_share" "share" {
   for_each = var.adopt ? local.nfs_shares : {}
 
-  path = (
-    each.value.dataset == "main"
-    ? data.truenas_dataset.main_root[0].mountpoint
-    : truenas_dataset.child[each.value.dataset].mountpoint
-  )
-  comment  = each.value.comment
-  enabled  = true
-  ro       = false
-  networks = []
-  hosts = (
-    each.key == "main"
-    ? concat(var.nfs_hosts, var.nfs_direct_hosts)
-    : var.nfs_hosts
-  )
+  path          = truenas_dataset.child[each.value.dataset].mountpoint
+  comment       = each.value.comment
+  enabled       = true
+  ro            = false
+  networks      = []
+  hosts         = var.nfs_hosts
   maproot_user  = "root"
   maproot_group = "root"
 

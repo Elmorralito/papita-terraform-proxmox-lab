@@ -122,12 +122,8 @@ locals {
       "172.16.0.105",
     ]
     nfs_client_hosts_missing = []
-    # K8s workers mount k8s-csi through the pool root export until that dataset
-    # has its own share. Keep these IPs on the root share only.
-    nfs_direct_hosts = [
-      "172.16.30.31",
-      "172.16.30.32",
-    ]
+    # Pool-root NFS share 5 and K8s workers (245/246: 172.16.30.31-32) were retired.
+    nfs_direct_hosts = []
   }
 
   storage_local = {

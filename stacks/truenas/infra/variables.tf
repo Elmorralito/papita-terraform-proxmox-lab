@@ -33,14 +33,3 @@ variable "nfs_hosts" {
     error_message = "nfs_hosts must list at least one PVE client; an empty hosts list with empty networks opens the share."
   }
 }
-
-variable "nfs_direct_hosts" {
-  type        = list(string)
-  description = "Guest IPs that mount NFS directly, currently the K8s workers that reach k8s-csi through the pool root export. Added only to that root share."
-  default     = ["192.0.2.31", "192.0.2.32"]
-
-  validation {
-    condition     = length(var.nfs_direct_hosts) > 0
-    error_message = "nfs_direct_hosts must list the K8s workers that mount k8s-csi through the pool root export."
-  }
-}
