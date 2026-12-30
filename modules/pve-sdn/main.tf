@@ -127,6 +127,13 @@ variable "vnets" {
     ])
     error_message = "VNet VNI tags must not collide with vrf_vxlan."
   }
+
+  validation {
+    condition = alltrue([
+      for v in values(var.vnets) : v.alias == "" || can(regex("^[A-Za-z0-9 _().-]+$", v.alias))
+    ])
+    error_message = "VNet alias may only contain alphanumeric characters, spaces, hyphens, underscores, dots, and parentheses."
+  }
 }
 
 locals {
