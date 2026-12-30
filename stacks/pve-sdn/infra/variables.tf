@@ -25,5 +25,5 @@ variable "manage" {
 variable "enable_canary_vnet" {
   type        = bool
   description = "When true, include vntest (10.20.99.0/24) for Phase 1 cross-node VXLAN/MTU validation."
-  default     = true
+  default     = false
 }

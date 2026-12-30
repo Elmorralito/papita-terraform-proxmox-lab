@@ -51,8 +51,8 @@ variable "storage" {
 
 variable "ipv4_address" {
   type        = string
-  description = "Static LAN CIDR for the kev-005 LXC container."
-  default     = "172.16.20.14/16"
+  description = "Static IPv4 CIDR for the kev-005 LXC container on EVPN vnlab."
+  default     = "10.20.40.14/24"
 }
 
 variable "cores" {

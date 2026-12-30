@@ -36,7 +36,7 @@
 | <a name="input_disk_gb"></a> [disk\_gb](#input\_disk\_gb) | n/a | `number` | `32` | no |
 | <a name="input_hub_state_bucket"></a> [hub\_state\_bucket](#input\_hub\_state\_bucket) | n/a | `string` | `"papita-project-tfstate-946033678981-us-east-2-an"` | no |
 | <a name="input_hub_state_key"></a> [hub\_state\_key](#input\_hub\_state\_key) | n/a | `string` | `"proxmox-lab/lab/terraform.tfstate"` | no |
-| <a name="input_ipv4_address"></a> [ipv4\_address](#input\_ipv4\_address) | Static LAN CIDR for the kev-005 LXC container. | `string` | `"172.16.20.14/16"` | no |
+| <a name="input_ipv4_address"></a> [ipv4\_address](#input\_ipv4\_address) | Static IPv4 CIDR for the kev-005 LXC container on EVPN vnlab. | `string` | `"10.20.40.14/24"` | no |
 | <a name="input_manage"></a> [manage](#input\_manage) | When true, manage CT 234 (kev-005) on Proxmox. Import live CT 234 before setting true. | `bool` | `false` | no |
 | <a name="input_memory_mb"></a> [memory\_mb](#input\_memory\_mb) | n/a | `number` | `8192` | no |
 | <a name="input_node"></a> [node](#input\_node) | Target Proxmox node hosting the GTX 1050 Mobile GPU. | `string` | `"pve-005"` | no |

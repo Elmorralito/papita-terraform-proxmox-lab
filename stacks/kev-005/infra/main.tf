@@ -34,12 +34,12 @@ module "kev_ct" {
   vmid         = 234
   name         = "kev-005"
   node         = var.node
-  bridge       = local.lab.default_bridge
+  bridge       = "vnlab"
   storage      = var.storage
   ha_enabled   = false
   ha_nodes     = local.lab.ha_nodes
   ipv4_address = var.ipv4_address
-  ipv4_gateway = local.lab.network.lan_gateway
+  ipv4_gateway = "10.20.40.1"
   dns_servers  = [local.lab.network.lan_gateway]
   firewall     = true
   manage       = var.manage

@@ -26,10 +26,10 @@ locals {
   # tailnet traffic to their LAN address. Kept here, not in cluster-facts, because a
   # cluster-facts change selects every live stack for apply.
   tailnet_subnet_routers = join(",", [local.lab.network.lan_gateway, "172.16.0.3"])
-  # CT-MON (CT 231) and CT-RUNNER (CT 232) addresses; match cluster-facts defaults without
-  # modifying cluster-facts (which would select every live stack for apply).
+  # CT-MON (CT 231) and CT-RUNNER (CT 232) addresses. Dual-list CT-RUNNER during the
+  # Phase 2 cutover from vmbr0 (172.16.20.12) to vnrunner (10.20.10.12).
   ct_mon    = "172.16.20.11"
-  ct_runner = "172.16.20.12"
+  ct_runner = "172.16.20.12,10.20.10.12"
   # Underlay cluster infrastructure (QDevice, PVE nodes, TrueNAS). Non-runner guests
   # must never initiate connections to cluster management or storage underlay IPs.
   infra_underlay = join(",", concat(
