@@ -67,7 +67,10 @@ clients:
       kind: lxc
       hostname: smm
       vmid: 263
-      ipv4: 172.16.20.63
+      ipv4: 10.20.20.63
+      bridge: vnapp
+      prefix: 24
+      gateway: 10.20.20.1
       node: pve-003
       guest_template: papita-compose-guest-0.1.1
       cores: 2
@@ -93,7 +96,10 @@ clients:
       kind: lxc
       hostname: piggies-prod
       vmid: 264
-      ipv4: 172.16.20.64
+      ipv4: 10.20.20.64
+      bridge: vnapp
+      prefix: 24
+      gateway: 10.20.20.1
       node: pve-002
       guest_template: papita-compose-guest-0.1.1
       cores: 4

@@ -36,7 +36,7 @@ module "guest" {
   vmid           = each.value.guest.vmid
   name           = each.value.guest.hostname
   node           = each.value.guest.node
-  bridge         = local.lab.network.bridges.lan.name
+  bridge         = try(each.value.guest.bridge, local.lab.network.bridges.lan.name)
   storage        = "local-lvm"
   cores          = try(each.value.guest.cores, 2)
   memory_mb      = try(each.value.guest.memory_mb, 2048)
@@ -44,8 +44,8 @@ module "guest" {
   firewall_group = "app"
   protection     = try(each.value.guest.protection, false)
   power          = each.value.power
-  ipv4_address   = "${each.value.guest.ipv4}/${local.prefix}"
-  ipv4_gateway   = local.lab.network.lan_gateway
+  ipv4_address   = "${each.value.guest.ipv4}/${try(each.value.guest.prefix, local.prefix)}"
+  ipv4_gateway   = try(each.value.guest.gateway, local.lab.network.lan_gateway)
   dns_servers    = [local.lab.network.lan_gateway]
 }
 
