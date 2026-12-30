@@ -99,6 +99,7 @@ clients:
       cores: 4
       memory_mb: 4096
       disk_gb: 40
+      protection: true
     exposure: public
     ingress:
       - service: frontend

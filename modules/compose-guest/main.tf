@@ -125,6 +125,12 @@ variable "tags" {
   default = []
 }
 
+variable "protection" {
+  type        = bool
+  description = "Enable Proxmox delete/destroy protection on the guest."
+  default     = false
+}
+
 locals {
   is_lxc = var.guest_kind == "lxc"
   guest_tags = distinct(concat(var.tags, [
@@ -169,6 +175,7 @@ module "lxc" {
   ipv4_gateway    = var.ipv4_gateway
   dns_servers     = var.dns_servers
   firewall        = true
+  protection      = var.protection
   ha_enabled      = true
   ha_nodes        = coalesce(var.ha_nodes, [var.node])
   max_restart     = 10
@@ -194,6 +201,7 @@ module "qemu" {
   ipv4_address = var.ipv4_address
   ipv4_gateway = var.ipv4_gateway
   dns_servers  = var.dns_servers
+  protection   = var.protection
   ha_enabled   = true
   ha_nodes     = coalesce(var.ha_nodes, [var.node])
   max_restart  = 10

@@ -67,6 +67,7 @@ No modules.
 | <a name="input_node"></a> [node](#input\_node) | n/a | `string` | n/a | yes |
 | <a name="input_os_type"></a> [os\_type](#input\_os\_type) | n/a | `string` | `"debian"` | no |
 | <a name="input_ostemplate"></a> [ostemplate](#input\_ostemplate) | LXC template volume id when manage=true (e.g. truenas-nfs-media:vztmpl/debian-13-standard\_13.6-1\_amd64.tar.zst). | `string` | `null` | no |
+| <a name="input_protection"></a> [protection](#input\_protection) | Enable Proxmox delete/destroy protection on the CT. | `bool` | `false` | no |
 | <a name="input_ssh_public_keys"></a> [ssh\_public\_keys](#input\_ssh\_public\_keys) | Public keys for the CT root account via cloud-init style user\_account. Empty keeps today's behaviour (no user\_account block). | `list(string)` | `[]` | no |
 | <a name="input_start_on_boot"></a> [start\_on\_boot](#input\_start\_on\_boot) | PVE start-on-boot flag. Keep true for production guests; set false for throwaway sandbox guests. | `bool` | `true` | no |
 | <a name="input_started"></a> [started](#input\_started) | n/a | `bool` | `true` | no |

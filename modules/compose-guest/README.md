@@ -48,6 +48,7 @@ No resources.
 | <a name="input_name"></a> [name](#input\_name) | n/a | `string` | n/a | yes |
 | <a name="input_node"></a> [node](#input\_node) | n/a | `string` | n/a | yes |
 | <a name="input_power"></a> [power](#input\_power) | Power class tag: core, daytime or on-demand. | `string` | `"daytime"` | no |
+| <a name="input_protection"></a> [protection](#input\_protection) | Enable Proxmox delete/destroy protection on the guest. | `bool` | `false` | no |
 | <a name="input_ssh_public_keys"></a> [ssh\_public\_keys](#input\_ssh\_public\_keys) | n/a | `list(string)` | `[]` | no |
 | <a name="input_storage"></a> [storage](#input\_storage) | Node-local storage for Compose guests (local-lvm). | `string` | `"local-lvm"` | no |
 | <a name="input_tags"></a> [tags](#input\_tags) | n/a | `list(string)` | `[]` | no |

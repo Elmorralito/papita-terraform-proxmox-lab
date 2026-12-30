@@ -42,6 +42,7 @@ module "guest" {
   memory_mb      = try(each.value.guest.memory_mb, 2048)
   disk_gb        = try(each.value.guest.disk_gb, 32)
   firewall_group = "app"
+  protection     = try(each.value.guest.protection, false)
   power          = each.value.power
   ipv4_address   = "${each.value.guest.ipv4}/${local.prefix}"
   ipv4_gateway   = local.lab.network.lan_gateway
