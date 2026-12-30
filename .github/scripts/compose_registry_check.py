@@ -26,6 +26,7 @@ DEFAULT_REGISTRY = ROOT / "connectors" / "compose.clients.registry.yaml"
 DEFAULT_SCHEMA = ROOT / "connectors" / "compose.schema.json"
 STACK_VARS_GLOB = "stacks/*/infra/variables.tf"
 LAN_CIDR_RE = re.compile(r'lan_cidr\s*=\s*"([^"]+)"')
+EVPN_CIDR = ipaddress.ip_network("10.20.0.0/16")
 FORBIDDEN_HOSTS = {"ct-preprod", "piggies-preprod"}
 IPV4_RE = re.compile(
     r"\b((?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}"
@@ -166,8 +167,9 @@ def collect_collisions(
         _claim(hostnames, hostname, owner, "hostname", errors)
 
         addr = ipaddress.ip_address(guest["ipv4"])
-        if addr not in network:
-            errors.append(f"{owner}: ipv4 {guest['ipv4']} is outside {network}")
+        on_sdn = bool(guest.get("bridge")) and addr in EVPN_CIDR
+        if addr not in network and not on_sdn:
+            errors.append(f"{owner}: ipv4 {guest['ipv4']} is outside {network} or EVPN {EVPN_CIDR}")
 
         exposures = {item["exposure"] for item in entry["ingress"]}
         if entry["exposure"] not in exposures:

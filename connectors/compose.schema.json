@@ -94,6 +94,18 @@
           "description": "Apps band excluding the 850-899 sandbox range."
         },
         "ipv4": { "$ref": "#/$defs/ipv4" },
+        "bridge": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]+$",
+          "description": "Optional Proxmox bridge or SDN VNet name; defaults to cluster LAN bridge."
+        },
+        "prefix": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 32,
+          "description": "Optional IPv4 CIDR prefix length; defaults to cluster LAN prefix."
+        },
+        "gateway": { "$ref": "#/$defs/ipv4" },
         "node": {
           "type": "string",
           "pattern": "^pve-00[1-5]$"

@@ -35,13 +35,13 @@ module "hatchet" {
   vmid           = local.guest.vmid
   name           = local.guest.hostname
   node           = "pve-004"
-  bridge         = local.lab.network.bridges.lan.name
+  bridge         = "vnapp"
   storage        = "local-lvm"
   disk_gb        = 32
   firewall_group = "hatchet"
   power          = "core"
-  ipv4_address   = "${local.guest.ipv4}/${local.guest.prefix}"
-  ipv4_gateway   = local.lab.network.lan_gateway
+  ipv4_address   = "10.20.20.62/24"
+  ipv4_gateway   = "10.20.20.1"
   dns_servers    = [local.lab.network.lan_gateway]
 }
 

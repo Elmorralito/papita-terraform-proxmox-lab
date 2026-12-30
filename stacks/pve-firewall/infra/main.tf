@@ -21,15 +21,15 @@ locals {
     [for node in values(local.lab.k8s.control_planes) : node.ip],
     [for node in values(local.lab.k8s.workers) : node.ip],
   )))
-  compose_band = "${cidrhost(local.lan, 20 * 256)}/24"
+  # Dual-list vnapp (10.20.20.0/24) alongside legacy vmbr0 (172.16.20.0/24) during Phase 3 cutover.
+  compose_band = "${cidrhost(local.lan, 20 * 256)}/24,10.20.20.0/24"
   # Tailscale subnet routers for the LAN (main router and backup OpenWrt Pi). They SNAT
   # tailnet traffic to their LAN address. Kept here, not in cluster-facts, because a
   # cluster-facts change selects every live stack for apply.
   tailnet_subnet_routers = join(",", [local.lab.network.lan_gateway, "172.16.0.3"])
-  # CT-MON (CT 231) and CT-RUNNER (CT 232) addresses. Dual-list CT-RUNNER during the
-  # Phase 2 cutover from vmbr0 (172.16.20.12) to vnrunner (10.20.10.12).
+  # CT-MON (CT 231) and CT-RUNNER (CT 232 on vnrunner 10.20.10.12).
   ct_mon    = "172.16.20.11"
-  ct_runner = "172.16.20.12,10.20.10.12"
+  ct_runner = "10.20.10.12"
   # Underlay cluster infrastructure (QDevice, PVE nodes, TrueNAS). Non-runner guests
   # must never initiate connections to cluster management or storage underlay IPs.
   infra_underlay = join(",", concat(
@@ -167,8 +167,8 @@ locals {
           type    = "in"
           proto   = "tcp"
           dport   = "5432"
-          source  = "172.16.20.64"
-          comment = "PostgreSQL strictly from CT-264 (piggies-prod)"
+          source  = "172.16.20.64,10.20.20.64"
+          comment = "PostgreSQL strictly from CT-264 (piggies-prod, dual-listed for Phase 3)"
         },
         {
           action  = "ACCEPT"
