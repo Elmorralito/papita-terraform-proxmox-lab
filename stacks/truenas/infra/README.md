@@ -71,7 +71,7 @@ because the pre-merge resolver only selected `live` spokes. A follow-up PR that
 touches this stack is required before the `pve` dataset, ISO cron, and host
 ACLs can land. Live plan/apply needs `adopt=true` and the repository secret
 `TRUENAS_API_KEY`. Endpoint and NFS allow-list come from optional
-`TRUENAS_ENDPOINT` / `TRUENAS_NFS_HOSTS` / `TRUENAS_NFS_DIRECT_HOSTS`,
+`TRUENAS_ENDPOINT` / `TRUENAS_NFS_HOSTS`,
 otherwise from cluster-facts.
 Review the PR plan before commenting apply.
 
@@ -85,8 +85,7 @@ export TRUENAS_API_KEY=...   # never commit
 terraform init -backend=false
 terraform plan -var=adopt=true \
   -var=truenas_endpoint='wss://nas.example.internal/api/current' \
-  -var='nfs_hosts=["192.0.2.11","192.0.2.12"]' \
-  -var='nfs_direct_hosts=["192.0.2.31","192.0.2.32"]'
+  -var='nfs_hosts=["192.0.2.11","192.0.2.12"]'
 ```
 
 Pass the live NFS host allow-lists. The defaults are documentation addresses and will show as drift against the NAS.

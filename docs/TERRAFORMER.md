@@ -91,7 +91,7 @@ python3 .github/scripts/terraformer_resolve.py --all --applyable-only --json
 
 ## Secrets
 
-Same as live plan/apply: `AWS_TF_STATE_*` (GitHub Environment `papita-tf-state`), `PROXMOX_VE_*` on the self-hosted runner jobs. TrueNAS PR plans use `papita-tf-state` so they receive the existing S3 keys. `TRUENAS_API_KEY` is a repository secret. Optional overrides: `TRUENAS_ENDPOINT`, `TRUENAS_NFS_HOSTS`, and `TRUENAS_NFS_DIRECT_HOSTS`; otherwise CI reads the TrueNAS host, PVE NFS client IPs, and K8s worker direct-mount IPs from `modules/cluster-facts`.
+Same as live plan/apply: `AWS_TF_STATE_*` (GitHub Environment `papita-tf-state`), `PROXMOX_VE_*` on the self-hosted runner jobs. TrueNAS PR plans use `papita-tf-state` so they receive the existing S3 keys. `TRUENAS_API_KEY` is a repository secret. Optional overrides: `TRUENAS_ENDPOINT` and `TRUENAS_NFS_HOSTS`; otherwise CI reads the TrueNAS host and PVE NFS client IPs from `modules/cluster-facts`.
 
 For **snippet upload** (`proxmox_virtual_environment_file` / cloud-init on shared NFS),
 `bpg/proxmox` needs SSH to the upload node (`root@192.0.2.10`). Live apply fails closed

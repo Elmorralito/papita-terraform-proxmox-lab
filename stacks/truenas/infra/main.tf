@@ -14,7 +14,8 @@
 #     usb_snapshots/main_data_storage/logs
 #   child datasets kept on main: logs, pve
 #   retired main media datasets: ct-templates, oci-images
-#   NFS shares 5 and 8 still export the main_data_storage paths
+#   NFS share 8 exports main_data_storage/logs; share 12 exports main_data_storage/pve
+#   retired pool-root NFS share 5 (/mnt/main_data_storage) via moved+removed
 #   NFS shares 9-11 export the USB CT, OCI, and ISO datasets
 #   retired K8s dataset: main_data_storage/k8s-csi (removed via moved+removed)
 # Apply only after a human reviews the Terraformer PR plan and comments apply.
@@ -26,10 +27,9 @@
 # old main_data_storage/ct-templates and main_data_storage/oci-images datasets
 # and their NFS shares 6-7. Share 8 keeps exporting logs from
 # main_data_storage/logs.
-# This stack also creates main_data_storage/pve (64K) and exports it. Guest disk
-# moves onto that dataset, the new PVE storage ID, and retirement of the root
-# export stay outside this stack. NFS ACLs allow PVE node hosts; the root share
-# also allows the K8s workers that mount k8s-csi through that export.
+# This stack also creates main_data_storage/pve (64K) and exports it. NFS ACLs
+# allow PVE node hosts only; pool-root share 5 and K8s worker direct-mount IPs
+# are retired.
 
 locals {
   child_datasets = {

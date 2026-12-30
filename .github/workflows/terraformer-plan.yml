@@ -30,8 +30,6 @@ on:
         required: false
       TRUENAS_NFS_HOSTS:
         required: false
-      TRUENAS_NFS_DIRECT_HOSTS:
-        required: false
 
 permissions:
   contents: read
@@ -125,7 +123,6 @@ jobs:
           TRUENAS_API_KEY: ${{ secrets.TRUENAS_API_KEY }}
           TRUENAS_ENDPOINT: ${{ secrets.TRUENAS_ENDPOINT || vars.TRUENAS_ENDPOINT }}
           TRUENAS_NFS_HOSTS: ${{ secrets.TRUENAS_NFS_HOSTS || vars.TRUENAS_NFS_HOSTS }}
-          TRUENAS_NFS_DIRECT_HOSTS: ${{ secrets.TRUENAS_NFS_DIRECT_HOSTS || vars.TRUENAS_NFS_DIRECT_HOSTS }}
           # Same manage value terraformer apply uses, so the plan shows creates and destroys.
           TF_VAR_manage: ${{ matrix.manage || 'false' }}
           PROJECT_NAME: ${{ matrix.name }}
