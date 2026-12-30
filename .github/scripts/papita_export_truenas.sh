@@ -5,8 +5,6 @@
 #   TF_VAR_truenas_api_key, else TRUENAS_API_KEY (repo secret)
 #   TF_VAR_truenas_endpoint, else TRUENAS_ENDPOINT, else cluster-facts host
 #   TF_VAR_nfs_hosts, else TRUENAS_NFS_HOSTS, else cluster-facts PVE node IPs
-#   TF_VAR_nfs_direct_hosts, else TRUENAS_NFS_DIRECT_HOSTS, else cluster-facts
-#     K8s worker IPs that mount NFS directly
 #   TF_VAR_cloud_backup_*, else AWS SSM Parameter Store
 #     /papita/lab/cloud-backup/* read with the job's AWS credentials
 # Never print secret values or derived endpoints.
@@ -41,9 +39,6 @@ papita_export_truenas() {
   fi
   if [[ -z "${TF_VAR_nfs_hosts:-}" && -n "${TRUENAS_NFS_HOSTS:-}" ]]; then
     export TF_VAR_nfs_hosts="${TRUENAS_NFS_HOSTS}"
-  fi
-  if [[ -z "${TF_VAR_nfs_direct_hosts:-}" && -n "${TRUENAS_NFS_DIRECT_HOSTS:-}" ]]; then
-    export TF_VAR_nfs_direct_hosts="${TRUENAS_NFS_DIRECT_HOSTS}"
   fi
 
   if [[ -n "${AWS_ACCESS_KEY_ID:-}" && -n "${AWS_SECRET_ACCESS_KEY:-}" ]]; then
@@ -172,20 +167,6 @@ PY
         export TF_VAR_nfs_hosts
       fi
     fi
-    if [[ -z "${TF_VAR_nfs_direct_hosts:-}" ]]; then
-      TF_VAR_nfs_direct_hosts="$(
-        python3 - "$facts" <<'PY'
-import json, re, sys
-text = open(sys.argv[1], encoding="utf-8").read()
-block = re.search(r"nfs_direct_hosts\s*=\s*\[(.*?)\]", text, re.S)
-if block:
-    print(json.dumps(re.findall(r'"([^"]+)"', block.group(1))))
-PY
-      )"
-      if [[ -n "${TF_VAR_nfs_direct_hosts:-}" ]]; then
-        export TF_VAR_nfs_direct_hosts
-      fi
-    fi
   fi
 
   if [[ "$require" -eq 1 ]]; then
@@ -199,10 +180,6 @@ PY
     fi
     if [[ -z "${TF_VAR_nfs_hosts:-}" ]]; then
       echo "::error::TrueNAS NFS host allow-list required (TRUENAS_NFS_HOSTS or TF_VAR_nfs_hosts)"
-      return 1
-    fi
-    if [[ -z "${TF_VAR_nfs_direct_hosts:-}" ]]; then
-      echo "::error::TrueNAS NFS direct-host allow-list required (TRUENAS_NFS_DIRECT_HOSTS or TF_VAR_nfs_direct_hosts)"
       return 1
     fi
   fi

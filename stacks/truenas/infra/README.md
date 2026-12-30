@@ -71,7 +71,7 @@ because the pre-merge resolver only selected `live` spokes. A follow-up PR that
 touches this stack is required before the `pve` dataset, ISO cron, and host
 ACLs can land. Live plan/apply needs `adopt=true` and the repository secret
 `TRUENAS_API_KEY`. Endpoint and NFS allow-list come from optional
-`TRUENAS_ENDPOINT` / `TRUENAS_NFS_HOSTS` / `TRUENAS_NFS_DIRECT_HOSTS`,
+`TRUENAS_ENDPOINT` / `TRUENAS_NFS_HOSTS`,
 otherwise from cluster-facts.
 Review the PR plan before commenting apply.
 
@@ -85,8 +85,7 @@ export TRUENAS_API_KEY=...   # never commit
 terraform init -backend=false
 terraform plan -var=adopt=true \
   -var=truenas_endpoint='wss://nas.example.internal/api/current' \
-  -var='nfs_hosts=["192.0.2.11","192.0.2.12"]' \
-  -var='nfs_direct_hosts=["192.0.2.31","192.0.2.32"]'
+  -var='nfs_hosts=["192.0.2.11","192.0.2.12"]'
 ```
 
 Pass the live NFS host allow-lists. The defaults are documentation addresses and will show as drift against the NAS.
@@ -148,7 +147,6 @@ No modules.
 | <a name="input_cloud_backup_s3_access_key_id"></a> [cloud\_backup\_s3\_access\_key\_id](#input\_cloud\_backup\_s3\_access\_key\_id) | Access key id for papita-lab-backup-writer. Never commit this value. | `string` | `""` | no |
 | <a name="input_cloud_backup_s3_secret_access_key"></a> [cloud\_backup\_s3\_secret\_access\_key](#input\_cloud\_backup\_s3\_secret\_access\_key) | Secret access key for papita-lab-backup-writer. Never commit this value. | `string` | `""` | no |
 | <a name="input_cloud_backup_secret_version"></a> [cloud\_backup\_secret\_version](#input\_cloud\_backup\_secret\_version) | Bump to resend the write-only cloud backup secrets. | `number` | `1` | no |
-| <a name="input_nfs_direct_hosts"></a> [nfs\_direct\_hosts](#input\_nfs\_direct\_hosts) | Guest IPs that mount NFS directly, currently the K8s workers that reach k8s-csi through the pool root export. Added only to that root share. | `list(string)` | <pre>[<br/>  "192.0.2.31",<br/>  "192.0.2.32"<br/>]</pre> | no |
 | <a name="input_nfs_hosts"></a> [nfs\_hosts](#input\_nfs\_hosts) | PVE node IPs allowed to mount lab NFS shares. Pass the live addresses at plan time; the default is a documentation range so this file stays free of lab addresses. | `list(string)` | <pre>[<br/>  "192.0.2.11",<br/>  "192.0.2.12",<br/>  "192.0.2.13",<br/>  "192.0.2.14",<br/>  "192.0.2.15"<br/>]</pre> | no |
 | <a name="input_truenas_api_key"></a> [truenas\_api\_key](#input\_truenas\_api\_key) | TrueNAS API key. Prefer TRUENAS\_API\_KEY in the environment. Never commit this value. | `string` | `null` | no |
 | <a name="input_truenas_endpoint"></a> [truenas\_endpoint](#input\_truenas\_endpoint) | TrueNAS WebSocket endpoint, for example wss://nas.example.internal/api/current. Empty uses a documentation placeholder so validate does not call the NAS. | `string` | `null` | no |
