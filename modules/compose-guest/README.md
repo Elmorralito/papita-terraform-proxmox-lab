@@ -45,6 +45,7 @@ No resources.
 | <a name="input_ipv4_gateway"></a> [ipv4\_gateway](#input\_ipv4\_gateway) | n/a | `string` | `null` | no |
 | <a name="input_manage"></a> [manage](#input\_manage) | When true, create the guest through the inner module. | `bool` | `false` | no |
 | <a name="input_memory_mb"></a> [memory\_mb](#input\_memory\_mb) | n/a | `number` | `2048` | no |
+| <a name="input_mtu"></a> [mtu](#input\_mtu) | Optional network interface MTU for LXC guests (e.g. 1450 for VXLAN EVPN VNets). | `number` | `null` | no |
 | <a name="input_name"></a> [name](#input\_name) | n/a | `string` | n/a | yes |
 | <a name="input_node"></a> [node](#input\_node) | n/a | `string` | n/a | yes |
 | <a name="input_power"></a> [power](#input\_power) | Power class tag: core, daytime or on-demand. | `string` | `"daytime"` | no |

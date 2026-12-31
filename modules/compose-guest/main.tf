@@ -95,6 +95,12 @@ variable "disk_gb" {
   default = 32
 }
 
+variable "mtu" {
+  type        = number
+  description = "Optional network interface MTU for LXC guests (e.g. 1450 for VXLAN EVPN VNets)."
+  default     = null
+}
+
 variable "ipv4_address" {
   type    = string
   default = "dhcp"
@@ -162,6 +168,7 @@ module "lxc" {
   name            = var.name
   node            = var.node
   bridge          = var.bridge
+  mtu             = var.mtu
   storage         = var.storage
   cores           = var.cores
   memory_mb       = var.memory_mb

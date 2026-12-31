@@ -61,6 +61,7 @@ No modules.
 | <a name="input_max_relocate"></a> [max\_relocate](#input\_max\_relocate) | HA max\_relocate when ha\_enabled. Use 0 for node-local storage (e.g. local-lvm) so HA restarts in place and never attempts a migration. null keeps the provider default. | `number` | `null` | no |
 | <a name="input_max_restart"></a> [max\_restart](#input\_max\_restart) | HA max\_restart when ha\_enabled. | `number` | `10` | no |
 | <a name="input_memory_mb"></a> [memory\_mb](#input\_memory\_mb) | n/a | `number` | `2048` | no |
+| <a name="input_mtu"></a> [mtu](#input\_mtu) | Optional LXC network interface MTU (e.g. 1450 for VXLAN EVPN VNets). null keeps Proxmox default (1500). | `number` | `null` | no |
 | <a name="input_name"></a> [name](#input\_name) | n/a | `string` | n/a | yes |
 | <a name="input_nesting"></a> [nesting](#input\_nesting) | Enable LXC nesting (required for Docker-in-LXC and many OCI runtimes). | `bool` | `false` | no |
 | <a name="input_nic_name"></a> [nic\_name](#input\_nic\_name) | n/a | `string` | `"eth0"` | no |

@@ -36,6 +36,7 @@ module "hatchet" {
   name           = local.guest.hostname
   node           = "pve-004"
   bridge         = "vnapp"
+  mtu            = 1450
   storage        = "local-lvm"
   disk_gb        = 32
   firewall_group = "hatchet"

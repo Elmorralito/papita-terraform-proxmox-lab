@@ -144,6 +144,12 @@ variable "max_relocate" {
   }
 }
 
+variable "mtu" {
+  type        = number
+  description = "Optional LXC network interface MTU (e.g. 1450 for VXLAN EVPN VNets). null keeps Proxmox default (1500)."
+  default     = null
+}
+
 variable "ipv4_address" {
   type        = string
   description = "Static IPv4 CIDR on LAN (e.g. 172.16.20.10/16), or \"dhcp\"."
@@ -294,6 +300,7 @@ resource "proxmox_virtual_environment_container" "guest" {
     name     = var.nic_name
     bridge   = var.bridge
     firewall = var.firewall
+    mtu      = var.mtu
   }
 
   initialization {
