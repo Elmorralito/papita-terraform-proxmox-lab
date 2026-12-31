@@ -37,6 +37,7 @@ module "guest" {
   name           = each.value.guest.hostname
   node           = each.value.guest.node
   bridge         = try(each.value.guest.bridge, local.lab.network.bridges.lan.name)
+  mtu            = try(each.value.guest.bridge, local.lab.network.bridges.lan.name) != local.lab.network.bridges.lan.name ? 1450 : null
   storage        = "local-lvm"
   cores          = try(each.value.guest.cores, 2)
   memory_mb      = try(each.value.guest.memory_mb, 2048)
