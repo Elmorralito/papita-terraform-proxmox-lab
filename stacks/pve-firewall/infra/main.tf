@@ -21,8 +21,8 @@ locals {
     [for node in values(local.lab.k8s.control_planes) : node.ip],
     [for node in values(local.lab.k8s.workers) : node.ip],
   )))
-  # Dual-list vnapp (10.20.20.0/24) alongside legacy vmbr0 (172.16.20.0/24) during Phase 3 cutover.
-  compose_band = "${cidrhost(local.lan, 20 * 256)}/24,10.20.20.0/24"
+  # Strictly vnapp (10.20.20.0/24) after Phase 3/4 cutover to EVPN VXLAN.
+  compose_band = "10.20.20.0/24"
   # Tailscale subnet routers for the LAN (main router and backup OpenWrt Pi). They SNAT
   # tailnet traffic to their LAN address. Kept here, not in cluster-facts, because a
   # cluster-facts change selects every live stack for apply.
@@ -146,7 +146,7 @@ locals {
           proto   = "tcp"
           dport   = "5432"
           source  = local.compose_band
-          comment = "Postgres from Compose guests (172.16.20.0/24)"
+          comment = "Postgres from Compose guests (vnapp 10.20.20.0/24)"
         },
         {
           action  = "ACCEPT"
@@ -167,8 +167,8 @@ locals {
           type    = "in"
           proto   = "tcp"
           dport   = "5432"
-          source  = "172.16.20.64,10.20.20.64"
-          comment = "PostgreSQL strictly from CT-264 (piggies-prod, dual-listed for Phase 3)"
+          source  = "10.20.20.64"
+          comment = "PostgreSQL strictly from CT-264 (piggies-prod on vnapp)"
         },
         {
           action  = "ACCEPT"

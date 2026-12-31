@@ -113,15 +113,15 @@ run "piggies_db_group_is_5432_from_piggies_prod_only" {
   assert {
     condition = length([
       for rule in output.planned_groups["piggies-db"].rules :
-      rule if rule.type == "in" && rule.proto == "tcp" && rule.dport == "5432" && rule.source == "172.16.20.64,10.20.20.64"
+      rule if rule.type == "in" && rule.proto == "tcp" && rule.dport == "5432" && rule.source == "10.20.20.64"
     ]) == 1
-    error_message = "piggies-db group must accept TCP 5432 strictly from CT-264 (172.16.20.64,10.20.20.64)"
+    error_message = "piggies-db group must accept TCP 5432 strictly from CT-264 (10.20.20.64)"
   }
 
   assert {
     condition = alltrue([
       for rule in output.planned_groups["piggies-db"].rules :
-      rule.source == "172.16.20.64,10.20.20.64" if rule.dport == "5432"
+      rule.source == "10.20.20.64" if rule.dport == "5432"
     ])
     error_message = "no other source may reach port 5432 on piggies-db"
   }
